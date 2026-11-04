@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 
-<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><meta content="#0F172A" name="theme-color"/><link href="/manifest.webmanifest" rel="manifest"/><link href="/gc-192.png" rel="apple-touch-icon"/>
-<title>THE GRATEFUL COLLECTIVE | Company Accounts</title>
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><meta content="#0F172A" name="theme-color"/><link href="manifest.webmanifest" rel="manifest"/><link href="gc-192.png" rel="apple-touch-icon"/><link href="gc-192.png" rel="icon" type="image/png" sizes="192x192"/>
+<title>THE GRATEFUL COLLECTIVE | COMPANY ACCOUNTS</title>
 <style>
 :root{--navy:#003366;--blue:#007acc;--bg:#cce0ff;--ink:#003366;--muted:#315b82;--line:#b5d0f2;--green:#137b56;--red:#b93838;--blue-dark:#00509e;--blue-light:#66a3ff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Arial,sans-serif}button,input,select{font:inherit}button{border:0;border-radius:9px;padding:10px 14px;font-weight:700;cursor:pointer}.primary{background:var(--blue);color:white}.soft{background:#cce0ff;color:#003366}.danger{background:#fff0f0;color:var(--red)}input,select{width:100%;padding:11px;border:1px solid var(--line);border-radius:9px;background:white}label{display:block;font-size:13px;font-weight:700;margin:13px 0 6px}.muted{color:var(--muted)}.small{font-size:12px}
@@ -421,6 +421,21 @@ input,select,textarea{color:#102f50;border-color:#9fbce0}input::placeholder,text
 <div class="hidden" id="modal" style="position:fixed;inset:0;background:#0b1b2f99;z-index:10;place-items:center;padding:15px"><div class="panel" style="width:min(620px,100%);max-height:90vh;overflow:auto"><div style="display:flex;justify-content:space-between;align-items:center"><h3>New transaction</h3><button class="soft" id="close">✕</button></div><form id="txForm"><div class="formgrid"><div><label>Date</label><input id="txDate" required="" type="date"/></div><div class="tx-hide-field"><label>Type</label><select id="txType"><option>Income</option><option>Expense</option></select></div><div class="tx-hide-field"><label>Area</label><select id="txArea"><option>School</option><option>Rent</option><option>Shop</option><option>Other</option></select></div><div id="shopTypeWrap" style="display:none"><label>Shop</label><select id="shopType"><option>TUCK SHOP</option><option>SALOON</option><option>GROCERY</option></select></div><div class="tx-hide-field"><label>Category</label><select id="txCat"><option>School fees</option><option>Rent received</option><option>Sales</option><option>Stock / supplies</option><option>Salaries / wages</option><option>Utilities</option><option>Repairs / maintenance</option><option>Transport</option><option>Teaching materials</option><option>Stationery</option><option>Art supplies</option><option>Cleaning supplies</option><option>First aid &amp; hygiene</option><option>Furniture &amp; equipment</option><option>Water &amp; sanitation</option><option>Other school expense</option><option>Other</option></select></div><div class="full"><label>Description / name / receipt number</label><input id="txDesc" required=""/></div><div><label>Amount (ZMW)</label><input id="txAmount" min=".01" required="" step=".01" type="number"/></div><div><label>Payment method</label><select id="txMethod"><option>Cash</option><option>Bank</option><option>Airtel Money</option><option>MTN MoMo</option><option>Other</option></select></div><div class="full tx-hide-field"><label>Reference / notes</label><input id="txNotes"/></div></div><div class="actions"><button class="soft" id="cancel" type="button">Cancel</button><button class="primary">Save transaction</button></div></form></div></div>
 <div class="hidden" id="rentPayModal" style="position:fixed;inset:0;background:#0b1b2f99;z-index:12;place-items:center;padding:15px"><div class="panel" style="width:min(560px,100%);max-height:90vh;overflow:auto"><div style="display:flex;justify-content:space-between;align-items:center"><h3>Record rent payment</h3><button class="soft" id="rentPayClose" type="button">✕</button></div><form id="rentPayForm"><div class="formgrid"><div class="full"><label>Tenant / property</label><select id="payTenant" required=""></select></div><div><label>Rental period start</label><input id="rentPeriodStart" readonly="" required="" type="date"/></div><div><label>Payment date</label><input id="payDate" required="" type="date"/></div><div><label>Amount received (ZMW)</label><input id="payAmount" min=".01" required="" step=".01" type="number"/></div><div><label>Payment method</label><select id="payMethod"><option>Cash</option><option>Bank</option><option>Airtel Money</option><option>MTN MoMo</option><option>Other</option></select></div><div class="full"><label>Receipt / reference / notes</label><input id="payNotes"/></div></div><div class="actions"><button class="soft" id="rentPayCancel" type="button">Cancel</button><button class="primary">Save rent payment</button></div></form></div></div>
 <div class="hidden" id="sectionPasswordModal" style="position:fixed;inset:0;background:#071b32b8;z-index:50;place-items:center;padding:18px"><div class="panel" style="width:min(410px,100%);padding:24px;border:1px solid #b9d9fa;box-shadow:0 24px 70px #00152e55;background:linear-gradient(160deg,#ffffff,#edf6ff)"><div style="display:flex;align-items:center;gap:12px;margin-bottom:8px"><div class="gc-mark">GC</div><div><h3 style="margin:0;color:#082b55">SECTION ACCESS</h3><div class="small muted">THE GRATEFUL COLLECTIVE</div></div></div><p class="muted">Enter the shared password to continue.</p><form id="sectionPasswordForm"><label for="sectionPasswordInput">PASSWORD</label><input autocomplete="current-password" id="sectionPasswordInput" placeholder="Enter section password" required="" type="password"/><div class="error" id="sectionPasswordError"></div><div class="actions"><button class="soft" id="sectionPasswordCancel" type="button">Cancel</button><button class="primary">Continue</button></div></form></div></div><div id="toast" style="position:fixed;bottom:18px;right:18px;background:#15263d;color:white;padding:12px 16px;border-radius:9px;display:none;z-index:20"></div>
+
+<div class="gc-rental-edit-overlay" id="gcRentalEditOverlay" role="dialog" aria-modal="true" aria-labelledby="gcRentalEditTitle">
+ <form class="gc-rental-edit-dialog" id="gcRentalEditForm">
+  <h3 id="gcRentalEditTitle">EDIT RENTAL DETAILS</h3><input id="gcRentalEditId" type="hidden"/>
+  <div class="gc-rental-edit-grid">
+   <div><label for="gcRentalEditBuilding">Property / building</label><input id="gcRentalEditBuilding" required maxlength="120"/></div>
+   <div><label for="gcRentalEditTenant">Tenant name</label><input id="gcRentalEditTenant" required maxlength="120"/></div>
+   <div><label for="gcRentalEditRent">Monthly rent (ZMW)</label><input id="gcRentalEditRent" type="number" min="0.01" step="0.01" required/></div>
+   <div><label for="gcRentalEditDueDay">Rent due day</label><input id="gcRentalEditDueDay" type="number" min="1" max="31" step="1" required/></div>
+   <div class="gc-rental-edit-full"><label for="gcRentalEditStart">Rental start date</label><input id="gcRentalEditStart" type="date" required/></div>
+  </div>
+  <div class="gc-rental-edit-actions"><button class="soft" id="gcRentalEditCancel" type="button">Cancel</button><button class="primary" id="gcRentalEditSave" type="submit">Save changes</button></div>
+ </form>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <div id="gcConfirmOverlay" role="presentation"><section aria-describedby="gcConfirmMessage" aria-labelledby="gcConfirmTitle" aria-modal="true" class="gc-confirm-card" role="alertdialog"><div class="gc-confirm-top"></div><div class="gc-confirm-body"><div aria-hidden="true" class="gc-confirm-mark">!</div><h2 class="gc-confirm-title" id="gcConfirmTitle">CONFIRM ACTION</h2><p class="gc-confirm-message" id="gcConfirmMessage">Are you sure you want to continue?</p><div class="gc-confirm-actions"><button class="gc-confirm-cancel" id="gcConfirmCancel" type="button">CANCEL</button><button class="gc-confirm-delete" id="gcConfirmOK" type="button">DELETE</button></div></div></section></div><script>
 function themedConfirm(message){return new Promise(resolve=>{const overlay=document.getElementById('gcConfirmOverlay'),msg=document.getElementById('gcConfirmMessage'),ok=document.getElementById('gcConfirmOK'),cancel=document.getElementById('gcConfirmCancel'),title=document.getElementById('gcConfirmTitle');if(!overlay){resolve(window.confirm(message));return}msg.textContent=String(message||'Are you sure you want to continue?');const isDelete=/delete|remove/i.test(String(message));title.textContent=isDelete?'CONFIRM DELETION':'CONFIRM ACTION';ok.textContent=isDelete?'DELETE':'CONFIRM';ok.className=isDelete?'gc-confirm-delete':'primary';overlay.classList.add('open');ok.focus();let finished=false;function done(value){if(finished)return;finished=true;overlay.classList.remove('open');ok.removeEventListener('click',yes);cancel.removeEventListener('click',no);overlay.removeEventListener('click',outside);document.removeEventListener('keydown',key);resolve(value)}function yes(){done(true)}function no(){done(false)}function outside(e){if(e.target===overlay)no()}function key(e){if(e.key==='Escape')no();if(e.key==='Enter'&&overlay.classList.contains('open'))yes()}ok.addEventListener('click',yes);cancel.addEventListener('click',no);overlay.addEventListener('click',outside);document.addEventListener('keydown',key)})}
@@ -429,12 +444,12 @@ function themedConfirm(message){return new Promise(resolve=>{const overlay=docum
 const SUPABASE_URL="https://zoqcymmdodcwhxjnvpfp.supabase.co";
 const SUPABASE_ANON_KEY="sb_publishable_FwnEGEsNaxWyMuSmmBx0pw_smfPqGin";
 let editingPupilId=null,sb=null,user=null,userRole=null,transactions=[],tenants=[],rentPayments=[],suppliers=[],payables=[],payablePayments=[],workers=[],payrollRecords=[],pupils=[],lunchPayments=[],schoolTests=[],testPayments=[],gradeFees=[],reportData=[];
-const $=id=>document.getElementById(id),today=new Date().toISOString().slice(0,10);
+const $=id=>document.getElementById(id),today=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
 function money(n){return new Intl.NumberFormat('en-ZM',{style:'currency',currency:'ZMW',maximumFractionDigits:2}).format(Number(n)||0)}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function toast(s){$('toast').textContent=s;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',2500)}
 function total(rows,type,area){return rows.filter(t=>(!type||t.type===type)&&(!area||t.area===area)).reduce((a,t)=>a+Number(t.amount||0),0)}
-function renderRentalTables(){try{const unitRows=[['Property / building','Tenant','Monthly rent (ZMW)','Rent due day','Rental start date','Actions'],...(tenants||[]).map(t=>[esc(t.building||'—'),esc(t.tenant_name||'—'),money(t.monthly_rent),esc(t.due_day||String(t.rent_start_date||'').slice(-2)||'—'),esc(t.rent_start_date||'—'),`<button class="soft small gc-rental-edit-icon" type="button" aria-label="Edit all rental details" title="Edit all rental details" onclick="editRentalUnit('${t.id}')">✎</button> <button class="danger small" onclick="delTenant('${t.id}')">Delete</button>`])];const unitEl=$('tenantRows');if(unitEl)unitEl.innerHTML=tbl(unitRows,'No rental units entered yet.');const dueEl=$('rentSchedule');if(dueEl){const rows=[['Property / tenant','Period start','Next anniversary','Rent due','Paid','Balance','Status','Action']];(tenants||[]).forEach(t=>(rentalPeriods(t)||[]).forEach(p=>rows.push([esc(`${t.building||''} / ${t.tenant_name||''}`),p.start,p.end,money(p.due),money(p.paid),money(p.balance),`<span class="pill">${p.status}</span>`,p.balance>0?`<button class="primary small" onclick="openRentPayment('${t.id}','${p.start}',${p.balance})">Record payment</button>`:'—'])));dueEl.innerHTML=tbl(rows,'No rental periods due yet. Add a rental unit with its actual start date.')}const payEl=$('rentPaymentRows');if(payEl)payEl.innerHTML=tbl([['Payment date','Property / tenant','Period start','Amount','Method','Action'],...(rentPayments||[]).slice(0,100).map(p=>{const t=(tenants||[]).find(x=>String(x.id)===String(p.rental_unit_id));return [esc(p.payment_date||'—'),esc(t?`${t.building||''} / ${t.tenant_name||''}`:'Deleted rental unit'),esc(p.period_start||'—'),money(p.amount),esc(p.method||'—'),`<button class="danger small" onclick="delRentPayment('${p.id}')">Delete</button>`]})],'No rent payments recorded yet.')}catch(e){console.error('Rental tables render error:',e)}}
+function renderRentalTables(){try{const unitRows=[['Property / building','Tenant','Monthly rent (ZMW)','Rent due day','Rental start date','Actions'],...(tenants||[]).map(t=>[esc(t.building||'—'),esc(t.tenant_name||'—'),money(t.monthly_rent),esc(t.due_day||String(t.rent_start_date||'').slice(-2)||'—'),esc(t.rent_start_date||'—'),`<button class="soft small gc-rental-edit-icon" type="button" aria-label="Edit all rental details" title="Edit all rental details" onclick="editRentalUnit('${t.id}')">✎</button> <button class="danger small" onclick="delTenant('${t.id}')">Delete</button>`])];const unitEl=$('tenantRows');if(unitEl)unitEl.innerHTML=tbl(unitRows,'No rental units entered yet.');const dueEl=$('rentSchedule');if(dueEl){const rows=[['Property / tenant','Period start','Rent due date','Rent due','Paid','Balance','Status','Action']];(tenants||[]).forEach(t=>(rentalPeriods(t)||[]).forEach(p=>rows.push([esc(`${t.building||''} / ${t.tenant_name||''}`),p.start,p.end,money(p.due),money(p.paid),money(p.balance),`<span class="pill">${p.status}</span>`,p.balance>0?`<button class="primary small" onclick="openRentPayment('${t.id}','${p.start}',${p.balance})">Record payment</button>`:'—'])));dueEl.innerHTML=tbl(rows,'No rental periods due yet. Add a rental unit with its actual start date.')}const payEl=$('rentPaymentRows');if(payEl)payEl.innerHTML=tbl([['Payment date','Property / tenant','Period start','Amount','Method','Action'],...(rentPayments||[]).slice(0,100).map(p=>{const t=(tenants||[]).find(x=>String(x.id)===String(p.rental_unit_id));return [esc(p.payment_date||'—'),esc(t?`${t.building||''} / ${t.tenant_name||''}`:'Deleted rental unit'),esc(p.period_start||'—'),money(p.amount),esc(p.method||'—'),`<button class="danger small" onclick="delRentPayment('${p.id}')">Delete</button>`]})],'No rent payments recorded yet.')}catch(e){console.error('Rental tables render error:',e)}}
 function tbl(rows,empty='No records yet.'){if(!rows.length)return `<div class="empty">${empty}</div>`;const headers=rows[0];const body=rows.slice(1);return `<table><thead><tr>${headers.map(v=>`<th>${v}</th>`).join('')}</tr></thead><tbody>${body.length?body.map(r=>`<tr>${r.map((v,i)=>`<td data-label="${esc(String(headers[i]??'Details').replace(/<[^>]*>/g,''))}">${v}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${headers.length}" class="empty-cell">${empty}</td></tr>`}</tbody></table>`}
 function txTable(rows,actions=true){return [['Date','Area','Description','Type','Amount','Method',...(actions?['Action']:[])],...rows.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(t=>[esc(t.date),`<span class="pill">${esc(t.area)}</span>`,esc(t.description)+(t.notes?`<div class="small muted">${esc(t.notes)}</div>`:''),esc(t.type),`<span class="${t.type==='Income'?'in':'out'}">${t.type==='Income'?'+':'−'}${money(t.amount)}</span>`,esc(t.method||''),...(actions?[`<button class="danger small" onclick="delTx('${t.id}')">Delete</button>`]:[])])]}
 function setAuthError(s){$('authError').textContent=s}
@@ -532,14 +547,30 @@ $('gcRentalEditForm').addEventListener('submit',async e=>{
  finally{save.disabled=false;save.textContent='Save changes'}
 });
 function plusMonthsClamped(iso,n){const [y,m,d]=iso.split('-').map(Number);const targetMonth=m-1+n;const ty=y+Math.floor(targetMonth/12),tm=((targetMonth%12)+12)%12;const last=new Date(Date.UTC(ty,tm+1,0)).getUTCDate();return `${ty}-${String(tm+1).padStart(2,'0')}-${String(Math.min(d,last)).padStart(2,'0')}`}
-function rentalPeriods(t){if(!t.rent_start_date)return[];const out=[];const now=today;let n=0;while(n<1200){const start=plusMonthsClamped(t.rent_start_date,n);if(start>now)break;const end=plusMonthsClamped(t.rent_start_date,n+1);const paid=rentPayments.filter(p=>String(p.rental_unit_id)===String(t.id)&&p.period_start===start).reduce((sum,p)=>sum+Number(p.amount||0),0);const due=Number(t.monthly_rent||0),balance=Math.max(0,due-paid);out.push({start,end,due,paid,balance,status:balance<=0?'Paid':paid>0?'Part-paid':start<now?'Overdue':'Due'});n++;}return out.reverse()}
-function renderRentSchedule(){const rows=[['Property / tenant','Period start','Next anniversary','Rent due','Paid','Balance','Status','Action']];tenants.forEach(t=>rentalPeriods(t).forEach(p=>rows.push([esc(`${t.building} / ${t.tenant_name}`),p.start,p.end,money(p.due),money(p.paid),money(p.balance),`<span class="pill">${p.status}</span>`,p.balance>0?`<button class="primary small" onclick="openRentPayment('${t.id}','${p.start}',${p.balance})">Record payment</button>`:'—'])));$('rentSchedule').innerHTML=tbl(rows,'No rental periods due yet. Add a rental unit with its actual start date.');}
+function rentalPeriods(t){
+ if(!t.rent_start_date)return[];
+ const out=[],now=today;let n=0;
+ const dueDay=Math.min(31,Math.max(1,Number(t.due_day||String(t.rent_start_date).slice(-2)||1)));
+ while(n<1200){
+  const start=plusMonthsClamped(t.rent_start_date,n);if(start>now)break;
+  const end=plusMonthsClamped(t.rent_start_date,n+1);
+  const startParts=start.split('-').map(Number);let year=startParts[0],month=startParts[1],day=startParts[2];
+  if(dueDay<day){month++;if(month>12){month=1;year++}}
+  const lastDay=new Date(year,month,0).getDate();
+  const dueDate=year+'-'+String(month).padStart(2,'0')+'-'+String(Math.min(dueDay,lastDay)).padStart(2,'0');
+  const paid=rentPayments.filter(p=>String(p.rental_unit_id)===String(t.id)&&p.period_start===start).reduce((sum,p)=>sum+Number(p.amount||0),0);
+  const due=Number(t.monthly_rent||0),balance=Math.max(0,due-paid),overdue=balance>0&&dueDate<now;
+  out.push({start,end,dueDate,due,paid,balance,status:balance<=0?'Paid':overdue?'Overdue':paid>0?'Part-paid':'Due'});n++;
+ }
+ return out.reverse();
+}
+function renderRentSchedule(){const rows=[['Property / tenant','Period start','Rent due date','Rent due','Paid','Balance','Status','Action']];tenants.forEach(t=>rentalPeriods(t).forEach(p=>rows.push([esc(`${t.building} / ${t.tenant_name}`),p.start,p.dueDate,money(p.due),money(p.paid),money(p.balance),`<span class="pill">${p.status}</span>`,p.balance>0?`<button class="primary small" onclick="openRentPayment('${t.id}','${p.start}',${p.balance})">Record payment</button>`:'—'])));$('rentSchedule').innerHTML=tbl(rows,'No rental periods due yet. Add a rental unit with its actual start date.');}
 window.openRentPayment=(id,period,remaining)=>{const t=tenants.find(x=>String(x.id)===String(id));if(!t)return;$('payTenant').innerHTML=tenants.map(x=>`<option value="${x.id}">${esc(x.building)} — ${esc(x.tenant_name)}</option>`).join('');$('payTenant').value=id;$('rentPeriodStart').value=period;$('payDate').value=today;$('payAmount').value=Number(remaining).toFixed(2);$('payMethod').value='Cash';$('payNotes').value='';$('rentPayModal').classList.remove('hidden');$('rentPayModal').style.display='grid'};
 function closeRentPayment(){$('rentPayModal').classList.add('hidden');$('rentPayModal').style.display='none'}
 $('rentPayClose').onclick=$('rentPayCancel').onclick=closeRentPayment;
 $('rentPayForm').addEventListener('submit',async e=>{e.preventDefault();const tenantId=$('payTenant').value,t=tenants.find(x=>String(x.id)===String(tenantId));if(!t){appAlert('Select a valid rental unit.');return}const amount=Number($('payAmount').value);if(!(amount>0)){appAlert('Enter an amount greater than zero.');return}const paymentDate=$('payDate').value,period=$('rentPeriodStart').value,notes=$('payNotes').value.trim(),method=$('payMethod').value;if(!paymentDate||!period){appAlert('Enter the payment date and rental period.');return}try{const result=await sb.rpc('gc_record_rent_payment',{p_rental_unit_id:tenantId,p_period_start:period,p_payment_date:paymentDate,p_amount:amount,p_method:method,p_notes:notes||null});if(result.error)throw result.error;closeRentPayment();await loadRecords();toast('Rent payment saved and added to accounting income')}catch(err){appAlert('Could not save rent payment: '+(err.message||'Unknown error')+'. If this is the first use, run GC_ATOMIC_RENT_PAYMENT.sql in Supabase SQL Editor, then retry.')}});
 window.delRentPayment=async id=>{if(!await themedConfirm('Delete this rent payment and its linked income transaction?'))return;const p=rentPayments.find(x=>String(x.id)===String(id));if(!p)return;let txSnapshot=null;if(p.transaction_id){txSnapshot=transactions.find(x=>String(x.id)===String(p.transaction_id));const txResult=await sb.from('transactions').delete().eq('id',p.transaction_id);if(txResult.error){appAlert('Could not remove linked income transaction; rent payment was left unchanged: '+txResult.error.message);return}}const paymentDelete=await sb.from('rental_payments').delete().eq('id',id);if(paymentDelete.error){if(txSnapshot){const restore=await sb.from('transactions').insert({user_id:user.id,date:txSnapshot.date,type:txSnapshot.type,area:txSnapshot.area,category:txSnapshot.category,description:txSnapshot.description,amount:txSnapshot.amount,method:txSnapshot.method,notes:txSnapshot.notes}).select('id').single();if(restore.error)appAlert('Rental payment could not be deleted and linked income restoration also failed. Reconcile these records manually. '+restore.error.message);else{const relink=await sb.from('rental_payments').update({transaction_id:restore.data.id}).eq('id',id);appAlert(relink.error?'Linked income was restored, but the rental payment link could not be refreshed. Reconcile manually. '+relink.error.message:'Rental payment could not be deleted. Linked income was restored. '+paymentDelete.error.message)}}else appAlert('Rental payment could not be deleted: '+paymentDelete.error.message);return}await loadRecords();toast('Rent payment deleted')};
-async function page(p){if(!allowedPages().has(p)){appAlert('Your account does not have access to this section.');return}document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));$('page-'+p).classList.remove('hidden');const navLayout=document.querySelector('.layout');if(navLayout&&window.matchMedia('(min-width:651px)').matches)navLayout.classList.add('sidebar-collapsed');document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===p));$('pageTitle').textContent=({dashboard:'Dashboard',transactions:'Expenses',rentals:'Rentals',shops:'Shops',payables:'Trade payables',payroll:'Workers & payroll',pupils:'Pupils',lunch:'Lunch payments',tests:'Tests & test payments','school-expenses':'School expenses',reports:'Reports',users:'User management','fixed-assets':'Fixed assets'})[p];closeMobileMenu();if(p==='reports')runReport();if(p==='payroll')renderPayroll();if(p==='pupils')renderPupils();if(p==='lunch')renderLunch();if(p==='tests')renderTests();if(p==='school-expenses')renderSchoolExpenses();if(p==='users')refreshRoleRows();if(p==='fixed-assets'&&typeof gcRenderFixedAssets==='function')gcRenderFixedAssets();updateMobileNavigation()}
+async function page(p){if(!allowedPages().has(p)){appAlert('Your account does not have access to this section.');return}document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));$('page-'+p).classList.remove('hidden');document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===p));$('pageTitle').textContent=({dashboard:'Dashboard',transactions:'Expenses',rentals:'Rentals',shops:'Shops',payables:'Trade payables',payroll:'Workers & payroll',pupils:'Pupils',lunch:'Lunch payments',tests:'Tests & test payments','school-expenses':'School expenses',reports:'Reports',users:'User management','fixed-assets':'Fixed assets'})[p];closeMobileMenu();if(p==='reports')runReport();if(p==='payroll')renderPayroll();if(p==='pupils')renderPupils();if(p==='lunch')renderLunch();if(p==='tests')renderTests();if(p==='school-expenses')renderSchoolExpenses();if(p==='users')refreshRoleRows();if(p==='fixed-assets'&&typeof gcRenderFixedAssets==='function')gcRenderFixedAssets();updateMobileNavigation()}
 document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>page(b.dataset.page));$('sideToggle').setAttribute('aria-expanded','false');$('sideToggle').onclick=()=>{if(window.matchMedia('(max-width:650px)').matches){toggleMobileMenu()}else{document.querySelector('.layout').classList.toggle('sidebar-collapsed')}};document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMobileMenu()});
 function openModal(area='School'){$('txForm').reset();$('txDate').value=today;const expensePage=!$('page-transactions').classList.contains('hidden');if(expensePage){area='Other';$('txType').value='Expense';}$('txArea').value=area;$('txCat').value=expensePage?'Other':area==='Rent'?'Rent received':area==='Shop'?'Sales':'School fees';const areaField=$('txArea').closest('div');if(areaField)areaField.style.display=area==='Shop'?'none':'';$('shopTypeWrap').style.display=area==='Shop'?'':'none';if(area==='Shop')$('txType').value='Income';$('modal').classList.remove('hidden');$('modal').style.display='grid'}
 function closeModal(){$('modal').classList.add('hidden');$('modal').style.display='none';const areaField=$('txArea').closest('div');if(areaField)areaField.style.display=''}
@@ -687,16 +718,104 @@ button:disabled{opacity:.58;cursor:not-allowed}
  const $=id=>document.getElementById(id);let dashFrom='',dashTo='',dashMode='all';
  function isoToday(){return typeof today==='string'?today:new Date().toISOString().slice(0,10)}
  function inRange(date){const d=String(date||'');return (!dashFrom||d>=dashFrom)&&(!dashTo||d<=dashTo)}
- function dashboardMovements(){const out=[];(transactions||[]).forEach(t=>out.push({date:t.date||'',type:String(t.type||''),amount:Number(t.amount||0),area:t.area||'Other',description:t.description||t.category||'Transaction'}));(rentPayments||[]).filter(r=>!r.transaction_id).forEach(r=>out.push({date:r.payment_date||'',type:'Income',amount:Number(r.amount||0),area:'Rentals',description:'Rent payment'}));(lunchPayments||[]).filter(r=>String(r.payment_status||'Paid').toLowerCase()==='paid'&&!r.transaction_id).forEach(r=>out.push({date:r.payment_date||'',type:'Income',amount:Number(r.amount||0),area:'Lunch',description:'Lunch payment'}));(testPayments||[]).filter(r=>String(r.payment_status||'Paid').toLowerCase()==='paid'&&!r.transaction_id).forEach(r=>out.push({date:r.payment_date||'',type:'Income',amount:Number(r.amount||0),area:'Tests',description:'Test payment'}));(pupils||[]).filter(r=>Number(r.amount_paid||0)>0).forEach(r=>out.push({date:r.payment_date||r.enrollment_date||r.created_at||'',type:'Income',amount:Number(r.amount_paid||0),area:'School fees',description:'Pupil fee payment'}));(payrollRecords||[]).filter(r=>String(r.payment_status||'').toLowerCase()==='paid'&&!r.transaction_id).forEach(r=>out.push({date:r.payment_date||r.pay_period||'',type:'Expense',amount:Number(r.net_pay||0),area:'Payroll',description:'Payroll'}));(payablePayments||[]).filter(r=>!r.transaction_id).forEach(r=>out.push({date:r.payment_date||'',type:'Expense',amount:Number(r.amount||0),area:'Trade payables',description:'Payable payment'}));
- // Shop module records are stored separately from ordinary transactions. Include completed sales, historical COGS, and recorded stock losses/expenses exactly once.
- const completed=(typeof gcShopSales!=='undefined'?gcShopSales:[]).filter(x=>x.status==='COMPLETED');completed.filter(x=>!x.transaction_id).forEach(x=>out.push({date:x.sale_date||'',type:'Income',amount:Number(x.total||0),area:'Shops',description:'Shop sale '+(x.receipt_number||'')}));
- const saleCost=(typeof gcShopSaleItems!=='undefined'?gcShopSaleItems:[]).filter(i=>completed.some(x=>String(x.id)===String(i.sale_id))).reduce((sum,i)=>sum+Number(i.quantity||0)*Number(i.unit_cost||0),0);
- if(saleCost>0){const byMonth={};(typeof gcShopSaleItems!=='undefined'?gcShopSaleItems:[]).filter(i=>completed.some(x=>String(x.id)===String(i.sale_id))).forEach(i=>{const sale=completed.find(x=>String(x.id)===String(i.sale_id));const key=String(sale?.sale_date||'');byMonth[key]=(byMonth[key]||0)+Number(i.quantity||0)*Number(i.unit_cost||0)});Object.entries(byMonth).forEach(([date,amount])=>out.push({date,type:'Expense',amount,area:'Shops',description:'Shop cost of goods sold'}));}
- (typeof gcMovements!=='undefined'?gcMovements:[]).filter(m=>['EXPENSE','DAMAGE','EXPIRED'].includes(String(m.movement_type||'').toUpperCase())).forEach(m=>out.push({date:m.movement_date||'',type:'Expense',amount:Number(m.amount||0),area:'Shops',description:'Shop '+String(m.movement_type||'').toLowerCase()}));const clean=out.filter(r=>Number.isFinite(Number(r.amount))&&Number(r.amount)>0&&['income','expense'].includes(String(r.type||'').toLowerCase()));window.gcCompanyMovements=clean;window.dispatchEvent(new Event('gcCompanyMovementsUpdated'));return clean}
+ function dashboardMovements(){
+  const out=[],txRows=Array.isArray(transactions)?transactions:[],matched=new Set();
+  const norm=v=>String(v||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,' ');
+  const txDate=t=>String(t.date||'').slice(0,10);
+  function hasMirror(areas,date,amount,type){
+   const wanted=new Set((Array.isArray(areas)?areas:[areas]).map(norm));
+   const idx=txRows.findIndex((t,i)=>!matched.has(i)&&String(t.type||'').toLowerCase()===String(type||'Income').toLowerCase()&&wanted.has(norm(t.area))&&txDate(t)===String(date||'').slice(0,10)&&Math.abs(Number(t.amount||0)-Number(amount||0))<0.005);
+   if(idx>=0){matched.add(idx);return true}return false;
+  }
+  txRows.forEach(t=>out.push({date:t.date||'',type:String(t.type||''),amount:Number(t.amount||0),area:t.area||'Other',description:t.description||t.category||'Transaction'}));
+  const add=(row,type,area,date,amount,description,aliases)=>{
+   const value=Number(amount||0);if(!(value>0)||!Number.isFinite(value)||row?.transaction_id)return;
+   if(hasMirror(aliases||area,date,value,type))return;
+   out.push({date:date||'',type,amount:value,area,description});
+  };
+  (rentPayments||[]).forEach(r=>add(r,'Income','Rentals',r.payment_date||r.created_at,r.amount,'Rent payment',['rent','rentals']));
+  (lunchPayments||[]).filter(r=>String(r.payment_status||'Paid').toLowerCase()==='paid').forEach(r=>add(r,'Income','School',r.payment_date||r.created_at,r.amount,'Lunch payment',['school','lunch']));
+  (testPayments||[]).filter(r=>String(r.payment_status||'Paid').toLowerCase()==='paid').forEach(r=>add(r,'Income','School',r.payment_date||r.created_at,r.amount,'Test payment',['school','tests']));
+  (pupils||[]).filter(r=>Number(r.amount_paid||0)>0).forEach(r=>{
+   const pupilName=norm(r.full_name),feeTx=txRows.filter((t,i)=>!matched.has(i)&&String(t.type||'').toLowerCase()==='income'&&['school','school fees'].includes(norm(t.area))&&pupilName&&norm([t.description,t.category,t.notes].join(' ')).includes(pupilName)&&/fee|fees|tuition/i.test([t.description,t.category,t.notes].join(' ')));
+   const covered=feeTx.reduce((sum,t)=>sum+Math.max(0,Number(t.amount||0)),0);feeTx.forEach(t=>{const idx=txRows.indexOf(t);if(idx>=0)matched.add(idx)});
+   const residual=Math.max(0,Number(r.amount_paid||0)-covered);if(residual>0)add(r,'Income','School fees',r.payment_date||r.enrollment_date||r.created_at,residual,'School fees — '+(r.full_name||'Pupil'),['school','school fees']);
+  });
+  (payrollRecords||[]).filter(r=>String(r.payment_status||'').trim().toLowerCase()==='paid').forEach(r=>add(r,'Expense','Workers & Payroll',r.payment_date||r.pay_period,r.net_pay,'Paid payroll',['payroll','workers payroll','workers and payroll']));
+  (payablePayments||[]).forEach(r=>add(r,'Expense','Trade Payables',r.payment_date||r.created_at,r.amount,'Supplier / trade payable payment',['trade payables','payables','supplier']));
+  const sales=typeof gcShopSales!=='undefined'&&Array.isArray(gcShopSales)?gcShopSales:[];
+  const creditPayments=typeof gcShopCustomerPayments!=='undefined'&&Array.isArray(gcShopCustomerPayments)?gcShopCustomerPayments:[];
+  const completed=sales.filter(x=>String(x.status||'').toUpperCase()==='COMPLETED');
+  completed.forEach(s=>{
+   const date=s.sale_date||s.created_at,method=String(s.payment_method||'').toLowerCase();
+   if(method==='credit'){
+    const related=creditPayments.filter(p=>String(p.sale_id)===String(s.id));
+    if(related.length){related.forEach(p=>add(p,'Income','Shops',p.payment_date||p.created_at,p.amount,'Shop credit payment '+(s.receipt_number||s.id),['shop','shops']));}
+    else add(s,'Income','Shops',date,s.amount_paid,'Shop sale payment '+(s.receipt_number||s.id),['shop','shops']);
+   }else{
+    add(s,'Income','Shops',date,s.amount_paid,'Shop sale '+(s.receipt_number||s.id),['shop','shops']);
+   }
+  });
+  (Array.isArray(window.gcShopRefunds)?window.gcShopRefunds:[]).forEach(r=>add(r,'Expense','Shops',r.refund_date||r.created_at,r.amount??r.refund_amount,'Shop refund '+(r.reference||r.sale_id||''),['shop','shops']));
+  const clean=out.filter(r=>Number.isFinite(Number(r.amount))&&Number(r.amount)>0&&['income','expense'].includes(String(r.type||'').toLowerCase()));
+  window.gcCompanyMovements=clean;
+  window.dispatchEvent(new Event('gcCompanyMovementsUpdated'));
+  return clean;
+ }
  function applyRange(){const period=$('gcDashPeriod')?.value||'all',now=isoToday();dashMode=period;if(period==='month'){dashFrom=now.slice(0,7)+'-01';dashTo=now}else if(period==='year'){dashFrom=now.slice(0,4)+'-01-01';dashTo=now}else if(period==='custom'||period==='term'){dashFrom=$('gcDashFrom').value||'';dashTo=$('gcDashTo').value||''}else{dashFrom='';dashTo=''}if(dashFrom&&dashTo&&dashFrom>dashTo){appAlert('The start date must be on or before the end date.');return}renderDashExtras()}
  function renderChart(rows){const el=$('gcDashChart');if(!el)return;const months=[];const end=new Date((dashTo||isoToday())+'T12:00:00');for(let i=5;i>=0;i--){const d=new Date(end.getFullYear(),end.getMonth()-i,1);months.push({key:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'),label:d.toLocaleDateString('en',{month:'short'}),income:0,expense:0})}rows.forEach(r=>{const m=months.find(x=>x.key===String(r.date).slice(0,7));if(!m)return;if(String(r.type).toLowerCase()==='income')m.income+=r.amount;else if(String(r.type).toLowerCase()==='expense')m.expense+=r.amount});const max=Math.max(1,...months.flatMap(m=>[m.income,m.expense]));el.innerHTML=months.map(m=>`<div class="gc-month-column"><div class="gc-month-bars"><div class="gc-month-bar income" title="Income ${money(m.income)}" style="height:${Math.max(2,m.income/max*100)}%"></div><div class="gc-month-bar expense" title="Expenses ${money(m.expense)}" style="height:${Math.max(2,m.expense/max*100)}%"></div></div><div class="gc-month-label">${m.label}</div></div>`).join('')}
- function renderAttention(){const el=$('gcDashAttention');if(!el)return;const items=[];const feeDue=(gradeFees||[]).reduce((sum,g)=>sum+Number(g.outstanding_amount||g.balance||0),0);if(feeDue>0)items.push(['💳','Outstanding school fees',money(feeDue),'pupils']);const rentDue=(tenants||[]).reduce((sum,t)=>sum+rentalPeriods(t).reduce((a,p)=>a+p.balance,0),0);if(rentDue>0)items.push(['🏠','Outstanding rent',money(rentDue),'rentals']);const overdue=(payables||[]).filter(p=>Number(payableBalance(p))>0&&String(p.due_date||'')<isoToday());if(overdue.length)items.push(['⏰','Overdue trade payables',overdue.length+' payable record(s)','payables']);const recentExpenses=(transactions||[]).filter(t=>String(t.type).toLowerCase()==='expense'&&inRange(t.date));if(recentExpenses.length)items.push(['🧾','Recorded expenses',recentExpenses.length+' expense record(s) in this period','school-expenses']);if(!items.length){el.innerHTML='<div class="gc-attention-empty">No outstanding items could be identified from the available records. Check individual sections for details.</div>';return}el.innerHTML=items.map(([icon,title,desc,target])=>`<div class="gc-attention-item"><span class="gc-att-icon">${icon}</span><div><b>${title}</b><span>${desc}</span></div><button type="button" class="soft small" data-gc-attend="${target}">View</button></div>`).join('');el.querySelectorAll('[data-gc-attend]').forEach(b=>b.onclick=()=>page(b.dataset.gcAttend))}
- function renderDashExtras(){const all=dashboardMovements(),rows=all.filter(r=>inRange(r.date));const income=rows.filter(r=>r.type.toLowerCase()==='income').reduce((s,r)=>s+r.amount,0),expenses=rows.filter(r=>r.type.toLowerCase()==='expense').reduce((s,r)=>s+r.amount,0);$('income').textContent=money(income);$('expenses').textContent=money(expenses);$('net').textContent=money(income-expenses);const registeredPupilTotal=String((pupils||[]).length);if($('pupilCount'))$('pupilCount').textContent=registeredPupilTotal;const unpaidPayroll=(payrollRecords||[]).filter(r=>!['paid','cancelled','void'].includes(String(r.payment_status||'').trim().toLowerCase())).reduce((sum,r)=>sum+Math.max(0,Number(r.net_pay||0)),0);const dashLeft=unpaidPayroll;if($('gcDashLeftToPay'))$('gcDashLeftToPay').textContent=money(dashLeft);const outstanding=(gradeFees||[]).reduce((sum,g)=>sum+Number(g.outstanding_amount||g.balance||0),0);$('gcDashOutstanding').textContent=money(outstanding);const rentOutstanding=(tenants||[]).reduce((sum,t)=>sum+rentalPeriods(t).reduce((a,p)=>a+p.balance,0),0);$('gcDashRentOutstanding').textContent=money(rentOutstanding);if($('gcDashChart'))renderChart(rows);renderAttention()}
+ function feeBalance(p){
+  const grade=gradeFees.find(f=>String(f.grade_name||'').trim().toLowerCase()===String(p.class_name||'').trim().toLowerCase());
+  return Math.max(0,Number(grade?.fee_amount||0)-Number(p.amount_paid||0));
+ }
+ function overdueRentPeriods(){
+  const result=[];(tenants||[]).forEach(t=>rentalPeriods(t).filter(p=>p.balance>0&&p.dueDate<=isoToday()).forEach(p=>result.push({tenant:t,period:p})));
+  return result;
+ }
+ function renderAttention(){
+  const el=$('gcDashAttention');if(!el)return;const items=[];
+  const schoolDue=(pupils||[]).reduce((sum,p)=>sum+feeBalance(p),0);
+  const rentDue=overdueRentPeriods().reduce((sum,x)=>sum+x.period.balance,0);
+  const payableDue=(payables||[]).reduce((sum,p)=>sum+Number(payableBalance(p)||0),0)+(suppliers||[]).reduce((sum,s)=>sum+Math.max(0,Number(s.opening_balance||0)),0);
+  const shopDue=(typeof gcShopSales!=='undefined'?gcShopSales:[]).filter(s=>String(s.status||'').toUpperCase()==='COMPLETED'&&String(s.payment_method||'').toLowerCase()==='credit').reduce((sum,s)=>sum+Math.max(0,Number(s.total||0)-Number(s.amount_paid||0)),0);
+  if(schoolDue>0)items.push(['SCHOOL','Outstanding school fees',money(schoolDue),'pupils']);
+  if(rentDue>0)items.push(['RENTALS','Overdue rental payments',money(rentDue),'rentals']);
+  if(payableDue>0)items.push(['TRADE PAYABLES','Outstanding supplier invoices / trade payables',money(payableDue),'payables']);
+  if(shopDue>0)items.push(['SHOPS','Unpaid shop credit sales',money(shopDue),'shops']);
+  if(!items.length){el.innerHTML='<div class="gc-attention-empty">No outstanding arrears were found in the loaded records.</div>';return}
+  el.innerHTML=items.map(([section,title,amount,target])=>`<div class="gc-attention-item"><span class="gc-att-icon">${section==='SCHOOL'?'S':section==='RENTALS'?'R':section==='TRADE PAYABLES'?'T':'SH'}</span><div><b>${title}</b><span>${amount} · ${section}</span></div><button type="button" class="soft small" data-gc-attend="${target}">View</button></div>`).join('');
+  el.querySelectorAll('[data-gc-attend]').forEach(b=>b.onclick=()=>page(b.dataset.gcAttend));
+ }
+ function renderDashExtras(){
+  const all=dashboardMovements(),rows=all.filter(r=>inRange(r.date));
+  const income=rows.filter(r=>String(r.type).toLowerCase()==='income').reduce((sum,r)=>sum+Number(r.amount||0),0);
+  const expenses=rows.filter(r=>String(r.type).toLowerCase()==='expense').reduce((sum,r)=>sum+Number(r.amount||0),0);
+  if($('income'))$('income').textContent=money(income);
+  if($('expenses'))$('expenses').textContent=money(expenses);
+  if($('net'))$('net').textContent=money(income-expenses);
+  if($('pupilCount'))$('pupilCount').textContent=String((pupils||[]).length);
+  const unpaidPayroll=(payrollRecords||[]).filter(r=>!['paid','cancelled','void'].includes(String(r.payment_status||'').trim().toLowerCase())).reduce((sum,r)=>sum+Math.max(0,Number(r.net_pay||0)),0);
+  if($('gcDashLeftToPay'))$('gcDashLeftToPay').textContent=money(unpaidPayroll);
+  const schoolOutstanding=(pupils||[]).reduce((sum,p)=>sum+feeBalance(p),0);
+  const rentOutstanding=overdueRentPeriods().reduce((sum,x)=>sum+x.period.balance,0);
+  if($('gcDashOutstanding'))$('gcDashOutstanding').textContent=money(schoolOutstanding);
+  if($('gcDashRentOutstanding'))$('gcDashRentOutstanding').textContent=money(rentOutstanding);
+  const areaKey=v=>String(v||'').trim().toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
+  const inArea=(type,areas)=>{const wanted=new Set(areas.map(areaKey));return rows.filter(r=>String(r.type).toLowerCase()===type&&wanted.has(areaKey(r.area))).reduce((sum,r)=>sum+Number(r.amount||0),0)};
+  const schoolReceived=inArea('income',['school','school fees','lunch','tests']);
+  const nonExpenseAreas=new Set(['payroll','workers payroll','workers and payroll','trade payables','payables','supplier','suppliers'].map(areaKey));
+  const expensePaid=rows.filter(r=>String(r.type).toLowerCase()==='expense'&&!nonExpenseAreas.has(areaKey(r.area))).reduce((sum,r)=>sum+Number(r.amount||0),0);
+  const payrollPaid=inArea('expense',['payroll','workers payroll','workers and payroll']);
+  const rentalReceived=inArea('income',['rent','rentals']);
+  const supplierOutstanding=(payables||[]).reduce((sum,p)=>sum+Number(payableBalance(p)||0),0)+(suppliers||[]).reduce((sum,s)=>sum+Math.max(0,Number(s.opening_balance||0)),0);
+  const supplierPaid=inArea('expense',['trade payables','payables','supplier','suppliers']);
+  const shopReceived=inArea('income',['shop','shops']);
+  const areas=[['SCHOOL · RECEIVED',schoolReceived,''],['EXPENSES · PAID',expensePaid,''],['WORKERS & PAYROLL · PAID',payrollPaid,''],['RENTALS · RECEIVED',rentalReceived,''],['TRADE PAYABLES · PAID',supplierPaid,'OUTSTANDING: '+money(supplierOutstanding)],['SHOPS · RECEIVED',shopReceived,'']];
+  if($('areas'))$('areas').innerHTML=areas.map(([name,value,detail])=>`<div class="total-area"><span>${name}</span><b>${money(value)}</b>${detail?`<small class="gc-total-detail">${detail}</small>`:''}</div>`).join('');
+  if($('gcDashChart'))renderChart(rows);
+  renderAttention();
+ }
+ window.gcRefreshDashboardFinancials=renderDashExtras;
  document.addEventListener('DOMContentLoaded',()=>{if(!$('gcDashPeriod'))return;$('gcDashFrom').value='';$('gcDashTo').value='';$('gcDashPeriod').value='all';$('gcDashPeriod').addEventListener('change',()=>{const custom=['custom','term'].includes($('gcDashPeriod').value);$('gcDashFrom').disabled=$('gcDashTo').disabled=!custom;if(!custom)applyRange()});$('gcDashApply').addEventListener('click',applyRange);$('gcDashFrom').disabled=$('gcDashTo').disabled=true;document.querySelectorAll('[data-gc-quick]').forEach(b=>b.addEventListener('click',()=>{const a=b.dataset.gcQuick;if(a==='pupils')page('pupils');else if(a==='reports')page('reports');else if(a==='expense'){page('school-expenses').then(()=>setTimeout(()=> $('newSchoolExpense')?.click(),0))}else if(a==='payment')page('lunch')}));document.addEventListener('click',e=>{const b=e.target.closest('[data-gc-attend]');if(b)page(b.dataset.gcAttend)});const oldRender=window.render;if(typeof oldRender==='function'){window.render=function(...args){const result=oldRender.apply(this,args);renderDashExtras();return result}}const oldLoad=window.loadRecords;if(typeof oldLoad==='function'){window.loadRecords=async function(...args){const result=await oldLoad.apply(this,args);renderDashExtras();return result}}});
  // Functions are also called after login/page transitions; safe no-op until data exists.
  const wait=()=>{if($('gcDashChart'))renderDashExtras()};setTimeout(wait,0);
@@ -812,7 +931,7 @@ window.printPayrollSlip=id=>{const r=payrollRecords.find(x=>String(x.id)===Strin
 $('exportPayroll').onclick=()=>{const rows=[['Pay period','Worker','Job title','Department','Basic pay ZMW','Allowances ZMW','Overtime ZMW','Bonus ZMW','Commission ZMW','Gross pay ZMW','NAPSA deduction ZMW','Advance deduction ZMW','Other deductions ZMW','Net pay ZMW','Payment method','Payment date','Payment reference','Payment status'],...payrollRecords.map(r=>{const w=workers.find(x=>String(x.id)===String(r.worker_id));return [r.pay_period,w?.full_name||`Worker #${r.worker_id}`,w?.job_title||'',w?.department||'',r.basic_pay,r.allowances,r.overtime_pay,r.bonus_pay,r.commission_pay,r.gross_pay,r.napsa_amount,r.advance_deduction,r.other_deductions,r.net_pay,r.payment_method,r.payment_date,r.payment_reference,r.payment_status]})];const data=rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const blob=new Blob(['\ufeff'+data],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='grateful-collective-payroll.csv';a.click();URL.revokeObjectURL(url)};
 
 start();
-if('serviceWorker' in navigator){window.addEventListener('load',async()=>{try{const reg=await navigator.serviceWorker.register('/service-worker.js',{updateViaCache:'none'});await reg.update();/* Avoid automatic page reload when the service worker takes control; this was clearing the login form. */document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})});window.addEventListener('focus',()=>reg.update().catch(()=>{}))}catch(e){console.warn('App update check unavailable',e)}})}
+if('serviceWorker' in navigator){window.addEventListener('load',async()=>{try{const reg=await navigator.serviceWorker.register(new URL('./service-worker.js',document.baseURI),{updateViaCache:'none'});await reg.update();/* Avoid automatic page reload when the service worker takes control; this was clearing the login form. */document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})});window.addEventListener('focus',()=>reg.update().catch(()=>{}))}catch(e){console.warn('App update check unavailable',e)}})}
 // Period report replacement: date-scoped summaries, with transfer records excluded.
 function runReport(){
  const from=$('from').value,to=$('to').value,inRange=d=>(!from||String(d||'')>=from)&&(!to||String(d||'')<=to);
@@ -868,30 +987,59 @@ async function gcLoadExtra(){
 function gcChannelKey(m){let s=String(m||'').toLowerCase();if(s.includes('airtel'))return 'Airtel Money';if(s.includes('mtn'))return 'MTN MoMo';if(s.includes('cash'))return 'Cash';if(s.includes('bank'))return 'Bank';return null}
 function gcTransferImpact(channel,sinceDate){return gcTransfers.filter(t=>!sinceDate||String(t.transfer_date||'')>=sinceDate).reduce((sum,t)=>sum+(t.from_channel===channel?-Number(t.amount):t.to_channel===channel?Number(t.amount):0),0)}
 function gcRecordedBalance(channel,sinceDate){
- let n=0;const add=(method,amount,sign,date)=>{if((!sinceDate||String(date||'')>=sinceDate)&&gcChannelKey(method)===channel){const v=Number(amount||0);if(Number.isFinite(v))n+=v*sign}};
- const rows=(name)=>{try{return Array.isArray(window[name])?window[name]:[]}catch(_){return []}};
- const amount=(r,keys)=>{for(const k of keys){if(r&&r[k]!==undefined&&r[k]!==null&&r[k]!=='')return Number(r[k])}return 0};
- const method=(r)=>r?.payment_method||r?.method||r?.paid_via||r?.channel||'';
- const date=(r,keys)=>{for(const k of keys){if(r&&r[k])return r[k]}return ''};
- // General ledger entries are the source for manually entered company receipts and payments.
- transactions.forEach(t=>{const kind=String(t.type||'').toLowerCase();if(kind==='income')add(t.method,t.amount,1,t.date);else if(kind==='expense')add(t.method,t.amount,-1,t.date)});
- // Section registers: include receipts/payments that are stored in their own tables.
- rentPayments.forEach(r=>add(method(r),amount(r,['amount_paid','amount','paid_amount']),1,date(r,['payment_date','paid_at','created_at'])));
- lunchPayments.forEach(r=>add(method(r),amount(r,['amount_paid','amount']),1,date(r,['payment_date','paid_at','created_at'])));
- testPayments.forEach(r=>add(method(r),amount(r,['amount_paid','amount']),1,date(r,['payment_date','paid_at','created_at'])));
- payablePayments.forEach(r=>add(method(r),amount(r,['amount_paid','amount']),-1,date(r,['payment_date','paid_at','created_at'])));
- payrollRecords.filter(r=>/paid|complete/i.test(String(r.payment_status||r.status||''))).forEach(r=>add(method(r),amount(r,['net_pay','amount_paid','amount']),-1,date(r,['payment_date','paid_date','pay_date','pay_period'])));
- // Shop cash/card/mobile receipts: count only the amount actually received, not the credit sale total.
- rows('gcShopSales').filter(r=>String(r.status||'').toUpperCase()==='COMPLETED').forEach(r=>add(method(r),amount(r,['amount_paid','paid_amount']),1,date(r,['sale_date','created_at'])));
- rows('gcShopCustomerPayments').forEach(r=>add(method(r),amount(r,['amount','amount_paid','payment_amount']),1,date(r,['payment_date','created_at'])));
- rows('gcShopRefunds').forEach(r=>add(method(r),amount(r,['amount','refund_amount']),-1,date(r,['refund_date','created_at'])));
- // Transfers are movements between accounts, not company income or expenses.
- return n+gcTransferImpact(channel,sinceDate)
+ let n=0;const txRows=Array.isArray(transactions)?transactions:[],matched=new Set();
+ const rows=name=>{try{return Array.isArray(window[name])?window[name]:[]}catch(_){return []}};
+ const norm=v=>String(v||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,' ');
+ const amt=(r,keys)=>{for(const k of keys){if(r&&r[k]!==undefined&&r[k]!==null&&r[k]!==''){const v=Number(r[k]);return Number.isFinite(v)?v:0}}return 0};
+ const meth=r=>r?.payment_method||r?.refund_method||r?.method||r?.paid_via||r?.channel||'';
+ const date=(r,keys)=>{for(const k of keys){if(r&&r[k])return String(r[k]).slice(0,10)}return ''};
+ const inRange=d=>(!sinceDate||String(d||'').slice(0,10)>=String(sinceDate).slice(0,10));
+ const aliasesMatch=(t,aliases)=>new Set(aliases.map(norm)).has(norm(t.area));
+ function mirrored(aliases,type,d,amount){
+  const keyDate=String(d||'').slice(0,10);
+  const idx=txRows.findIndex((t,i)=>!matched.has(i)&&String(t.type||'').toLowerCase()===String(type).toLowerCase()&&aliasesMatch(t,aliases)&&String(t.date||'').slice(0,10)===keyDate&&gcChannelKey(t.method)===channel&&Math.abs(Number(t.amount||0)-Number(amount||0))<0.005);
+  if(idx>=0){matched.add(idx);return true}return false;
+ }
+ function add(row,type,aliases,amount,d,sign=1){
+  const value=Number(amount||0),when=String(d||'').slice(0,10);
+  if(!(value>0)||!Number.isFinite(value)||!inRange(when)||gcChannelKey(meth(row))!==channel)return;
+  // A transaction_id means the section record is already represented by its ledger entry.
+  if(row?.transaction_id)return;
+  if(mirrored(aliases,type,when,value))return;
+  n+=value*sign;
+ }
+ // The general ledger is the primary source. Section records are added only when no linked
+ // or equivalent ledger transaction exists, so the same receipt/payment cannot be counted twice.
+ txRows.forEach(t=>{const kind=String(t.type||'').toLowerCase(),value=Number(t.amount||0);if(inRange(t.date)&&gcChannelKey(t.method)===channel&&value>0){if(kind==='income')n+=value;else if(kind==='expense')n-=value}});
+ (rentPayments||[]).forEach(r=>add(r,'Income',['rent','rental','rentals'],amt(r,['amount','amount_paid','paid_amount']),date(r,['payment_date','paid_at','created_at'])));
+ (lunchPayments||[]).filter(r=>String(r.payment_status||'Paid').trim().toLowerCase()==='paid').forEach(r=>add(r,'Income',['school','lunch','lunch payments'],amt(r,['amount','amount_paid']),date(r,['payment_date','paid_at','created_at'])));
+ (testPayments||[]).filter(r=>String(r.payment_status||'Paid').trim().toLowerCase()==='paid').forEach(r=>add(r,'Income',['school','tests','test fees'],amt(r,['amount','amount_paid']),date(r,['payment_date','paid_at','created_at'])));
+ (payablePayments||[]).forEach(r=>add(r,'Expense',['trade payables','payables','supplier','suppliers'],amt(r,['amount','amount_paid','paid_amount']),date(r,['payment_date','paid_at','created_at']),-1));
+ (payrollRecords||[]).filter(r=>/^(paid|complete|completed)$/i.test(String(r.payment_status||r.status||'').trim())).forEach(r=>add(r,'Expense',['payroll','workers payroll','workers and payroll'],amt(r,['net_pay','amount_paid','amount']),date(r,['payment_date','paid_date','pay_date','pay_period']),-1));
+ const sales=rows('gcShopSales'),creditPayments=rows('gcShopCustomerPayments');
+ sales.filter(r=>String(r.status||'').toUpperCase()==='COMPLETED').forEach(s=>{
+  if(String(s.payment_method||'').trim().toLowerCase()==='credit'){
+   const related=creditPayments.filter(p=>String(p.sale_id)===String(s.id));
+   if(related.length)related.forEach(r=>add(r,'Income',['shop','shops'],amt(r,['amount','amount_paid','payment_amount']),date(r,['payment_date','created_at'])));
+   else add(s,'Income',['shop','shops'],amt(s,['amount_paid','paid_amount']),date(s,['sale_date','created_at']));
+  }else add(s,'Income',['shop','shops'],amt(s,['amount_paid','paid_amount']),date(s,['sale_date','created_at']));
+ });
+ rows('gcShopRefunds').forEach(r=>add(r,'Expense',['shop','shops'],amt(r,['amount','refund_amount']),date(r,['refund_date','created_at']),-1));
+ // Transfers alter the balance of individual channels, but are not company income or expenses.
+ return n+gcTransferImpact(channel,sinceDate);
 }
 function gcRenderExtra(){
  const recon=[['Channel','Movement dated on/after opening date','Opening balance','Recorded balance','Actual balance','Difference','Opening date']];gcChannels.forEach(c=>{const r=gcReconciliations.filter(x=>x.channel===c&&String(x.as_of_date||'')<=today).sort((a,b)=>String(b.as_of_date).localeCompare(String(a.as_of_date)))[0];const movement=gcRecordedBalance(c,r?.as_of_date||null),opening=Number(r?.opening_balance||0),actual=r?Number(r.actual_balance||0):null,recorded=opening+movement;recon.push([c,money(movement),money(opening),money(recorded),r?money(actual):'Not entered',r?money(actual-recorded):'—',r?.as_of_date||'—'])});$('gcReconcileRows').innerHTML=tbl(recon);
  $('gcTransferRows').innerHTML=tbl([['Date','From','To','Amount','Reference / notes','Action'],...gcTransfers.map(t=>[esc(t.transfer_date),esc(t.from_channel),esc(t.to_channel),money(t.amount),esc(t.reference||t.notes||''),`<button class="danger small" onclick="gcDeleteTransfer(${t.id})">Delete</button>`])],'No transfers recorded.');
- const arrears=[];tenants.forEach(t=>rentalPeriods(t).filter(p=>p.balance>0&&p.start<today).forEach(p=>arrears.push(['Rent',`${t.building||''} / ${t.tenant_name||''}`,p.start,money(p.balance)])));payables.filter(p=>p.due_date<today&&payableBalance(p)>0).forEach(p=>{const s=suppliers.find(x=>String(x.id)===String(p.supplier_id));arrears.push(['Supplier debt',`${s?.name||'Supplier'} / ${p.invoice_number}`,p.due_date,money(payableBalance(p))])});pupils.forEach(p=>{const fee=Number(gradeFees.find(f=>String(f.grade_name||'').toLowerCase()===String(p.class_name||'').toLowerCase())?.fee_amount||0),paid=Number(p.amount_paid||0),balance=Math.max(0,fee-paid);if(balance>0)arrears.push(['School fees',`${p.full_name||'Pupil'} — ${p.class_name||'No grade'}`,'—',money(balance)])});gcShopSales.filter(s=>s.status==='COMPLETED'&&s.payment_method==='Credit').forEach(s=>{const balance=Math.max(0,Number(s.total||0)-Number(s.amount_paid||0));if(balance>0)arrears.push(['Shop credit',`${s.customer_name||'Customer'} — ${s.receipt_number||s.id}`,s.sale_date,money(balance)])});$('gcArrearsRows').innerHTML=tbl([['Type','Person / reference','Due date','Outstanding'],...arrears],'No overdue rent or supplier invoices found. School fee balances are shown in the pupil register where grade fees are configured.');
+ const arrears=[];
+ const todayKey=String(today||new Date().toISOString().slice(0,10));
+ pupils.forEach(p=>{const grade=gradeFees.find(f=>String(f.grade_name||'').trim().toLowerCase()===String(p.class_name||'').trim().toLowerCase()),fee=Number(grade?.fee_amount||0),paid=Number(p.amount_paid||0),balance=Math.max(0,fee-paid);if(balance>0)arrears.push(['SCHOOL FEES',`${p.full_name||'Pupil'} — ${p.class_name||'No grade'}`,'—',money(balance),'PUPILS'])});
+ tenants.forEach(t=>rentalPeriods(t).filter(p=>p.balance>0&&p.dueDate<=todayKey).forEach(p=>arrears.push(['RENTAL ARREARS',`${t.building||'Property'} / ${t.tenant_name||'Tenant'} · ${p.start}`,p.dueDate,money(p.balance),'RENTALS'])));
+ payables.filter(p=>payableBalance(p)>0).forEach(p=>{const supplier=suppliers.find(x=>String(x.id)===String(p.supplier_id)),due=String(p.due_date||''),status=due&&due<todayKey?'OVERDUE':due&&due===todayKey?'DUE TODAY':'OPEN';arrears.push([`TRADE PAYABLE · ${status}`,`${supplierDisplayName(supplier)} / ${p.invoice_number||('Invoice #'+p.id)}`,due||'—',money(payableBalance(p)),'TRADE PAYABLES'])});
+ suppliers.filter(s=>Number(s.opening_balance||0)>0).forEach(s=>arrears.push(['SUPPLIER OPENING BALANCE',supplierDisplayName(s),'—',money(s.opening_balance),'TRADE PAYABLES']));
+ gcShopSales.filter(s=>String(s.status||'').toUpperCase()==='COMPLETED'&&String(s.payment_method||'').toLowerCase()==='credit').forEach(s=>{const balance=Math.max(0,Number(s.total||0)-Number(s.amount_paid||0));if(balance>0)arrears.push(['SHOP CREDIT',`${s.customer_name||'Customer'} — ${s.receipt_number||s.id}`,s.sale_date||'—',money(balance),'SHOPS'])});
+ $('gcArrearsRows').innerHTML=tbl([['Section / status','Person / reference','Due date','Outstanding','GO TO'],...arrears.map(r=>[r[0],r[1],r[2],r[3],r[4]])],'No outstanding balances were found in school fees, overdue rent, supplier invoices or shop credit.');
+ if(typeof window.gcRefreshDashboardFinancials==='function')window.gcRefreshDashboardFinancials();
  $('gcAuditRows').innerHTML=tbl([['Timestamp','Table','Record','Action','Changed by','Previous values','New values'],...gcAudit.map(a=>[esc(String(a.changed_at||'').replace('T',' ').slice(0,19)),esc(a.table_name),esc(a.record_id||''),esc(a.action),esc(a.changed_by||''),`<details><summary>View old</summary><pre>${esc(JSON.stringify(a.old_values,null,2)||'—')}</pre></details>`,`<details><summary>View new</summary><pre>${esc(JSON.stringify(a.new_values,null,2)||'—')}</pre></details>`])],'No audit events yet.');
  const oldProd=$('gcMovementProduct').value;$('gcMovementProduct').innerHTML='<option value="">Select product</option>'+gcProducts.filter(p=>p.is_active!==false).map(p=>`<option value="${p.id}">${esc(p.shop)} — ${esc(p.product_name)} (qty ${p.quantity})</option>`).join('');if(gcProducts.some(p=>String(p.id)===oldProd))$('gcMovementProduct').value=oldProd;
  const stockQ=($('gcStockSearch')?.value||'').toLowerCase().trim(),stockShop=$('gcStockShopFilter')?.value||'',stockStatus=$('gcStockStatusFilter')?.value||'';const filteredProducts=gcProducts.filter(p=>(!stockShop||p.shop===stockShop)&&(!stockStatus||(stockStatus==='out'?Number(p.quantity)<=0:Number(p.quantity)>0&&Number(p.quantity)<=Number(p.reorder_level||0)))&&(!stockQ||[p.product_name,p.product_code,p.barcode,p.category,p.supplier_name,p.shop].some(v=>String(v||'').toLowerCase().includes(stockQ))));$('gcStockRows').innerHTML=tbl([['Shop','Product / code','Category / supplier','Quantity','Alert at','Unit cost','Selling price','Stock value','Last movement','Last sale','Actions'],...filteredProducts.map(p=>[esc(p.shop),esc(p.product_name)+(p.product_code?`<div class="small muted">${esc(p.product_code)} ${p.barcode?'· '+esc(p.barcode):''}</div>`:''),esc(p.category||'—')+'<div class="small muted">'+esc(p.supplier_name||'')+'</div>',Number(p.quantity),Number(p.reorder_level||0),money(p.unit_cost),money(p.selling_price),money(Number(p.quantity)*Number(p.unit_cost)),esc(gcMovements.filter(m=>String(m.product_id)===String(p.id)).map(m=>m.movement_date).sort().slice(-1)[0]||'—'),esc(gcShopSales.filter(s=>s.status==='COMPLETED'&&gcShopSaleItems.some(i=>String(i.sale_id)===String(s.id)&&String(i.product_id)===String(p.id))).map(s=>s.sale_date).sort().slice(-1)[0]||'—'),`<button class="soft small" onclick="gcEditProduct(${p.id})">Edit</button> <button class="danger small" onclick="gcDeleteProduct(${p.id})">Delete</button> <button class="soft small" onclick="gcAdjustStock(${p.id},'DAMAGE')">Damage</button> <button class="soft small" onclick="gcAdjustStock(${p.id},'EXPIRED')">Expired</button>`])],'No stock items match this filter.');const low=gcProducts.filter(p=>Number(p.quantity)<=Number(p.reorder_level||0));$('gcLowStockRows').innerHTML=tbl([['Shop','Product','In stock','Alert at','Replenishment cost','Status'],...low.map(p=>[esc(p.shop),esc(p.product_name),Number(p.quantity),Number(p.reorder_level||0),money(Math.max(0,Number(p.reorder_level||0)-Number(p.quantity))*Number(p.unit_cost||0)),Number(p.quantity)<=0?'OUT OF STOCK':'LOW STOCK'])],'All products are above their low-stock threshold.');
@@ -901,9 +1049,9 @@ function gcRenderExtra(){
 async function gcLoadShopAdvanced(){
  if(!sb||!user||!['administrator','shop_manager'].includes(userRole))return;
  const specs=[['gc_shop_sales','sale_date'],['gc_shop_sale_items','id'],['gc_shop_customers','customer_name'],['gc_shop_customer_payments','payment_date']];
- const rs=await Promise.all(specs.map(([t,o])=>gcSelectAll(t,o)));
+ const [rs,refunds]=await Promise.all([Promise.all(specs.map(([t,o])=>gcSelectAll(t,o))),gcSelectAll('gc_shop_refunds','refund_date').catch(err=>{console.warn('Optional shop refund register unavailable:',err.message);return []})]);
  const names=['gcShopSales','gcShopSaleItems','gcShopCustomers','gcShopCustomerPayments'];
- rs.forEach((rows,i)=>{window[names[i]]=rows||[]});
+ rs.forEach((rows,i)=>{window[names[i]]=rows||[]});window.gcShopRefunds=refunds||[];
  gcShopSales=window.gcShopSales||[];gcShopSaleItems=window.gcShopSaleItems||[];gcShopCustomers=window.gcShopCustomers||[];gcShopCustomerPayments=window.gcShopCustomerPayments||[];
 }
 function gcShopReceipt(s){const items=gcShopSaleItems.filter(i=>String(i.sale_id)===String(s.id));const lines=items.map(i=>`<p>${esc(i.product_name||'Product')} × ${Number(i.quantity||0)} @ ${money(i.unit_price)} = ${money(i.line_total)}</p>`).join('');return `<div style="font-family:monospace;max-width:420px;margin:auto;padding:16px;background:white;color:#111"><h2 style="text-align:center">THE GRATEFUL COLLECTIVE</h2><h3 style="text-align:center">${esc(s.shop)} RECEIPT</h3><p>Receipt: ${esc(s.receipt_number||s.id)}<br>Date: ${esc(s.sale_date)}<br>Status: ${esc(s.status||'COMPLETED')}<br>Customer: ${esc(s.customer_name||'Walk-in customer')}</p><hr>${lines||'<p>Item details unavailable</p>'}<hr><p>Subtotal: ${money(s.subtotal)}<br>Discount: ${money(s.discount)}<br><b>Total: ${money(s.total)}</b><br>Paid: ${money(s.amount_paid)}<br>Balance: ${money(Math.max(0,Number(s.total||0)-Number(s.amount_paid||0)))}</p><p>Payment: ${esc(s.payment_method||'')}</p>${gcShopCustomerPayments.filter(p=>String(p.sale_id)===String(s.id)).map(p=>`<p>Credit payment: ${esc(p.payment_date)} · ${esc(p.payment_method)} · ${money(p.amount)}</p>`).join('')}<p style="text-align:center">Thank you!</p></div>`}
@@ -919,82 +1067,7 @@ function gcRenderShopAdvanced(){
  const saleProduct=$('gcSaleProduct'),old=saleProduct.value;saleProduct.innerHTML='<option value="">Choose product</option>'+gcProducts.filter(p=>p.is_active!==false&&p.shop===$('gcSaleShop').value&&Number(p.quantity)>0).map(p=>`<option value="${p.id}">${esc(p.product_name)} (stock ${p.quantity})</option>`).join('');if(gcProducts.some(p=>String(p.id)===old&&p.is_active!==false&&p.shop===$('gcSaleShop').value))saleProduct.value=old;gcSalePriceUpdate();
 }
 function gcSalePriceUpdate(){const p=gcProducts.find(x=>String(x.id)===$('gcSaleProduct')?.value);if(!p){if($('gcSalePreview'))$('gcSalePreview').textContent='Select a product to calculate the receipt total.';return}if(!$('gcSalePrice').dataset.manual)$('gcSalePrice').value=Number(p.selling_price).toFixed(2);const subtotal=Number($('gcSaleQty').value||0)*Number($('gcSalePrice').value||0),discount=Number($('gcSaleDiscount').value||0);$('gcSalePreview').textContent=`Available stock: ${p.quantity} · Subtotal: ${money(subtotal)} · Discount: ${money(discount)} · Total due: ${money(Math.max(0,subtotal-discount))}`;if(!$('gcSalePaid').dataset.manual)$('gcSalePaid').value=$('gcSaleMethod').value==='Credit'?'0':Math.max(0,subtotal-discount).toFixed(2)}
-window.gcPrintReceipt=id=>{const s=gcShopSales.find(x=>String(x.id)===String(id));if(!s)return;const w=window.open('','_blank','width=500,height=700');if(!w){appAlert('Allow pop-ups to print the receipt.');return}w.document.write('<html><head><title>Receipt</title><style>body{font:14px Arial;padding:12px}@media print{button{display:none}}</style></head><body>'+gcShopReceipt(s)+'<button id="gcPrintNow" disabled>Preparing receipt…</button><\x73cript>window.addEventListener("load",function(){var b=document.getElementById("gcPrintNow");b.disabled=false;b.textContent="Print receipt";b.onclick=function(){window.focus();window.print()}});<\/script>
-<div class="gc-rental-edit-overlay" id="gcRentalEditOverlay" role="dialog" aria-modal="true" aria-labelledby="gcRentalEditTitle">
- <form class="gc-rental-edit-dialog" id="gcRentalEditForm">
-  <h3 id="gcRentalEditTitle">EDIT RENTAL DETAILS</h3><input id="gcRentalEditId" type="hidden"/>
-  <div class="gc-rental-edit-grid">
-   <div><label for="gcRentalEditBuilding">Property / building</label><input id="gcRentalEditBuilding" required maxlength="120"/></div>
-   <div><label for="gcRentalEditTenant">Tenant name</label><input id="gcRentalEditTenant" required maxlength="120"/></div>
-   <div><label for="gcRentalEditRent">Monthly rent (ZMW)</label><input id="gcRentalEditRent" type="number" min="0.01" step="0.01" required/></div>
-   <div><label for="gcRentalEditDueDay">Rent due day</label><input id="gcRentalEditDueDay" type="number" min="1" max="31" step="1" required/></div>
-   <div class="gc-rental-edit-full"><label for="gcRentalEditStart">Rental start date (monthly anniversary)</label><input id="gcRentalEditStart" type="date" required/></div>
-  </div>
-  <div class="gc-rental-edit-actions"><button class="soft" id="gcRentalEditCancel" type="button">Cancel</button><button class="primary" id="gcRentalEditSave" type="submit">Save changes</button></div>
- </form>
-</div>
-
-
-<style id="gc-full-site-palette-all-time-v2">
-:root{
- --navy:#0F172A!important;--blue:#0F172A!important;--bg:#E5E7EB!important;
- --ink:#0F172A!important;--muted:#4B5563!important;--line:#9CA3AF!important;
- --green:#4B5563!important;--red:#4B5563!important;--blue-dark:#0F172A!important;
- --blue-light:#9CA3AF!important;--focus:#4B5563!important;
- --surface:#FFFFFF!important;--soft-surface:#E5E7EB!important
-}
-html,body,#app,.main,.content{background:#E5E7EB!important;color:#0F172A!important}
-body{background:#E5E7EB!important}
-#auth{background:#0F172A!important}
-.authbox,.card,.panel,.modal,.modal-content,.dropdown-menu,.gc-confirm-card,
-.gc-rental-edit-dialog,.gc-related-panel,.gc-bottom-nav{
- background:#FFFFFF!important;color:#0F172A!important;border-color:#9CA3AF!important
-}
-.side,.top,.topbar,.gc-mobile-header{background:#0F172A!important;color:#FFFFFF!important;border-color:#4B5563!important}
-.side *, .top *, .topbar *, .gc-mobile-header *{color:inherit}
-.nav button{background:transparent!important;color:#E5E7EB!important;border-color:transparent!important}
-.nav button.active,.nav button:hover,.gc-bottom-nav button.active{background:#4B5563!important;color:#FFFFFF!important;border-color:#9CA3AF!important}
-.navgroup-title,.sidefoot{color:#E5E7EB!important}
-.primary,button.primary,.btn-primary,.gc-rental-edit-actions #gcRentalEditSave{
- background:#0F172A!important;color:#FFFFFF!important;border:1px solid #0F172A!important
-}
-.primary:hover,button.primary:hover,.btn-primary:hover{background:#4B5563!important}
-.soft,.secondary,.btn-secondary,.gc-rental-edit-actions #gcRentalEditCancel{
- background:#E5E7EB!important;color:#0F172A!important;border:1px solid #9CA3AF!important
-}
-button.danger,.danger,.delete,.btn-danger{background:#E5E7EB!important;color:#0F172A!important;border:1px solid #9CA3AF!important}
-input,select,textarea{background:#FFFFFF!important;color:#0F172A!important;border-color:#9CA3AF!important}
-input::placeholder,textarea::placeholder,.muted,.small.muted,.hint{color:#4B5563!important}
-th,.table-header,.thead{background:#E5E7EB!important;color:#0F172A!important}
-td{color:#0F172A!important;border-color:#E5E7EB!important}
-tr:nth-child(even){background:#E5E7EB!important}
-.badge,.pill,.tag,.status,.notice,.empty,.error,.success,.warning{
- background:#E5E7EB!important;color:#4B5563!important;border-color:#9CA3AF!important
-}
-#areas>div,.napsa-grid>div,.total-area,.class-count-box,.gc-attention-item,
-.gc-related-links,.gc-related-links button,.gc-quick-actions button{
- background:#E5E7EB!important;color:#0F172A!important;border-color:#9CA3AF!important
-}
-#areas b,.total-area b,.gc-confirm-title{color:#0F172A!important}
-.gc-mark,.gc-confirm-top,.gc-confirm-mark{background:#4B5563!important;color:#FFFFFF!important}
-.gc-month-bar.income{background:#0F172A!important}
-.gc-month-bar.expense{background:#9CA3AF!important}
-.gc-chart-legend,.gc-chart-legend span,.gc-month-label{color:#4B5563!important}
-.gc-dash-chart{display:grid!important;grid-auto-flow:column!important;grid-auto-columns:minmax(42px,1fr)!important;grid-template-columns:none!important;overflow-x:auto!important;overscroll-behavior-x:contain!important;max-width:100%!important;padding-bottom:8px}
-.gc-dash-chart .gc-month-column{min-width:42px}
-.gc-legend-income,.gc-legend-expense{background:#4B5563!important}
-#gcConfirmOverlay,.gc-rental-edit-overlay{background:rgba(15,23,42,.78)!important}
-.gc-confirm-top{background:#0F172A!important}
-.gc-confirm-cancel,.gc-confirm-delete{background:#E5E7EB!important;color:#0F172A!important;border:1px solid #9CA3AF!important}
-#gcConfirmOverlay button.primary,.gc-confirm-actions .primary{background:#0F172A!important;color:#FFFFFF!important}
-#gcConfirmOverlay button.danger,.gc-confirm-actions .danger{background:#E5E7EB!important;color:#0F172A!important}
-#auth .notice{background:#E5E7EB!important;color:#0F172A!important;border-color:#9CA3AF!important}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #4B5563!important;outline-offset:2px}
-hr,.divider{border-color:#9CA3AF!important}
-@media(max-width:650px){.gc-dash-chart{grid-auto-columns:48px!important}}
-</style>
-
-</body></html>');w.document.close()};
+window.gcPrintReceipt=id=>{const sale=gcShopSales.find(x=>String(x.id)===String(id));if(!sale)return;const win=window.open('','_blank','width=500,height=700');if(!win){appAlert('Allow pop-ups to print the receipt.');return}win.document.open();win.document.write('<!doctype html><html><head><meta charset="utf-8"><title>THE GRATEFUL COLLECTIVE RECEIPT</title><style>body{font:14px Arial;padding:12px;color:#0F172A}h2,h3{text-align:center;text-transform:uppercase}@media print{button{display:none}}</style></head><body>'+gcShopReceipt(sale)+'<button type="button" onclick="window.focus();window.print()">Print receipt</button></body></html>');win.document.close();win.focus()};
 CancelSale=async id=>{if(window.gcCancellingSale)return;window.gcCancellingSale=true;try{const sale=gcShopSales.find(x=>String(x.id)===String(id));if(!sale||sale.status!=='COMPLETED')return;if(!await themedConfirm('Cancel this sale, restore its stock and record any refund?'))return;const suggested=['Cash','Bank','Airtel Money','MTN MoMo','Other'].includes(sale.payment_method)?sale.payment_method:'Other';const refundMethod=prompt('Refund channel (Cash, Bank, Airtel Money, MTN MoMo or Other). Leave blank to preserve each original payment channel:',suggested);if(refundMethod===null)return;if(refundMethod!==''&&!['Cash','Bank','Airtel Money','MTN MoMo','Other'].includes(refundMethod)){appAlert('Choose a valid refund channel or leave blank to preserve original channels.');return}const reason=prompt('Reason for cancellation (required):','');if(reason===null)return;if(!reason.trim()){appAlert('Enter a cancellation reason.');return}const {data,error}=await sb.rpc('gc_cancel_shop_sale',{p_sale_id:Number(id),p_refund_date:today,p_refund_method:refundMethod||null,p_reason:reason.trim()});if(error){appAlert('Sale cancellation was not completed: '+error.message+'. No partial cancellation should be committed.');return}try{await gcLoadExtra();await gcLoadShopAdvanced();gcRenderExtra();gcRenderShopAdvanced();toast('Sale cancelled; stock and refund accounting updated')}catch(refreshError){appAlert('Sale cancellation was completed, but the screen could not refresh: '+refreshError.message+'. Do not cancel it again; refresh the page.')}}finally{window.gcCancellingSale=false}};
 $('gcStockSearch').addEventListener('input',gcRenderExtra);$('gcStockShopFilter').addEventListener('change',gcRenderExtra);$('gcStockStatusFilter').addEventListener('change',gcRenderExtra);$('gcMovementFrom').addEventListener('change',gcRenderExtra);$('gcMovementTo').addEventListener('change',gcRenderExtra);$('gcMovementFilterReset').onclick=()=>{$('gcMovementFrom').value='';$('gcMovementTo').value='';gcRenderExtra()};$('gcStockExport').onclick=()=>download('grateful-collective-stock.csv',[['Shop','Product','Code','Barcode','Category','Supplier','Quantity','Reorder level','Unit cost','Selling price','Stock value'],...gcProducts.map(p=>[p.shop,p.product_name,p.product_code,p.barcode,p.category,p.supplier_name,p.quantity,p.reorder_level,p.unit_cost,p.selling_price,Number(p.quantity)*Number(p.unit_cost)])]);
 ['gcSaleProduct','gcSaleShop','gcSaleQty','gcSaleDiscount','gcSaleMethod'].forEach(id=>$(id).addEventListener(id==='gcSaleShop'||id==='gcSaleProduct'?'change':'input',()=>{if(id==='gcSaleShop'){ $('gcSaleProduct').value='';$('gcSalePrice').dataset.manual='';gcRenderShopAdvanced()}if(id==='gcSaleProduct')$('gcSalePrice').dataset.manual='';if(id==='gcSaleMethod')$('gcSalePaid').dataset.manual='';gcSalePriceUpdate()}));$('gcSalePrice').addEventListener('input',()=>{$('gcSalePrice').dataset.manual='1';gcSalePriceUpdate()});$('gcSalePaid').addEventListener('input',()=>$('gcSalePaid').dataset.manual='1');$('gcSalesSearch').addEventListener('input',gcRenderShopAdvanced);$('gcSalesShopFilter').addEventListener('change',gcRenderShopAdvanced);
@@ -1090,50 +1163,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 hr,.divider{border-color:#9CA3AF!important}
 </style>
 
-<script src="gc-dashboard-totals-repair.js"></script>
 
-<script id="gc-dashboard-single-source-final-fix">
-/* Final dashboard authority: keep dashboard cards and chart aligned with the
-   company movement ledger produced by the dashboard's section aggregator. */
-(function(){
-  const byId=id=>document.getElementById(id);
-  const fmt=n=>typeof window.money==='function'?window.money(n):'K'+Number(n||0).toFixed(2);
-  function update(){
-    const chart=byId('gcDashChart'); if(!chart)return;
-    const ledger=Array.isArray(window.gcCompanyMovements)?window.gcCompanyMovements:[];
-    const from=byId('gcDashFrom')?.value||'';
-    const to=byId('gcDashTo')?.value||'';
-    const period=byId('gcDashPeriod')?.value||'all';
-    const now=new Date().toISOString().slice(0,10);
-    let start='',end='';
-    if(period==='month'){start=now.slice(0,7)+'-01';end=now}
-    else if(period==='year'){start=now.slice(0,4)+'-01-01';end=now}
-    else if(period==='custom'||period==='term'){start=from;end=to}
-    const rows=ledger.filter(r=>{const d=String(r.date||'');return (!start||d>=start)&&(!end||d<=end)&&Number.isFinite(Number(r.amount))&&Number(r.amount)>0});
-    const positives=rows.filter(r=>String(r.type).toLowerCase()==='income').reduce((a,r)=>a+Number(r.amount),0);
-    const negatives=rows.filter(r=>String(r.type).toLowerCase()==='expense').reduce((a,r)=>a+Number(r.amount),0);
-    if(byId('income'))byId('income').textContent=fmt(positives);
-    if(byId('expenses'))byId('expenses').textContent=fmt(negatives);
-    if(byId('net'))byId('net').textContent=fmt(positives-negatives);
-    // Chart reads the exact same filtered ledger as the three headline totals.
-    const monthKeys=[...new Set(rows.map(r=>String(r.date||'').slice(0,7)).filter(k=>/^\d{4}-\d{2}$/.test(k)))].sort();
-    const months=monthKeys.map(key=>{const d=new Date(key+'-01T12:00:00');return {key,label:d.toLocaleDateString('en',{month:'short',year:'numeric'}),income:0,expense:0}});
-    rows.forEach(r=>{const m=months.find(x=>x.key===String(r.date||'').slice(0,7));if(m){if(String(r.type).toLowerCase()==='income')m.income+=Number(r.amount);else if(String(r.type).toLowerCase()==='expense')m.expense+=Number(r.amount)}});
-    const max=Math.max(1,...months.flatMap(m=>[m.income,m.expense]));
-    chart.innerHTML=months.map(m=>'<div class="gc-month-column"><div class="gc-month-bars"><div class="gc-month-bar income" title="Positives '+fmt(m.income)+'" style="height:'+Math.max(2,m.income/max*100)+'%"></div><div class="gc-month-bar expense" title="Negatives '+fmt(m.expense)+'" style="height:'+Math.max(2,m.expense/max*100)+'%"></div></div><div class="gc-month-label">'+m.label+'</div></div>').join('');
-  }
-  window.gcRefreshDashboardFinancials=update;
-  window.addEventListener('gcCompanyMovementsUpdated',update);
-  const oldRender=window.render;
-  if(typeof oldRender==='function')window.render=function(){const result=oldRender.apply(this,arguments);update();return result};
-  const oldLoad=window.loadRecords;
-  if(typeof oldLoad==='function')window.loadRecords=async function(){const result=await oldLoad.apply(this,arguments);update();return result};
-  document.addEventListener('change',e=>{if(e.target&&['gcDashPeriod','gcDashFrom','gcDashTo'].includes(e.target.id))setTimeout(update,0)});
-  document.addEventListener('DOMContentLoaded',()=>setTimeout(update,0));
-  window.addEventListener('focus',update);
-  setTimeout(update,0);
-})();
-</script>
+
+
 <script id="gc-school-expenses-functionality">
 function renderSchoolExpenses(){if(!$('schoolExpenseRows'))return;const search=($('schoolExpenseSearch')?.value||'').trim().toLowerCase(),cat=$('schoolExpenseCategory')?.value||'';const rows=transactions.filter(t=>t.area==='School'&&String(t.type).toLowerCase()==='expense'&&(!cat||t.category===cat)&&(!search||[t.description,t.category,t.notes,t.date].some(v=>String(v||'').toLowerCase().includes(search))));$('schoolExpenseTotal').textContent=money(rows.reduce((a,t)=>a+Number(t.amount||0),0));$('schoolExpenseCount').textContent=String(rows.length);$('schoolExpenseRows').innerHTML=tbl(txTable(rows,true),'No school expenses recorded yet. Use “Record school expense” to add chalk, pens, crayons, stationery, cleaning supplies and other costs.');}
 if($('schoolExpenseSearch'))$('schoolExpenseSearch').addEventListener('input',renderSchoolExpenses);if($('schoolExpenseCategory'))$('schoolExpenseCategory').addEventListener('change',renderSchoolExpenses);if($('exportSchoolExpenses'))$('exportSchoolExpenses').onclick=()=>{const rows=transactions.filter(t=>t.area==='School'&&String(t.type).toLowerCase()==='expense');const keys=['date','category','description','amount','method','notes'];const csv=[keys.join(','),...rows.map(t=>keys.map(k=>'"'+String(t[k]??'').replace(/"/g,'""')+'"').join(','))].join('\r\n');const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='grateful-academy-school-expenses.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
@@ -1377,48 +1409,25 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 hr,.divider{border-color:#9CA3AF!important}
 </style>
 
-<script id="gc-dashboard-single-source-final-fix">
-/* Final dashboard authority: keep dashboard cards and chart aligned with the
-   company movement ledger produced by the dashboard's section aggregator. */
-(function(){
-  const byId=id=>document.getElementById(id);
-  const fmt=n=>typeof window.money==='function'?window.money(n):'K'+Number(n||0).toFixed(2);
-  function update(){
-    const chart=byId('gcDashChart'); if(!chart)return;
-    const ledger=Array.isArray(window.gcCompanyMovements)?window.gcCompanyMovements:[];
-    const from=byId('gcDashFrom')?.value||'';
-    const to=byId('gcDashTo')?.value||'';
-    const period=byId('gcDashPeriod')?.value||'all';
-    const now=new Date().toISOString().slice(0,10);
-    let start='',end='';
-    if(period==='month'){start=now.slice(0,7)+'-01';end=now}
-    else if(period==='year'){start=now.slice(0,4)+'-01-01';end=now}
-    else if(period==='custom'||period==='term'){start=from;end=to}
-    const rows=ledger.filter(r=>{const d=String(r.date||'');return (!start||d>=start)&&(!end||d<=end)&&Number.isFinite(Number(r.amount))&&Number(r.amount)>0});
-    const positives=rows.filter(r=>String(r.type).toLowerCase()==='income').reduce((a,r)=>a+Number(r.amount),0);
-    const negatives=rows.filter(r=>String(r.type).toLowerCase()==='expense').reduce((a,r)=>a+Number(r.amount),0);
-    if(byId('income'))byId('income').textContent=fmt(positives);
-    if(byId('expenses'))byId('expenses').textContent=fmt(negatives);
-    if(byId('net'))byId('net').textContent=fmt(positives-negatives);
-    // Chart reads the exact same filtered ledger as the three headline totals.
-    const monthKeys=[...new Set(rows.map(r=>String(r.date||'').slice(0,7)).filter(k=>/^\d{4}-\d{2}$/.test(k)))].sort();
-    const months=monthKeys.map(key=>{const d=new Date(key+'-01T12:00:00');return {key,label:d.toLocaleDateString('en',{month:'short',year:'numeric'}),income:0,expense:0}});
-    rows.forEach(r=>{const m=months.find(x=>x.key===String(r.date||'').slice(0,7));if(m){if(String(r.type).toLowerCase()==='income')m.income+=Number(r.amount);else if(String(r.type).toLowerCase()==='expense')m.expense+=Number(r.amount)}});
-    const max=Math.max(1,...months.flatMap(m=>[m.income,m.expense]));
-    chart.innerHTML=months.map(m=>'<div class="gc-month-column"><div class="gc-month-bars"><div class="gc-month-bar income" title="Positives '+fmt(m.income)+'" style="height:'+Math.max(2,m.income/max*100)+'%"></div><div class="gc-month-bar expense" title="Negatives '+fmt(m.expense)+'" style="height:'+Math.max(2,m.expense/max*100)+'%"></div></div><div class="gc-month-label">'+m.label+'</div></div>').join('');
-  }
-  window.gcRefreshDashboardFinancials=update;
-  window.addEventListener('gcCompanyMovementsUpdated',update);
-  const oldRender=window.render;
-  if(typeof oldRender==='function')window.render=function(){const result=oldRender.apply(this,arguments);update();return result};
-  const oldLoad=window.loadRecords;
-  if(typeof oldLoad==='function')window.loadRecords=async function(){const result=await oldLoad.apply(this,arguments);update();return result};
-  document.addEventListener('change',e=>{if(e.target&&['gcDashPeriod','gcDashFrom','gcDashTo'].includes(e.target.id))setTimeout(update,0)});
-  document.addEventListener('DOMContentLoaded',()=>setTimeout(update,0));
-  window.addEventListener('focus',update);
-  setTimeout(update,0);
-})();
-</script>
 
+
+<style id="gc-final-company-branding-overrides">
+:root{--navy:#0F172A;--blue:#0F172A;--bg:#E5E7EB;--ink:#0F172A;--muted:#4B5563;--line:#9CA3AF;--blue-light:#9CA3AF}
+html,body{background:#E5E7EB;color:#0F172A}
+h1,h2,h3,h4,#pageTitle,.head h2,.panel h3,.card h3{text-transform:uppercase!important}
+.layout:not(.sidebar-collapsed){grid-template-columns:225px minmax(0,1fr)}
+.layout .side{background:#0F172A!important;color:#FFFFFF!important;border-right:1px solid #4B5563!important}
+.layout .nav button{color:#E5E7EB!important;background:transparent!important;border-color:transparent!important}
+.layout .nav button.active,.layout .nav button:hover{background:#4B5563!important;color:#FFFFFF!important;border-color:#9CA3AF!important}
+.layout .navgroup-title,.layout .sidefoot{color:#E5E7EB!important}
+@media(max-width:900px){.layout:not(.sidebar-collapsed){grid-template-columns:185px minmax(0,1fr)}}
+@media(max-width:650px){.layout:not(.sidebar-collapsed){display:block}.layout .side{background:#0F172A!important}.gc-rental-edit-overlay{padding:10px}.gc-rental-edit-dialog{max-height:calc(100dvh - 20px)}}
+.gc-rental-edit-overlay{z-index:10050}
+.gc-attention-item{align-items:center}
+.gc-attention-item>div{min-width:0;flex:1}
+.total-area span{font-size:11px;font-weight:800;color:#4B5563}
+.total-area b{color:#0F172A}
+.gc-total-detail{display:block;margin-top:3px;color:#4B5563;font-size:10px;font-weight:700;letter-spacing:.2px}
+</style>
 </body>
 </html>
