@@ -712,12 +712,15 @@ input,select,textarea{color:#102f50;border-color:#9fbce0}input::placeholder,text
   let queued=false;
   function classify(){
     const width=Math.max(0,Math.round(window.innerWidth||root.clientWidth||0));
-    // Use the available layout viewport, not the user-agent string. A narrow
-    // laptop window should receive the same layout as any other narrow screen.
-    const mode=width<=650?'mobile':(width<=1100?'tablet':'laptop');
+    const height=Math.max(0,Math.round(window.innerHeight||root.clientHeight||0));
     const coarsePointer=!!coarse?.matches;
     const finePointer=!!fine?.matches;
     const touchPoints=Number(navigator.maxTouchPoints||0);
+    // A phone in landscape can be wider than 650 CSS pixels. Treat a compact,
+    // touch-first viewport as mobile even when its long edge exceeds that width.
+    const shortSide=Math.min(width,height);
+    const touchPhone=(coarsePointer||touchPoints>0)&&shortSide<=520&&Math.max(width,height)<=1200;
+    const mode=(width<=650||touchPhone)?'mobile':(width<=1100?'tablet':'laptop');
     const input=(coarsePointer&&finePointer)||(touchPoints>0&&finePointer)
       ?'hybrid':(coarsePointer||touchPoints>0?'touch':'pointer');
     const orientation=width>Math.max(0,window.innerHeight||0)?'landscape':'portrait';
@@ -957,9 +960,42 @@ function setupMobileNavigation(){
  let nav=$('gcBottomNav');if(!nav){nav=document.createElement('nav');nav.id='gcBottomNav';nav.className='gc-bottom-nav';nav.setAttribute('aria-label','Quick navigation');nav.innerHTML='<button type="button" data-quick-page="home" aria-label="Dashboard"><span class="gc-nav-icon" aria-hidden="true">⌂</span><span>Home</span></button><button type="button" data-quick-page="menu" aria-label="Open menu" aria-expanded="false"><span class="gc-nav-icon" aria-hidden="true">☰</span><span>Menu</span></button>';nav.style.gridTemplateColumns='repeat(2,minmax(0,1fr))';document.body.appendChild(nav);nav.querySelector('[data-quick-page="home"]').onclick=()=>page('dashboard');nav.querySelector('[data-quick-page="menu"]').onclick=toggleMobileMenu;}
  updateMobileNavigation();
 }
-function closeMobileMenu(){const layout=document.querySelector('.layout');if(layout){layout.classList.remove('nav-only','sidebar-collapsed');layout.classList.add('section-only')}const side=$('side');if(side)side.classList.remove('open');const back=$('mobileNavBackdrop');if(back)back.classList.remove('open');const trigger=document.querySelector('[data-quick-page="menu"]');if(trigger)trigger.setAttribute('aria-expanded','false');const toggle=$('sideToggle');if(toggle)toggle.setAttribute('aria-expanded',String(window.matchMedia('(min-width: 651px)').matches&&!layout?.classList.contains('sidebar-compact')))}
-function toggleMobileMenu(){const layout=document.querySelector('.layout');if(!layout)return;const opening=!layout.classList.contains('nav-only');layout.classList.toggle('nav-only',opening);layout.classList.toggle('section-only',!opening);layout.classList.remove('sidebar-collapsed');const side=$('side');if(side)side.classList.remove('open');const back=$('mobileNavBackdrop');if(back)back.classList.remove('open');const trigger=document.querySelector('[data-quick-page="menu"]');if(trigger)trigger.setAttribute('aria-expanded',String(opening));const toggle=$('sideToggle');if(toggle)toggle.setAttribute('aria-expanded',String(opening));if(opening){const active=side?.querySelector('button[data-page]:not(.hidden)');active?.focus({preventScroll:true})}updateMobileNavigation()}
-function updateMobileNavigation(){const nav=$('gcBottomNav');if(!nav)return;nav.hidden=!userRole;const allowed=allowedPages();nav.querySelector('[data-quick-page="home"]').classList.toggle('active',!document.querySelector('.page:not(.hidden)')||document.querySelector('.page:not(.hidden)').id==='page-dashboard');nav.querySelector('[data-quick-page="menu"]').classList.toggle('active',!!$('side')?.classList.contains('open'));nav.querySelectorAll('[data-quick-page]').forEach(b=>b.disabled=!userRole)}
+function closeMobileMenu(){
+ const layout=document.querySelector('.layout');
+ const side=$('side');
+ if(layout){layout.classList.remove('nav-only','sidebar-collapsed');layout.classList.add('section-only')}
+ if(side){side.classList.remove('open');side.setAttribute('aria-hidden',String(!!window.gcDeviceContext?.isMobile || window.matchMedia('(max-width: 650px)').matches))}
+ const back=$('mobileNavBackdrop');if(back)back.classList.remove('open');
+ const trigger=document.querySelector('[data-quick-page="menu"]');if(trigger)trigger.setAttribute('aria-expanded','false');
+ const toggle=$('sideToggle');if(toggle)toggle.setAttribute('aria-expanded','false');
+ updateMobileNavigation();
+}
+function toggleMobileMenu(){
+ const layout=document.querySelector('.layout');if(!layout)return;
+ const mobile=!!window.gcDeviceContext?.isMobile || window.matchMedia('(max-width: 650px)').matches;
+ if(!mobile)return;
+ const opening=!layout.classList.contains('nav-only');
+ layout.classList.toggle('nav-only',opening);
+ layout.classList.toggle('section-only',!opening);
+ layout.classList.remove('sidebar-collapsed');
+ const side=$('side');
+ if(side){side.classList.toggle('open',opening);side.setAttribute('aria-hidden',String(!opening))}
+ const back=$('mobileNavBackdrop');if(back)back.classList.remove('open');
+ const trigger=document.querySelector('[data-quick-page="menu"]');if(trigger)trigger.setAttribute('aria-expanded',String(opening));
+ const toggle=$('sideToggle');if(toggle)toggle.setAttribute('aria-expanded',String(opening));
+ if(opening){const active=side?.querySelector('button[data-page]:not(.hidden)');active?.focus({preventScroll:true})}
+ updateMobileNavigation();
+}
+function updateMobileNavigation(){
+ const nav=$('gcBottomNav');if(!nav)return;
+ nav.hidden=!userRole;
+ const current=document.querySelector('.page:not(.hidden)');
+ const home=nav.querySelector('[data-quick-page="home"]');
+ const menu=nav.querySelector('[data-quick-page="menu"]');
+ if(home)home.classList.toggle('active',!current||current.id==='page-dashboard');
+ if(menu){const open=!!document.querySelector('.layout')?.classList.contains('nav-only');menu.classList.toggle('active',open);menu.setAttribute('aria-expanded',String(open))}
+ nav.querySelectorAll('[data-quick-page]').forEach(b=>b.disabled=!userRole);
+}
 
 async function enter(u){user=u;if($('gcDashPeriod'))$('gcDashPeriod').value='all';if($('gcDashFrom'))$('gcDashFrom').value='';if($('gcDashTo'))$('gcDashTo').value='';const roleResult=await sb.from('gc_user_roles').select('role').eq('user_id',u.id).maybeSingle();if(roleResult.error||!roleResult.data?.role){setAuthError('This account has no assigned role. Ask the administrator to assign one in Supabase.');await sb.auth.signOut();return}userRole=roleResult.data.role;$('auth').style.display='none';$('app').style.display='block';$('who').innerHTML=esc(u.email)+' <span class="rolelabel">'+esc(({administrator:'ADMINISTRATOR',school_staff:'SCHOOL STAFF',shop_manager:'SHOP MANAGER'})[userRole]||userRole)+'</span>';applyRoleNavigation();setupMobileNavigation();await loadRecords();if($('gcDashPeriod'))$('gcDashPeriod').dispatchEvent(new Event('change',{bubbles:true}));if(typeof window.gcRefreshDashboardFinancials==='function')window.gcRefreshDashboardFinancials();await page(userRole==='school_staff'?'pupils':userRole==='shop_manager'?'shops':'dashboard')}
 function leave(){closeMobileMenu();$('app').style.display='none';$('auth').style.display='grid';user=null;userRole=null;transactions=[];tenants=[];rentPayments=[];suppliers=[];payables=[];payablePayments=[];workers=[];payrollRecords=[];pupils=[];lunchPayments=[];schoolTests=[];testPayments=[];gradeFees=[];document.querySelectorAll('[data-page]').forEach(b=>b.classList.remove('hidden'));$('userAdminNav').classList.add('hidden');const transferForm=$('transferForm');if(transferForm){const panel=transferForm.closest('.panel');if(panel)panel.classList.remove('hidden');}}
@@ -1622,7 +1658,7 @@ $('gcRestoreButton').onclick=()=>{if(!confirm('Restore will upsert records from 
 /* Accessibility polish: announce the current section and label dynamically rendered tables. */
 (function gcUsabilityPolish(){
  const side=document.getElementById('side');
- const isMobile=()=>window.matchMedia('(max-width:650px)').matches;
+ const isMobile=()=>!!window.gcDeviceContext?.isMobile||window.matchMedia('(max-width:650px)').matches;
  const markCurrent=()=>{
   const active=document.querySelector('.page:not(.hidden)');const id=active?.id?.replace(/^page-/,'');
   document.querySelectorAll('[data-page]').forEach(b=>{if(b.dataset.page===id)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
@@ -2155,19 +2191,30 @@ h1,h2,h3,h4,#pageTitle,.head h2,.panel h3,.card h3{text-transform:uppercase!impo
   const toggle=document.getElementById('sideToggle');
   if(!layout||!side||!toggle)return;
   const desktop=window.matchMedia('(min-width: 651px)');
+  const isMobileMode=()=>!!window.gcDeviceContext?.isMobile||!desktop.matches;
+  let wasDesktop=!isMobileMode();
   function syncViewport(){
-    if(desktop.matches){
+    const desktopMode=!isMobileMode();
+    if(desktopMode){
       layout.classList.remove('nav-only');
       layout.classList.add('section-only');
       side.classList.remove('open');
+      side.setAttribute('aria-hidden','false');
     }else{
       layout.classList.remove('sidebar-compact');
+      // A phone must show either its selected section or its full-screen menu,
+      // never both, and it must not retain a stale desktop sidebar state.
+      if(wasDesktop || (!layout.classList.contains('nav-only') && !layout.classList.contains('section-only'))){
+        if(typeof window.closeMobileMenu==='function')window.closeMobileMenu();
+        else {layout.classList.remove('nav-only');layout.classList.add('section-only');side.classList.remove('open')}
+      }
     }
-    toggle.setAttribute('aria-expanded',desktop.matches?String(!layout.classList.contains('sidebar-compact')):String(layout.classList.contains('nav-only')));
-    toggle.title=desktop.matches?(layout.classList.contains('sidebar-compact')?'Expand navigation':'Collapse navigation'):'Open navigation';
+    wasDesktop=desktopMode;
+    toggle.setAttribute('aria-expanded',desktopMode?String(!layout.classList.contains('sidebar-compact')):String(layout.classList.contains('nav-only')));
+    toggle.title=desktopMode?(layout.classList.contains('sidebar-compact')?'Expand navigation':'Collapse navigation'):'Open navigation';
   }
   toggle.onclick=function(){
-    if(desktop.matches){
+    if(!isMobileMode()){
       layout.classList.remove('nav-only');
       layout.classList.add('section-only');
       const compact=layout.classList.toggle('sidebar-compact');
@@ -2181,6 +2228,7 @@ h1,h2,h3,h4,#pageTitle,.head h2,.panel h3,.card h3{text-transform:uppercase!impo
     }
   };
   if(desktop.addEventListener)desktop.addEventListener('change',syncViewport);else if(desktop.addListener)desktop.addListener(syncViewport);
+  window.addEventListener('gc:device-mode-change',syncViewport);
   window.addEventListener('resize',syncViewport,{passive:true});
   syncViewport();
 })();
@@ -3871,5 +3919,181 @@ html[data-gc-input="hybrid"] #app button{touch-action:manipulation}
   html[data-gc-device="mobile"] .layout:not(.sidebar-collapsed){display:block}
 }
 </style>
+
+<style id="gc-mobile-navigation-hotfix">
+/* MOBILE HOTFIX: mutually exclusive section and navigation screens. */
+@media(max-width:650px){
+  .layout{display:block!important;min-height:100dvh}
+  .layout.section-only>.side{
+    display:none!important;visibility:hidden!important;transform:translateX(-110%)!important;
+  }
+  .layout.section-only>.main{display:block!important;min-width:0!important;width:100%!important}
+  .layout.nav-only>.side{
+    display:flex!important;position:relative!important;inset:auto!important;
+    width:100%!important;height:auto!important;min-height:100dvh!important;
+    max-height:none!important;overflow:visible!important;overflow-y:visible!important;
+    visibility:visible!important;transform:none!important;opacity:1!important;
+    box-shadow:none!important;padding:18px 16px calc(84px + env(safe-area-inset-bottom))!important;
+    z-index:1!important;
+  }
+  .layout.nav-only>.main{display:none!important;visibility:hidden!important}
+  .layout.nav-only #side .nav{width:100%;max-width:760px;margin:0 auto;flex:1}
+  .layout.nav-only #side .logo,.layout.nav-only #side .sidefoot{width:100%;max-width:760px;margin-left:auto;margin-right:auto}
+  #gcBottomNav{z-index:10050!important}
+  #sideToggle{touch-action:manipulation;pointer-events:auto}
+}
+</style>
+
+<style id="gc-mobile-device-mode-hotfix">
+/* Apply phone navigation by detected device as well as portrait-width media queries. */
+html[data-gc-device="mobile"] .layout{display:block!important;min-height:100dvh}
+html[data-gc-device="mobile"] .layout.section-only>.side{display:none!important;visibility:hidden!important;transform:translateX(-110%)!important}
+html[data-gc-device="mobile"] .layout.section-only>.main{display:block!important;min-width:0!important;width:100%!important}
+html[data-gc-device="mobile"] .layout.nav-only>.side{
+ display:flex!important;position:relative!important;inset:auto!important;width:100%!important;
+ height:auto!important;min-height:100dvh!important;max-height:none!important;overflow:visible!important;
+ visibility:visible!important;transform:none!important;opacity:1!important;box-shadow:none!important;
+ padding:18px 16px calc(84px + env(safe-area-inset-bottom))!important;z-index:1!important;
+}
+html[data-gc-device="mobile"] .layout.nav-only>.main{display:none!important;visibility:hidden!important}
+html[data-gc-device="mobile"] #gcBottomNav{
+ display:grid!important;position:fixed!important;z-index:10050!important;left:0;right:0;bottom:0;
+ grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;padding:6px 7px calc(6px + env(safe-area-inset-bottom));
+ background:rgba(255,255,255,.98);border-top:1px solid #9CA3AF;box-shadow:0 -5px 20px rgba(15,23,42,.12);
+}
+html[data-gc-device="mobile"] #gcBottomNav[hidden]{display:none!important}
+html[data-gc-device="mobile"] #gcBottomNav button{min-height:52px;touch-action:manipulation}
+html[data-gc-device="mobile"] .top{position:sticky;top:0;z-index:10}
+html[data-gc-device="mobile"] #app .content{width:100%;min-width:0;padding:12px 12px calc(22px + env(safe-area-inset-bottom))}
+html[data-gc-device="mobile"] .gc-top-context{display:none}
+</style>
+
+<style id="gc-cross-device-sidebar-guard">
+/* FINAL RESPONSIVE GUARD: tablets, laptops and desktops always show the
+   navigation sidebar and the selected workspace together. Phone-only
+   nav-only / section-only switching is retained below 651 CSS pixels. */
+@media (min-width:651px){
+  html[data-gc-device="tablet"] .layout,
+  html[data-gc-device="laptop"] .layout,
+  .layout.section-only{
+    display:grid!important;
+    grid-template-columns:var(--gc-sidebar-expanded,220px) minmax(0,1fr)!important;
+    min-height:100vh!important;
+    width:100%!important;
+  }
+  html[data-gc-device="tablet"] .layout>.side,
+  html[data-gc-device="laptop"] .layout>.side,
+  .layout.section-only>.side{
+    display:flex!important;
+    visibility:visible!important;
+    opacity:1!important;
+    transform:none!important;
+    position:sticky!important;
+    inset:auto!important;
+    top:0!important;
+    align-self:start!important;
+    width:auto!important;
+    min-width:0!important;
+    height:100vh!important;
+    min-height:100vh!important;
+    max-height:none!important;
+    overflow-x:hidden!important;
+    overflow-y:auto!important;
+    z-index:20!important;
+  }
+  html[data-gc-device="tablet"] .layout>.main,
+  html[data-gc-device="laptop"] .layout>.main,
+  .layout.section-only>.main{
+    display:block!important;
+    visibility:visible!important;
+    opacity:1!important;
+    grid-column:auto!important;
+    min-width:0!important;
+    width:100%!important;
+  }
+}
+</style>
+
+
+<script id="gc-cross-device-layout-guard">
+(function(){
+  'use strict';
+  const root=document.documentElement;
+  const layout=document.querySelector('.layout');
+  const side=document.getElementById('side');
+  const toggle=document.getElementById('sideToggle');
+  if(!layout||!side)return;
+
+  const mobileNow=()=>root.dataset.gcDevice==='mobile' ||
+    (window.matchMedia && window.matchMedia('(max-width:650px)').matches);
+  let lastMobile=mobileNow();
+  let applying=false;
+  const setClass=(name,enabled)=>{
+    if(layout.classList.contains(name)!==enabled)layout.classList.toggle(name,enabled);
+  };
+  const removeClass=(name)=>{
+    if(layout.classList.contains(name))layout.classList.remove(name);
+  };
+  const setAttr=(element,name,value)=>{
+    if(element && element.getAttribute(name)!==value)element.setAttribute(name,value);
+  };
+
+  function applyDeviceLayout(){
+    if(applying)return;
+    applying=true;
+    const mobile=mobileNow();
+    if(!mobile){
+      /* Remove stale phone or legacy collapsed states. A tablet/laptop must
+         never be left with its navigation hidden after a page transition. */
+      removeClass('nav-only');
+      removeClass('sidebar-collapsed');
+      setClass('section-only',true);
+      if(side.classList.contains('open'))side.classList.remove('open');
+      setAttr(side,'aria-hidden','false');
+      if(toggle){
+        const expanded=!layout.classList.contains('sidebar-compact');
+        setAttr(toggle,'aria-expanded',String(expanded));
+        toggle.title=expanded?'Collapse navigation':'Expand navigation';
+      }
+    }else{
+      /* On entry to phone mode, start with the active section, not a stale
+         desktop collapsed/sidebar state or an accidentally open menu. */
+      if(!lastMobile){
+        removeClass('sidebar-compact');
+        removeClass('sidebar-collapsed');
+        removeClass('nav-only');
+        setClass('section-only',true);
+        if(side.classList.contains('open'))side.classList.remove('open');
+      }
+      const menuOpen=layout.classList.contains('nav-only');
+      setClass('section-only',!menuOpen);
+      setClass('nav-only',menuOpen);
+      if(side.classList.contains('open')!==menuOpen)side.classList.toggle('open',menuOpen);
+      setAttr(side,'aria-hidden',String(!menuOpen));
+      if(toggle)setAttr(toggle,'aria-expanded',String(menuOpen));
+    }
+    lastMobile=mobile;
+    applying=false;
+  }
+
+  /* Watch only for invalid desktop states. Normal page changes and compact
+     sidebar toggles do not trigger corrective DOM writes. */
+  const observer=new MutationObserver(()=>{
+    if(!mobileNow() && (
+      layout.classList.contains('nav-only') ||
+      layout.classList.contains('sidebar-collapsed') ||
+      !layout.classList.contains('section-only')
+    ))applyDeviceLayout();
+  });
+  observer.observe(layout,{attributes:true,attributeFilter:['class']});
+
+  window.addEventListener('gc:device-mode-change',applyDeviceLayout);
+  window.addEventListener('resize',applyDeviceLayout,{passive:true});
+  window.addEventListener('orientationchange',applyDeviceLayout,{passive:true});
+  window.addEventListener('pageshow',applyDeviceLayout,{passive:true});
+  applyDeviceLayout();
+})();
+</script>
+
 </body>
 </html>
