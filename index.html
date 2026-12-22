@@ -703,6 +703,58 @@ input,select,textarea{color:#102f50;border-color:#9fbce0}input::placeholder,text
 }
 </style>
 
+<script id="gc-device-mode-detection">
+(function(){
+  'use strict';
+  const root=document.documentElement;
+  const coarse=window.matchMedia ? window.matchMedia('(pointer: coarse)') : null;
+  const fine=window.matchMedia ? window.matchMedia('(pointer: fine)') : null;
+  let queued=false;
+  function classify(){
+    const width=Math.max(0,Math.round(window.innerWidth||root.clientWidth||0));
+    // Use the available layout viewport, not the user-agent string. A narrow
+    // laptop window should receive the same layout as any other narrow screen.
+    const mode=width<=650?'mobile':(width<=1100?'tablet':'laptop');
+    const coarsePointer=!!coarse?.matches;
+    const finePointer=!!fine?.matches;
+    const touchPoints=Number(navigator.maxTouchPoints||0);
+    const input=(coarsePointer&&finePointer)||(touchPoints>0&&finePointer)
+      ?'hybrid':(coarsePointer||touchPoints>0?'touch':'pointer');
+    const orientation=width>Math.max(0,window.innerHeight||0)?'landscape':'portrait';
+    const previousMode=root.dataset.gcDevice||'';
+    const previousInput=root.dataset.gcInput||'';
+    root.dataset.gcDevice=mode;
+    root.dataset.gcInput=input;
+    root.dataset.gcOrientation=orientation;
+    if(document.body){
+      document.body.dataset.gcDevice=mode;
+      document.body.dataset.gcInput=input;
+      document.body.dataset.gcOrientation=orientation;
+    }
+    window.gcDeviceContext={mode,input,orientation,width,isMobile:mode==='mobile',isTablet:mode==='tablet',isLaptop:mode==='laptop'};
+    if(previousMode!==mode||previousInput!==input){
+      window.dispatchEvent(new CustomEvent('gc:device-mode-change',{detail:window.gcDeviceContext}));
+    }
+  }
+  function schedule(){
+    if(queued)return;
+    queued=true;
+    const run=()=>{queued=false;classify()};
+    if(window.requestAnimationFrame)window.requestAnimationFrame(run);else window.setTimeout(run,50);
+  }
+  classify();
+  window.addEventListener('resize',schedule,{passive:true});
+  window.addEventListener('orientationchange',schedule,{passive:true});
+  window.addEventListener('pageshow',schedule,{passive:true});
+  if(window.visualViewport)window.visualViewport.addEventListener('resize',schedule,{passive:true});
+  if(coarse?.addEventListener)coarse.addEventListener('change',schedule);
+  else if(coarse?.addListener)coarse.addListener(schedule);
+  if(fine?.addEventListener)fine.addEventListener('change',schedule);
+  else if(fine?.addListener)fine.addListener(schedule);
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',classify,{once:true});
+  window.gcGetDeviceContext=()=>({...window.gcDeviceContext});
+})();
+</script>
 </head><body>
 <section id="auth"><div class="authbox"><div class="logo"><span class="gc-mark"><img alt="GC — real estate, commerce and community" src="gc-business-logo.png"/></span> THE GRATEFUL <span>COLLECTIVE</span></div><h2 id="authTitle">Sign in to your accounts</h2><p class="muted" id="authHelp">Use your authorized email and password.</p>
 <form id="authForm"><label>Email address</label><input autocomplete="username" id="email" placeholder="you@example.com" required="" type="email"/><label>Password</label><input autocomplete="current-password" id="password" minlength="8" placeholder="At least 8 characters" required="" type="password"/><label style="display:flex;align-items:center;gap:8px;margin:8px 0"><input id="showLoginPassword" style="width:auto;min-height:0" type="checkbox"/> SHOW PASSWORD</label><button class="primary" id="authSubmit">Sign in</button></form>
@@ -3794,6 +3846,30 @@ h1,h2,h3,h4,#pageTitle,.head h2,.panel h3,.card h3{text-transform:uppercase!impo
 .gc-record-history-value dd{margin:0;font-size:10px;color:#475569;overflow-wrap:anywhere;white-space:pre-wrap}
 @media(max-width:650px){.gc-record-history-header{align-items:flex-start}.gc-record-history-load{min-height:38px}.gc-record-history-item{padding:9px}}
 @media print{.gc-record-history{display:none!important}}
+
+/* Device-aware layout: responsive breakpoints are also recorded on the root
+   element so future UI features can make explicit mobile/tablet/laptop choices. */
+html[data-gc-device="laptop"] .layout:not(.sidebar-compact):not(.sidebar-collapsed){
+  grid-template-columns:minmax(232px,clamp(232px,18vw,286px)) minmax(0,1fr);
+}
+html[data-gc-device="laptop"] #app .content{
+  width:100%;max-width:1780px;margin-inline:auto;
+  padding:clamp(22px,2vw,36px);
+}
+html[data-gc-device="laptop"] #app .top{padding-inline:clamp(20px,2vw,36px)}
+html[data-gc-device="laptop"] #app .cards{gap:clamp(12px,1vw,19px)}
+html[data-gc-device="laptop"] #app .grid2{gap:clamp(15px,1.25vw,22px)}
+html[data-gc-device="tablet"] .layout:not(.sidebar-compact):not(.sidebar-collapsed){
+  grid-template-columns:205px minmax(0,1fr);
+}
+html[data-gc-device="tablet"] #app .content{padding:18px}
+html[data-gc-device="tablet"] #app .top{padding-inline:18px}
+html[data-gc-device="mobile"] #app .content{width:100%;min-width:0}
+html[data-gc-input="touch"] #app button,
+html[data-gc-input="hybrid"] #app button{touch-action:manipulation}
+@media(max-width:650px){
+  html[data-gc-device="mobile"] .layout:not(.sidebar-collapsed){display:block}
+}
 </style>
 </body>
 </html>
