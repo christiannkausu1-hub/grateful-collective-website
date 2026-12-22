@@ -1,5 +1,5 @@
 /* THE GRATEFUL COLLECTIVE: network-first worker; it never forces a page reload. */
-const GC_CACHE = 'grateful-collective-shell-v1';
+const GC_CACHE = 'grateful-collective-shell-v14-phase12-record-history';
 const GC_ASSETS = ['./index.html', './manifest.webmanifest', './gc-192.png', './gc-512.png'];
 
 self.addEventListener('install', event => {
