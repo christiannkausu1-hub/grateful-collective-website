@@ -1043,7 +1043,7 @@ async function loadRecords(){
 }
 /* Safe base hook: the enhanced channel-balance module below supplies the live values. */
 function renderMoneyChannels(){['channelBank','channelCash','channelAirtel','channelMtn'].forEach(id=>{const el=$(id);if(el&&!el.textContent.trim())el.textContent='—'})}
-function render(){const positiveTransactions=total(transactions.filter(t=>!['Rent','Shop','School'].includes(String(t.area||''))),'Income');const rentIncome=rentPayments.reduce((a,r)=>a+Number(r.amount||0),0);const shopIncome=total(transactions,'Income','Shop');const schoolIncome=lunchPayments.filter(r=>String(r.payment_status||'Paid').toLowerCase()==='paid').reduce((a,r)=>a+Number(r.amount||0),0)+testPayments.filter(r=>String(r.payment_status||'Paid').toLowerCase()==='paid').reduce((a,r)=>a+Number(r.amount||0),0)+total(transactions,'Income','School');const positives=positiveTransactions+rentIncome+shopIncome+schoolIncome;const totalTradePayables=payables.reduce((a,p)=>a+payableBalance(p),0);const totalExpenses=total(transactions,'Expense');const totalPayablesPaid=payablePayments.reduce((a,p)=>a+Number(p.amount||0),0);const totalPayroll=payrollRecords.filter(r=>String(r.payment_status||'').toLowerCase()==='paid').reduce((a,r)=>a+Number(r.net_pay||0),0);const negatives=totalExpenses+totalPayablesPaid+totalPayroll;$('income').textContent=money(positives);$('expenses').textContent=money(negatives);$('net').textContent=money(positives-negatives);$('monthlyRent').textContent=money(tenants.reduce((s,t)=>s+Number(t.monthly_rent||0),0));renderMoneyChannels();const recentAll=[...transactions.map(t=>({date:t.date||'',area:t.area||'Other',description:t.description||t.category||'Transaction',type:t.type||'Change',amount:Number(t.amount||0),method:t.method||'',notes:t.notes||''})),...rentPayments.map(r=>({date:r.payment_date||'',area:'Rentals',description:'Rent payment',type:'Income',amount:Number(r.amount||0),method:r.method||'',notes:''})),...lunchPayments.map(r=>({date:r.payment_date||'',area:'School',description:'Lunch payment',type:'Income',amount:Number(r.amount||0),method:r.payment_method||'',notes:''})),...testPayments.map(r=>({date:r.payment_date||'',area:'School',description:'Test payment',type:'Income',amount:Number(r.amount||0),method:r.payment_method||'',notes:''})),...payrollRecords.map(r=>({date:r.pay_period||'',area:'Payroll',description:'Payroll record',type:'Expense',amount:Number(r.net_pay||0),method:r.payment_method||'',notes:r.payment_status||''}))].sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,10);$('recent').innerHTML=tbl(txTable(recentAll,false));const schoolTotal=schoolIncome;const expenseTotal=total(transactions,'Expense');const payrollTotal=totalPayroll;const rentalsTotal=rentIncome;const payablesTotal=totalTradePayables;const shopsTotal=shopIncome;$('areas').innerHTML=[['School',schoolTotal],['Expenses',expenseTotal],['Workers & Payroll',payrollTotal],['Rentals',rentalsTotal],['Trade Payables',payablesTotal],['Shops',shopsTotal]].map(([a,v])=>`<div class="total-area"><span>${a.toUpperCase()}</span><b>${money(v)}</b></div>`).join('');let q=($('search').value||'').toLowerCase();const filtered=transactions.filter(t=>t.type==='Expense'&&(!q||(t.description+' '+t.category+' '+t.area+' '+(t.notes||'')).toLowerCase().includes(q)));$('allTx').innerHTML=tbl(txTable(filtered));const shopNames=['TUCK SHOP','SALOON','GROCERY'];const shopNet={};shopNames.forEach(n=>{const rows=transactions.filter(t=>t.area==='Shop'&&String(t.category||'').toUpperCase().startsWith(n+' |'));shopNet[n]=rows.reduce((sum,t)=>sum+(String(t.type).toLowerCase()==='income'?1:-1)*Number(t.amount||0),0)});$('tuckTotal').textContent=money(shopNet['TUCK SHOP']);$('saloonTotal').textContent=money(shopNet['SALOON']);$('groceryTotal').textContent=money(shopNet['GROCERY']);const shopsNet=shopNet['TUCK SHOP']+shopNet['SALOON']+shopNet['GROCERY'];$('shopsNet').textContent=money(shopsNet);$('shopsBreakdown').textContent=shopNames.map(n=>n+': '+money(shopNet[n])).join(' · ');$('shopTx').innerHTML=tbl(txTable(transactions.filter(t=>t.area==='Shop'),false));$('tenantRows').innerHTML=tbl([['Property / building','Tenant','Monthly rent (ZMW)','Rent due day','Rental start date','Actions'],...tenants.map(t=>[esc(t.building||'—'),esc(t.tenant_name||'—'),money(t.monthly_rent),esc(t.due_day||String(t.rent_start_date||'').slice(-2)||'—'),esc(t.rent_start_date||'—'),`<button class="soft small gc-rental-edit-icon" type="button" aria-label="Edit all rental details" title="Edit all rental details" onclick="editRentalUnit('${t.id}')">✎</button> <button class="danger small" onclick="delTenant('${t.id}')">Delete</button>`])],'No rental units entered yet.');renderRentSchedule();$('rentPaymentRows').innerHTML=tbl([['Payment date','Property / tenant','Period start','Amount','Method','Action'],...rentPayments.slice(0,100).map(p=>{const t=tenants.find(x=>x.id===p.rental_unit_id);return [esc(p.payment_date),esc(t?`${t.building} / ${t.tenant_name}`:'Deleted rental unit'),esc(p.period_start),money(p.amount),esc(p.method),`<button class="danger small" onclick="delRentPayment('${p.id}')">Delete</button>`]})],'No rent payments recorded yet.');renderPayables()}
+function render(){const positiveTransactions=total(transactions.filter(t=>!['Rent','Shop','School'].includes(String(t.area||''))),'Income');const rentIncome=rentPayments.reduce((a,r)=>a+Number(r.amount||0),0);const shopIncome=total(transactions,'Income','Shop');const schoolIncome=lunchPayments.filter(r=>String(r.payment_status||'Paid').toLowerCase()==='paid').reduce((a,r)=>a+Number(r.amount||0),0)+testPayments.filter(r=>String(r.payment_status||'Paid').toLowerCase()==='paid').reduce((a,r)=>a+Number(r.amount||0),0)+total(transactions,'Income','School');const positives=positiveTransactions+rentIncome+shopIncome+schoolIncome;const totalTradePayables=payables.reduce((a,p)=>a+payableBalance(p),0);const totalExpenses=total(transactions,'Expense');const totalPayablesPaid=payablePayments.reduce((a,p)=>a+Number(p.amount||0),0);const totalPayroll=payrollRecords.filter(r=>String(r.payment_status||'').toLowerCase()==='paid').reduce((a,r)=>a+Number(r.net_pay||0),0);const negatives=totalExpenses+totalPayablesPaid+totalPayroll;$('income').textContent=money(positives);$('expenses').textContent=money(negatives);$('net').textContent=money(positives-negatives);const monthlyRentEl=$('monthlyRent');if(monthlyRentEl)monthlyRentEl.textContent=money(tenants.reduce((s,t)=>s+Number(t.monthly_rent||0),0));renderMoneyChannels();const recentAll=[...transactions.map(t=>({date:t.date||'',area:t.area||'Other',description:t.description||t.category||'Transaction',type:t.type||'Change',amount:Number(t.amount||0),method:t.method||'',notes:t.notes||''})),...rentPayments.map(r=>({date:r.payment_date||'',area:'Rentals',description:'Rent payment',type:'Income',amount:Number(r.amount||0),method:r.method||'',notes:''})),...lunchPayments.map(r=>({date:r.payment_date||'',area:'School',description:'Lunch payment',type:'Income',amount:Number(r.amount||0),method:r.payment_method||'',notes:''})),...testPayments.map(r=>({date:r.payment_date||'',area:'School',description:'Test payment',type:'Income',amount:Number(r.amount||0),method:r.payment_method||'',notes:''})),...payrollRecords.map(r=>({date:r.pay_period||'',area:'Payroll',description:'Payroll record',type:'Expense',amount:Number(r.net_pay||0),method:r.payment_method||'',notes:r.payment_status||''}))].sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,10);$('recent').innerHTML=tbl(txTable(recentAll,false));const schoolTotal=schoolIncome;const expenseTotal=total(transactions,'Expense');const payrollTotal=totalPayroll;const rentalsTotal=rentIncome;const payablesTotal=totalTradePayables;const shopsTotal=shopIncome;$('areas').innerHTML=[['School',schoolTotal],['Expenses',expenseTotal],['Workers & Payroll',payrollTotal],['Rentals',rentalsTotal],['Trade Payables',payablesTotal],['Shops',shopsTotal]].map(([a,v])=>`<div class="total-area"><span>${a.toUpperCase()}</span><b>${money(v)}</b></div>`).join('');let q=($('search').value||'').toLowerCase();const filtered=transactions.filter(t=>t.type==='Expense'&&(!q||(t.description+' '+t.category+' '+t.area+' '+(t.notes||'')).toLowerCase().includes(q)));$('allTx').innerHTML=tbl(txTable(filtered));const shopNames=['TUCK SHOP','SALOON','GROCERY'];const shopNet={};shopNames.forEach(n=>{const rows=transactions.filter(t=>t.area==='Shop'&&String(t.category||'').toUpperCase().startsWith(n+' |'));shopNet[n]=rows.reduce((sum,t)=>sum+(String(t.type).toLowerCase()==='income'?1:-1)*Number(t.amount||0),0)});$('tuckTotal').textContent=money(shopNet['TUCK SHOP']);$('saloonTotal').textContent=money(shopNet['SALOON']);$('groceryTotal').textContent=money(shopNet['GROCERY']);const shopsNet=shopNet['TUCK SHOP']+shopNet['SALOON']+shopNet['GROCERY'];$('shopsNet').textContent=money(shopsNet);$('shopsBreakdown').textContent=shopNames.map(n=>n+': '+money(shopNet[n])).join(' · ');$('shopTx').innerHTML=tbl(txTable(transactions.filter(t=>t.area==='Shop'),false));$('tenantRows').innerHTML=tbl([['Property / building','Tenant','Monthly rent (ZMW)','Rent due day','Rental start date','Actions'],...tenants.map(t=>[esc(t.building||'—'),esc(t.tenant_name||'—'),money(t.monthly_rent),esc(t.due_day||String(t.rent_start_date||'').slice(-2)||'—'),esc(t.rent_start_date||'—'),`<button class="soft small gc-rental-edit-icon" type="button" aria-label="Edit all rental details" title="Edit all rental details" onclick="editRentalUnit('${t.id}')">✎</button> <button class="danger small" onclick="delTenant('${t.id}')">Delete</button>`])],'No rental units entered yet.');renderRentSchedule();$('rentPaymentRows').innerHTML=tbl([['Payment date','Property / tenant','Period start','Amount','Method','Action'],...rentPayments.slice(0,100).map(p=>{const t=tenants.find(x=>x.id===p.rental_unit_id);return [esc(p.payment_date),esc(t?`${t.building} / ${t.tenant_name}`:'Deleted rental unit'),esc(p.period_start),money(p.amount),esc(p.method),`<button class="danger small" onclick="delRentPayment('${p.id}')">Delete</button>`]})],'No rent payments recorded yet.');renderPayables()}
 window.delTenant=async id=>{if(!await themedConfirm('Delete this rental unit and its rent-payment links? Existing accounting transactions will remain.'))return;const {error}=await sb.from('rental_units').delete().eq('id',id);if(error)appAlert(error.message);else{await loadRecords();toast('Rental unit deleted')}};
 window.editRentalUnit=id=>{
  const t=tenants.find(x=>String(x.id)===String(id));if(!t)return;
@@ -1664,16 +1664,37 @@ $('gcRestoreButton').onclick=()=>{if(!confirm('Restore will upsert records from 
   document.querySelectorAll('[data-page]').forEach(b=>{if(b.dataset.page===id)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   document.querySelectorAll('[data-quick-page]').forEach(b=>{const q=b.dataset.quickPage;const current=(q==='home'&&id==='dashboard')||(q==='records'&&id===(userRole==='school_staff'?'pupils':userRole==='shop_manager'?'shops':'transactions'));if(current)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
  };
- const labelTables=()=>document.querySelectorAll('.tablewrap table').forEach(table=>{
-  const headers=[...table.querySelectorAll('thead th')].map(th=>th.textContent.trim());
-  table.querySelectorAll('tbody tr').forEach(row=>[...row.cells].forEach((cell,i)=>{if(!cell.hasAttribute('data-label')&&headers[i])cell.setAttribute('data-label',headers[i])}));
-  if(!table.hasAttribute('aria-label')){const h=table.closest('.panel')?.querySelector('h3')?.textContent?.trim();if(h)table.setAttribute('aria-label',h)}
- });
+ const labelTables=(root=document)=>{
+  const tables=[];
+  if(root.matches?.('.tablewrap table'))tables.push(root);
+  root.querySelectorAll?.('.tablewrap table').forEach(table=>tables.push(table));
+  tables.forEach(table=>{
+   const headers=[...table.querySelectorAll('thead th')].map(th=>th.textContent.trim());
+   table.querySelectorAll('tbody tr').forEach(row=>[...row.cells].forEach((cell,i)=>{if(!cell.hasAttribute('data-label')&&headers[i])cell.setAttribute('data-label',headers[i])}));
+   if(!table.hasAttribute('aria-label')){const h=table.closest('.panel')?.querySelector('h3')?.textContent?.trim();if(h)table.setAttribute('aria-label',h)}
+  });
+ };
  const sideToggle=document.getElementById('sideToggle');if(sideToggle){sideToggle.setAttribute('aria-controls','side');sideToggle.setAttribute('aria-label','Toggle navigation');}
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&side?.classList.contains('open')){closeMobileMenu();sideToggle?.focus({preventScroll:true})}});
  document.querySelectorAll('#side [data-page]').forEach(b=>b.addEventListener('click',()=>{if(isMobile())closeMobileMenu()}));
  const originalPage=window.page;if(typeof originalPage==='function'&&!originalPage.__gcUsabilityWrapped){const wrapped=async function(...args){const result=await originalPage.apply(this,args);markCurrent();return result};wrapped.__gcUsabilityWrapped=true;window.page=wrapped}
- labelTables();markCurrent();const observer=new MutationObserver(()=>{labelTables();markCurrent()});observer.observe(document.getElementById('app')||document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+ labelTables();markCurrent();
+ const app=document.getElementById('app');
+ if(app&&window.MutationObserver){
+  let scheduled=false;const pendingRoots=new Set();
+  const observer=new MutationObserver(records=>{
+   for(const record of records){
+    if(record.type!=='childList')continue;
+    for(const node of record.addedNodes){
+     if(node.nodeType!==1)continue;
+     if(node.matches?.('.gc-table-shell'))pendingRoots.add(node);
+     else if(!node.closest?.('.gc-table-shell')&&node.querySelector?.('.tablewrap table'))pendingRoots.add(node);
+    }
+   }
+   if(pendingRoots.size&&!scheduled){scheduled=true;requestAnimationFrame(()=>{scheduled=false;const roots=[...pendingRoots];pendingRoots.clear();roots.forEach(labelTables)})}
+  });
+  observer.observe(app,{childList:true,subtree:true});
+ }
  window.addEventListener('resize',()=>{if(!isMobile()&&side?.classList.contains('open'))closeMobileMenu()},{passive:true});
 })();
 </script>
@@ -2692,10 +2713,26 @@ h1,h2,h3,h4,#pageTitle,.head h2,.panel h3,.card h3{text-transform:uppercase!impo
  document.addEventListener('keydown',e=>{
   const handle=e.target.closest?.('.gc-col-resizer');if(!handle||!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();const table=handle.closest('table[data-gc-table]');if(!table)return;const original=Number(handle.dataset.gcResizeColumn),layout=table._gcColumnLayout;if(!Object.keys(layout.widths).length)layout.widths=widthMapFromTable(table);const step=e.shiftKey?30:12;layout.widths[original]=clamp((Number(layout.widths[original])||120)+(e.key==='ArrowRight'?step:-step),78,1400);updateResizedWidth({table,original},layout.widths[original]);saveLayout(table);
  });
- const root=document.getElementById('app')||document.body;initAll(root);
- if(window.MutationObserver){const observer=new MutationObserver(records=>{for(const record of records){for(const node of record.addedNodes){if(node.nodeType===1){if(node.matches?.('.gc-table-shell'))initShell(node);else{const shell=node.closest?.('.gc-table-shell');if(shell)initShell(shell);initAll(node)}}}}});observer.observe(root,{childList:true,subtree:true})}
-})();
-</script>
+ const root=document.getElementById('app')||document.body;
+ initAll(root);
+ if(window.MutationObserver){
+  const pendingShells=new Set();let scheduled=false;
+  const observer=new MutationObserver(records=>{
+   for(const record of records){
+    if(record.type!=='childList')continue;
+    for(const node of record.addedNodes){
+     if(node.nodeType!==1)continue;
+     if(node.matches?.('.gc-table-shell'))pendingShells.add(node);
+     else if(!node.closest?.('.gc-table-shell'))node.querySelectorAll?.('.gc-table-shell').forEach(shell=>pendingShells.add(shell));
+    }
+   }
+   if(pendingShells.size&&!scheduled){
+    scheduled=true;requestAnimationFrame(()=>{scheduled=false;const batch=[...pendingShells];pendingShells.clear();batch.forEach(initShell)});
+   }
+  });
+  observer.observe(root,{childList:true,subtree:true});
+ }
+})();</script>
 
 
 <style id="gc-phase6-bulk-record-management-css">
@@ -3180,21 +3217,38 @@ h1,h2,h3,h4,#pageTitle,.head h2,.panel h3,.card h3{text-transform:uppercase!impo
  initAll(app);
  if(window.MutationObserver){
   let pending=false;
+  const pendingShells=new Set();
+  const pendingSummaries=new Set();
   const observer=new MutationObserver(records=>{
-   let needsScan=false;
    for(const record of records){
     if(record.target?.closest?.('[data-gc-table-summary]'))continue;
     if(record.type==='childList'){
-     for(const node of record.addedNodes){if(node.nodeType===1){if(node.closest?.('[data-gc-table-summary]'))continue;if(node.matches?.('.gc-table-shell')){initShell(node);needsScan=true}else if(node.querySelector?.('.gc-table-shell'))needsScan=true;else{const shell=node.closest?.('.gc-table-shell');if(shell)updateSummary(shell)}}}
-     const shell=record.target?.closest?.('.gc-table-shell');if(shell&&record.target.closest?.('tbody'))updateSummary(shell);
-    }else if(record.type==='attributes'&&(record.target.matches?.('td,th,tr')))updateSummary(record.target.closest('.gc-table-shell'));
+     for(const node of record.addedNodes){
+      if(node.nodeType!==1)continue;
+      if(node.matches?.('.gc-table-shell'))pendingShells.add(node);
+      else if(!node.closest?.('.gc-table-shell'))node.querySelectorAll?.('.gc-table-shell').forEach(shell=>pendingShells.add(shell));
+     }
+     const target=record.target;
+     if(target?.matches?.('tbody')){
+      const rowChanged=[...record.addedNodes,...record.removedNodes].some(node=>node.nodeType===1&&(node.matches?.('tr')||node.querySelector?.('tr')));
+      if(rowChanged){const shell=target.closest('.gc-table-shell');if(shell)pendingSummaries.add(shell)}
+     }
+    }else if(record.type==='attributes'&&record.target.matches?.('td,th,tr')){
+     const shell=record.target.closest('.gc-table-shell');if(shell)pendingSummaries.add(shell);
+    }
    }
-   if(needsScan&&!pending){pending=true;requestAnimationFrame(()=>{pending=false;initAll(app)})}
+   if((pendingShells.size||pendingSummaries.size)&&!pending){
+    pending=true;requestAnimationFrame(()=>{
+     pending=false;
+     const shells=[...pendingShells],summaries=[...pendingSummaries];
+     pendingShells.clear();pendingSummaries.clear();
+     shells.forEach(initShell);summaries.forEach(updateSummary);
+    });
+   }
   });
   observer.observe(app,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','style']});
  }
-})();
-</script>
+})();</script>
 
 
 
@@ -3588,10 +3642,11 @@ h1,h2,h3,h4,#pageTitle,.head h2,.panel h3,.card h3{text-transform:uppercase!impo
   const columns=tableColumns(table).filter(column=>!ACTION_LABEL.test(column.label)&&!column.hidden);
   return columns[0]||tableColumns(table).find(column=>!ACTION_LABEL.test(column.label))||null;
  }
- function ensureRowTriggers(table){
+ function ensureRowTriggers(table,rowsToCheck=null){
   if(!table?.tBodies?.[0])return;
   const column=meaningfulColumn(table);if(!column)return;
-  [...table.tBodies[0].rows].forEach(row=>{
+  const rows=rowsToCheck?[...rowsToCheck]:[...table.tBodies[0].rows];
+  rows.forEach(row=>{
    if(row.classList.contains('gc-empty-row')||row.classList.contains('gc-bulk-empty-row'))return;
    row.dataset.gcDetailKey=rowKey(table,row);row.setAttribute('data-gc-detail-row','');
    if(!row.hasAttribute('tabindex'))row.tabIndex=0;
@@ -3658,28 +3713,50 @@ h1,h2,h3,h4,#pageTitle,.head h2,.panel h3,.card h3{text-transform:uppercase!impo
  initAll(app);
  if(window.MutationObserver){
   let scheduled=false;
+  const pendingShells=new Set();
+  const pendingRows=new Map();
+  const pendingReconcile=new Set();
   const observer=new MutationObserver(records=>{
-   let scan=false;
    for(const record of records){
     if(record.type!=='childList')continue;
+    const target=record.target;
+    const parentShell=target?.closest?.('.gc-table-shell');
+    const inBody=!!target?.closest?.('tbody');
     for(const node of record.addedNodes){
      if(node.nodeType!==1)continue;
-     if(node.matches?.('.gc-table-shell')){initShell(node);scan=true}
-     else if(node.querySelector?.('.gc-table-shell'))scan=true;
-     else{
-      const shell=node.closest?.('.gc-table-shell')||record.target?.closest?.('.gc-table-shell');
-      if(shell){const table=shell.querySelector('table[data-gc-table]');if(table)ensureRowTriggers(table)}
+     if(node.matches?.('.gc-table-shell')){
+      pendingShells.add(node);
+     }else if(parentShell&&inBody){
+      const table=parentShell.querySelector('table[data-gc-table]');
+      if(table){
+       const rows=[];
+       if(node.matches?.('tr'))rows.push(node);
+       else node.querySelectorAll?.('tr').forEach(row=>rows.push(row));
+       if(rows.length){if(!pendingRows.has(table))pendingRows.set(table,new Set());rows.forEach(row=>pendingRows.get(table).add(row));}
+      }
+     }else if(!node.closest?.('.gc-table-shell')){
+      node.querySelectorAll?.('.gc-table-shell').forEach(shell=>pendingShells.add(shell));
      }
     }
-    const affectedShell=record.target?.closest?.('.gc-table-shell');
-    if(affectedShell){const table=affectedShell.querySelector('table[data-gc-table]');if(table&&record.target.closest?.('tbody'))reconcileSelection(affectedShell)}
+    if(parentShell&&inBody){
+     const removedRow=[...record.removedNodes].some(node=>node.nodeType===1&&(node.matches?.('tr')||node.querySelector?.('tr')));
+     if(removedRow)pendingReconcile.add(parentShell);
+    }
    }
-   if(scan&&!scheduled){scheduled=true;requestAnimationFrame(()=>{scheduled=false;initAll(app)})}
+   if((pendingShells.size||pendingRows.size||pendingReconcile.size)&&!scheduled){
+    scheduled=true;requestAnimationFrame(()=>{
+     scheduled=false;
+     const shells=[...pendingShells],rowBatches=[...pendingRows.entries()],reconcile=[...pendingReconcile];
+     pendingShells.clear();pendingRows.clear();pendingReconcile.clear();
+     shells.forEach(initShell);
+     rowBatches.forEach(([table,rows])=>ensureRowTriggers(table,[...rows]));
+     reconcile.forEach(reconcileSelection);
+    });
+   }
   });
   observer.observe(app,{childList:true,subtree:true});
  }
-})();
-</script>
+})();</script>
 
 
 <script id="gc-phase10-quick-action-toolbar-js">
