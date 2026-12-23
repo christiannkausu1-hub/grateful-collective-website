@@ -708,6 +708,7 @@ input,select,textarea{color:#102f50;border-color:#9fbce0}input::placeholder,text
   const root=document.documentElement;
   const coarse=window.matchMedia ? window.matchMedia('(pointer: coarse)') : null;
   const fine=window.matchMedia ? window.matchMedia('(pointer: fine)') : null;
+  const anyFine=window.matchMedia ? window.matchMedia('(any-pointer: fine)') : null;
   let queued=false;
   function classify(){
     const width=Math.max(0,Math.round(window.innerWidth||root.clientWidth||0));
@@ -715,20 +716,22 @@ input,select,textarea{color:#102f50;border-color:#9fbce0}input::placeholder,text
     const screenWidth=Math.max(0,Math.round(window.screen?.width||0),Math.round(window.screen?.availWidth||0));
     const screenHeight=Math.max(0,Math.round(window.screen?.height||0),Math.round(window.screen?.availHeight||0));
     const coarsePointer=!!coarse?.matches;
-    const finePointer=!!fine?.matches;
+    const finePointer=!!fine?.matches || !!anyFine?.matches;
     const touchPoints=Number(navigator.maxTouchPoints||0);
     const hasTouch=coarsePointer||touchPoints>0;
     const shortViewportSide=Math.min(width,height);
     const longViewportSide=Math.max(width,height);
     const phoneHardware=screenWidth>0&&screenWidth<=950;
-    const touchPhone=hasTouch&&shortViewportSide<=560&&longViewportSide<=1400;
-    const mobile=touchPhone || (phoneHardware&&width<=700) || (width<=650&&screenWidth<=900);
-    /* Determine a laptop from its physical screen and pointer capability as
-       well as the browser viewport. Zooming or using a split browser window
-       must not turn a laptop into a phone layout. */
-    const laptopDisplay=(finePointer&&screenWidth>=800) || (!hasTouch&&(screenWidth>=1180||width>1100));
+    const touchPhone=hasTouch&&phoneHardware&&shortViewportSide<=560&&longViewportSide<=1150;
+    const mobile=touchPhone || (hasTouch&&screenWidth>0&&screenWidth<=760&&width<=700) || (!hasTouch&&width<=650);
+    /* A mouse/trackpad plus a laptop-sized physical display identifies a
+       computer even when the browser is zoomed, split-screen, or touch-enabled. */
+    const laptopDisplay=!mobile && (
+      (finePointer && (screenWidth>=900 || width>=1000)) ||
+      (!hasTouch && (screenWidth>=1024 || width>=1100))
+    );
     const mode=mobile?'mobile':(laptopDisplay?'laptop':'tablet');
-    const input=(coarsePointer&&finePointer)||(touchPoints>0&&finePointer)
+  const input=(coarsePointer&&finePointer)||(touchPoints>0&&finePointer)
       ?'hybrid':(hasTouch?'touch':'pointer');
     const orientation=width>height?'landscape':'portrait';
     const previousMode=root.dataset.gcDevice||'';
@@ -767,6 +770,249 @@ input,select,textarea{color:#102f50;border-color:#9fbce0}input::placeholder,text
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',classify,{once:true});
   window.gcGetDeviceContext=()=>({...window.gcDeviceContext});
 })();</script>
+<style id="gc-laptop-clear-workspace-v22">
+/* Laptop / desktop workspace: use the display as a real work surface, not a stretched phone screen. */
+@media screen and (min-width:651px) {
+  html[data-gc-device="laptop"] #app .layout,
+  html[data-gc-device="laptop"] #app .layout.section-only {
+    display:grid!important;
+    grid-template-columns:264px minmax(0,1fr)!important;
+    align-items:stretch!important;
+    min-height:100vh!important;
+    background:#E9EEF4!important;
+  }
+  html[data-gc-device="laptop"] #app .layout.sidebar-compact,
+  html[data-gc-device="laptop"] #app .layout.sidebar-compact.section-only {
+    grid-template-columns:78px minmax(0,1fr)!important;
+  }
+  html[data-gc-device="laptop"] #app #side {
+    position:sticky!important;top:0!important;align-self:start!important;
+    display:flex!important;flex-direction:column!important;
+    width:auto!important;height:100vh!important;min-height:100vh!important;max-height:100vh!important;
+    overflow-y:auto!important;overflow-x:hidden!important;visibility:visible!important;transform:none!important;
+    padding:22px 14px 18px!important;background:#111D31!important;
+    border-right:1px solid #2D405C!important;box-shadow:6px 0 24px rgba(15,23,42,.08)!important;
+  }
+  html[data-gc-device="laptop"] #app #side .logo {min-height:54px!important;display:flex!important;align-items:center!important;gap:11px!important;padding:0 5px!important}
+  html[data-gc-device="laptop"] #app #side .gc-mark {flex:0 0 42px!important;width:42px!important;height:42px!important}
+  html[data-gc-device="laptop"] #app #side .gc-logo-text {font-size:12px!important;line-height:1.4!important;letter-spacing:.09em!important}
+  html[data-gc-device="laptop"] #app #side .nav {display:grid!important;gap:5px!important;align-content:start!important;flex:1 0 auto!important;margin:16px 0 0!important}
+  html[data-gc-device="laptop"] #app #side .nav>button,
+  html[data-gc-device="laptop"] #app #side .nav-sub button {
+    min-height:43px!important;display:flex!important;align-items:center!important;gap:11px!important;
+    padding:9px 11px!important;border:1px solid transparent!important;border-radius:9px!important;
+    color:#DCE5F1!important;font-size:12px!important;font-weight:750!important;text-align:left!important;
+    background:transparent!important;white-space:normal!important;
+  }
+  html[data-gc-device="laptop"] #app #side .nav>button.active,
+  html[data-gc-device="laptop"] #app #side .nav-sub button.active,
+  html[data-gc-device="laptop"] #app #side .nav>button:hover,
+  html[data-gc-device="laptop"] #app #side .nav-sub button:hover {
+    color:#fff!important;background:#273D5C!important;border-color:#5B7393!important;
+  }
+  html[data-gc-device="laptop"] #app #side .gc-side-icon {flex:0 0 22px!important;width:22px!important;font-size:17px!important}
+  html[data-gc-device="laptop"] #app #side .gc-side-label {font-size:12px!important;white-space:nowrap!important}
+  html[data-gc-device="laptop"] #app #side .navgroup {margin-top:8px!important;padding-top:10px!important;border-top:1px solid #34465F!important}
+  html[data-gc-device="laptop"] #app #side .navgroup-title {font-size:9px!important;letter-spacing:.15em!important;color:#9DB0C9!important;padding:6px 10px 7px!important}
+  html[data-gc-device="laptop"] #app #side .nav-sub {gap:4px!important;margin-left:8px!important;padding-left:9px!important;border-left:1px solid #40536E!important}
+  html[data-gc-device="laptop"] #app #side .sidefoot {margin-top:auto!important;padding:12px 8px 2px!important;border-top:1px solid #34465F!important;color:#A5B4C8!important;font-size:10px!important}
+  html[data-gc-device="laptop"] #app .layout.sidebar-compact #side {padding:18px 8px!important}
+  html[data-gc-device="laptop"] #app .layout.sidebar-compact #side .gc-logo-text,
+  html[data-gc-device="laptop"] #app .layout.sidebar-compact #side .navgroup-title,
+  html[data-gc-device="laptop"] #app .layout.sidebar-compact #side .gc-side-label,
+  html[data-gc-device="laptop"] #app .layout.sidebar-compact #side .sidefoot {display:none!important}
+  html[data-gc-device="laptop"] #app .layout.sidebar-compact #side .nav>button,
+  html[data-gc-device="laptop"] #app .layout.sidebar-compact #side .nav-sub button {justify-content:center!important;padding:9px 3px!important}
+
+  html[data-gc-device="laptop"] #app .main {min-width:0!important;width:100%!important;background:#E9EEF4!important}
+  html[data-gc-device="laptop"] #app .top {
+    position:sticky!important;top:0!important;z-index:28!important;display:flex!important;
+    align-items:center!important;justify-content:space-between!important;flex-wrap:nowrap!important;
+    min-height:76px!important;padding:12px clamp(24px,2.2vw,42px)!important;
+    background:rgba(255,255,255,.98)!important;border-bottom:1px solid #D1DAE5!important;
+    box-shadow:0 3px 14px rgba(15,23,42,.05)!important;backdrop-filter:blur(10px)!important;
+  }
+  html[data-gc-device="laptop"] #app .gc-top-left {display:flex!important;align-items:center!important;gap:15px!important;min-width:0!important}
+  html[data-gc-device="laptop"] #app .gc-top-left #sideToggle {display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 40px!important;width:40px!important;height:40px!important;min-height:40px!important;border:1px solid #CAD4E0!important;background:#F5F7FA!important;color:#15263D!important}
+  html[data-gc-device="laptop"] #app .gc-top-title h1 {font-size:20px!important;line-height:1.2!important;font-weight:850!important;letter-spacing:.015em!important;color:#14243A!important}
+  html[data-gc-device="laptop"] #app .gc-top-context {display:block!important;margin-top:4px!important;color:#6B7A8F!important;font-size:9px!important;font-weight:800!important;letter-spacing:.15em!important}
+  html[data-gc-device="laptop"] #app .gc-top-right {display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:10px!important;max-width:56%!important;min-width:0!important}
+  html[data-gc-device="laptop"] #app .gc-user-pill {max-width:450px!important;padding:8px 12px!important;border:1px solid #D9E1EA!important;border-radius:999px!important;background:#F8FAFC!important;color:#46566B!important;font-size:11px!important}
+  html[data-gc-device="laptop"] #app .mobilemenu,
+  html[data-gc-device="laptop"] #app #gcBottomNav,
+  html[data-gc-device="laptop"] #app .mobile-nav-backdrop {display:none!important}
+  html[data-gc-device="laptop"] #app .gc-quick-toolbar {position:sticky!important;top:76px!important;z-index:17!important;padding:8px clamp(24px,2.2vw,42px)!important;background:#F5F7FA!important;border-bottom:1px solid #D7DFE8!important}
+  html[data-gc-device="laptop"] #app .content {width:100%!important;max-width:none!important;margin:0!important;padding:25px clamp(24px,2.2vw,42px) 42px!important;min-width:0!important}
+  html[data-gc-device="laptop"] #app .page.hidden {display:none!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden) {display:grid!important;grid-template-columns:repeat(12,minmax(0,1fr))!important;grid-auto-flow:row!important;align-items:start!important;gap:17px!important;width:100%!important;min-width:0!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden)>.head,
+  html[data-gc-device="laptop"] #app .page:not(.hidden)>.school-brand {grid-column:1/-1!important;width:100%!important;margin:0 0 2px!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden)>.head {display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:20px!important;padding:0 0 14px!important;border-bottom:1px solid #CCD6E2!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden)>.head h2 {font-size:21px!important;line-height:1.25!important;font-weight:850!important;color:#14243A!important;margin:0!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden)>.head p {display:block!important;margin:5px 0 0!important;color:#63738A!important;font-size:12px!important;line-height:1.45!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden)>.head>button,
+  html[data-gc-device="laptop"] #app .page:not(.hidden)>.head .actions {width:auto!important;min-width:max-content!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden)>.cards {grid-column:1/-1!important;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:12px!important;margin:0!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden)>.cards>.card {min-width:0!important;min-height:95px!important;padding:15px 17px!important;border:1px solid #D1DAE5!important;border-radius:12px!important;background:#fff!important;box-shadow:0 3px 12px rgba(15,23,42,.045)!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden)>.cards .statlabel {font-size:10px!important;letter-spacing:.065em!important;font-weight:850!important;color:#66778D!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden)>.cards .statvalue {margin:8px 0!important;font-size:clamp(20px,1.5vw,28px)!important;line-height:1.15!important;font-weight:850!important;color:#152B45!important;overflow-wrap:anywhere!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden)>.cards .small {font-size:10px!important;color:#6B7A8F!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden)>.panel,
+  html[data-gc-device="laptop"] #app .page:not(.hidden)>.gc-report-analytics {min-width:0!important;margin:0!important;padding:19px 21px!important;border:1px solid #D2DBE6!important;border-radius:13px!important;background:#fff!important;box-shadow:0 3px 13px rgba(15,23,42,.045)!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden)>.panel>h3 {font-size:12px!important;font-weight:850!important;letter-spacing:.075em!important;color:#344860!important;line-height:1.35!important;margin:0 0 15px!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .formgrid {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:13px 17px!important;align-items:start!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .formgrid>div {min-width:0!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden) input,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) select,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) textarea {min-height:42px!important;padding:9px 11px!important;border:1px solid #C8D2DE!important;border-radius:8px!important;background:#fff!important;color:#15263C!important;font-size:13px!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden) label {font-size:11px!important;font-weight:800!important;color:#4E6076!important;margin:0 0 6px!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .actions {display:flex!important;justify-content:flex-end!important;gap:9px!important;flex-wrap:wrap!important;margin-top:13px!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .tablewrap {width:100%!important;max-width:100%!important;min-width:0!important;overflow:auto!important;border:1px solid #D8E0E9!important;border-radius:9px!important;background:#fff!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .tablewrap table {width:100%!important;min-width:760px!important;border-collapse:separate!important;border-spacing:0!important;font-size:12px!important;white-space:nowrap!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .tablewrap th {position:sticky!important;top:0!important;z-index:2!important;padding:11px 13px!important;background:#E8EDF3!important;color:#293C54!important;font-size:10px!important;font-weight:900!important;letter-spacing:.05em!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .tablewrap td {padding:11px 13px!important;border-bottom:1px solid #E8EDF2!important;font-size:12px!important;color:#1A2C42!important;vertical-align:middle!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .tablewrap tbody tr:nth-child(even) {background:#F8FAFC!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .bar {display:flex!important;align-items:center!important;gap:10px!important;flex-wrap:wrap!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .bar input {max-width:330px!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .hint {padding:10px 12px!important;border-radius:8px!important;background:#F5F7FA!important;color:#617188!important;font-size:11px!important;line-height:1.5!important}
+
+  /* Dashboard management cockpit. */
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) {grid-template-columns:repeat(12,minmax(0,1fr))!important;gap:16px!important}
+  html[data-gc-device="laptop"] #page-dashboard>.head,
+  html[data-gc-device="laptop"] #page-dashboard>.gc-dashboard-tools,
+  html[data-gc-device="laptop"] #page-dashboard>.gc-dashboard-extra,
+  html[data-gc-device="laptop"] #page-dashboard>.gc-quick-actions,
+  html[data-gc-device="laptop"] #page-dashboard>.gc-dashboard-financial-summary,
+  html[data-gc-device="laptop"] #page-dashboard>.gc-dashboard-money-panel {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #page-dashboard>.gc-dashboard-extra,
+  html[data-gc-device="laptop"] #page-dashboard>.gc-dashboard-financial-summary {display:contents!important}
+  html[data-gc-device="laptop"] #page-dashboard>.gc-dashboard-extra>.card,
+  html[data-gc-device="laptop"] #page-dashboard>.gc-dashboard-financial-summary>.card {grid-column:span 2!important;grid-row:3!important;min-height:99px!important;margin:0!important}
+  html[data-gc-device="laptop"] #page-dashboard>.gc-quick-actions {grid-row:4!important}
+  html[data-gc-device="laptop"] #page-dashboard>.gc-dashboard-chart-panel {grid-column:1/span 8!important;grid-row:5!important;min-height:260px!important}
+  html[data-gc-device="laptop"] #page-dashboard>.gc-dashboard-attention-panel {grid-column:9/span 4!important;grid-row:5!important;min-height:260px!important}
+  html[data-gc-device="laptop"] #page-dashboard>.gc-dashboard-money-panel {grid-row:6!important}
+  html[data-gc-device="laptop"] #page-dashboard>.gc-dashboard-reconcile-panel {grid-column:1/span 6!important;grid-row:7!important}
+  html[data-gc-device="laptop"] #page-dashboard>.gc-dashboard-transfer-panel {grid-column:7/span 6!important;grid-row:7!important}
+  html[data-gc-device="laptop"] #page-dashboard>.gc-dashboard-arrears-panel {grid-column:1/span 6!important;grid-row:8!important}
+  html[data-gc-device="laptop"] #page-dashboard>.gc-dashboard-totals-panel {grid-column:7/span 6!important;grid-row:8!important}
+  html[data-gc-device="laptop"] #page-dashboard>.gc-dashboard-audit-panel {grid-column:1/span 6!important;grid-row:9!important}
+  html[data-gc-device="laptop"] #page-dashboard>.gc-dashboard-recent-panel {grid-column:7/span 6!important;grid-row:9!important}
+
+  /* Transaction register uses the full available width. */
+  html[data-gc-device="laptop"] #page-transactions>.panel {grid-column:1/-1!important}
+  /* Rentals: entry and register side-by-side; schedules and payment history below. */
+  html[data-gc-device="laptop"] #page-rentals>:nth-child(2) {grid-column:1/span 4!important}
+  html[data-gc-device="laptop"] #page-rentals>:nth-child(3) {grid-column:5/span 8!important}
+  html[data-gc-device="laptop"] #page-rentals>:nth-child(4) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #page-rentals>:nth-child(5) {grid-column:1/-1!important}
+  /* Shops: keep stock/sales operational views in a two-column workspace. */
+  html[data-gc-device="laptop"] #page-shops>#shopCards {grid-column:1/-1!important;grid-template-columns:repeat(4,minmax(0,1fr))!important}
+  html[data-gc-device="laptop"] #page-shops>:nth-child(3) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #page-shops>:nth-child(4) {grid-column:1/span 7!important}
+  html[data-gc-device="laptop"] #page-shops>:nth-child(5) {grid-column:8/span 5!important}
+  html[data-gc-device="laptop"] #page-shops>:nth-child(6) {grid-column:1/span 6!important}
+  html[data-gc-device="laptop"] #page-shops>:nth-child(7) {grid-column:7/span 6!important}
+  html[data-gc-device="laptop"] #page-shops>:nth-child(8) {grid-column:1/-1!important}
+  /* Payables: summary strip, paired forms, then broad registers. */
+  html[data-gc-device="laptop"] #page-payables>:nth-child(2),
+  html[data-gc-device="laptop"] #page-payables>:nth-child(3) {grid-column:1/-1!important;grid-template-columns:repeat(4,minmax(0,1fr))!important}
+  html[data-gc-device="laptop"] #page-payables>:nth-child(4) {grid-column:1/span 5!important}
+  html[data-gc-device="laptop"] #page-payables>:nth-child(5) {grid-column:6/span 7!important}
+  html[data-gc-device="laptop"] #page-payables>:nth-child(6),
+  html[data-gc-device="laptop"] #page-payables>:nth-child(7) {grid-column:1/-1!important}
+  /* School pupil workspace. */
+  html[data-gc-device="laptop"] #page-pupils>.school-brand {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #page-pupils>:nth-child(3) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #page-pupils>:nth-child(4) {grid-column:1/span 5!important}
+  html[data-gc-device="laptop"] #page-pupils>:nth-child(5) {grid-column:6/span 7!important}
+  html[data-gc-device="laptop"] #page-pupils>:nth-child(6),
+  html[data-gc-device="laptop"] #page-pupils>:nth-child(7),
+  html[data-gc-device="laptop"] #page-pupils>:nth-child(8) {grid-column:1/-1!important}
+  /* Lunch and test payments: current-day/entry views paired with registers. */
+  html[data-gc-device="laptop"] #page-lunch>:nth-child(2) {grid-column:1/-1!important;grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  html[data-gc-device="laptop"] #page-lunch>:nth-child(3) {grid-column:1/span 5!important}
+  html[data-gc-device="laptop"] #page-lunch>:nth-child(4) {grid-column:6/span 7!important}
+  html[data-gc-device="laptop"] #page-lunch>:nth-child(5) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #page-tests>:nth-child(2) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #page-tests>:nth-child(3) {grid-column:1/span 5!important}
+  html[data-gc-device="laptop"] #page-tests>:nth-child(4) {grid-column:6/span 7!important}
+  /* School expenses register. */
+  html[data-gc-device="laptop"] #page-school-expenses>:nth-child(2) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #page-school-expenses>:nth-child(3) {grid-column:1/-1!important}
+  /* Payroll: separate staff entry, staff register, statutory returns and payroll. */
+  html[data-gc-device="laptop"] #page-payroll>:nth-child(2) {grid-column:1/-1!important;grid-template-columns:repeat(4,minmax(0,1fr))!important}
+  html[data-gc-device="laptop"] #page-payroll>:nth-child(3) {grid-column:1/span 5!important}
+  html[data-gc-device="laptop"] #page-payroll>:nth-child(4) {grid-column:6/span 7!important}
+  html[data-gc-device="laptop"] #page-payroll>:nth-child(5),
+  html[data-gc-device="laptop"] #page-payroll>:nth-child(6) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #page-payroll>:nth-child(7) {grid-column:1/span 5!important}
+  html[data-gc-device="laptop"] #page-payroll>:nth-child(8) {grid-column:6/span 7!important}
+  /* Reports: full-width filter, paired analytical panels, wide tabular results. */
+  html[data-gc-device="laptop"] #page-reports>:nth-child(2),
+  html[data-gc-device="laptop"] #page-reports>:nth-child(3),
+  html[data-gc-device="laptop"] #page-reports>#gcReportAnalytics,
+  html[data-gc-device="laptop"] #page-reports>:nth-child(5),
+  html[data-gc-device="laptop"] #page-reports>:nth-child(6),
+  html[data-gc-device="laptop"] #page-reports>:nth-child(7) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #page-reports #gcReportAnalytics {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:16px!important}
+  html[data-gc-device="laptop"] #page-reports #gcReportAnalytics>.panel {min-width:0!important;margin:0!important}
+  /* Fixed assets and user access: useful paired editor/list views. */
+  html[data-gc-device="laptop"] #page-fixed-assets>:nth-child(2) {grid-column:1/span 5!important}
+  html[data-gc-device="laptop"] #page-fixed-assets>:nth-child(3) {grid-column:6/span 7!important}
+  html[data-gc-device="laptop"] #page-users>:nth-child(2) {grid-column:1/span 5!important}
+  html[data-gc-device="laptop"] #page-users>:nth-child(3) {grid-column:6/span 7!important}
+}
+
+/* Desktop CSS fallback: wide mouse/trackpad browser windows remain a desktop workspace
+   even if the device-mode script reports hybrid/tablet due to touch hardware. */
+@media screen and (min-width:1150px) and (pointer:fine) {
+  #app .layout,#app .layout.section-only {display:grid!important;grid-template-columns:264px minmax(0,1fr)!important;min-height:100vh!important}
+  #app #side {position:sticky!important;top:0!important;display:flex!important;width:auto!important;height:100vh!important;min-height:100vh!important;transform:none!important;visibility:visible!important;overflow-y:auto!important}
+  #app .mobilemenu,#app #gcBottomNav,#app .mobile-nav-backdrop {display:none!important}
+  #app .content {width:100%!important;max-width:none!important;padding:25px clamp(24px,2.2vw,42px) 42px!important}
+  #app .page:not(.hidden) {display:grid!important;grid-template-columns:repeat(12,minmax(0,1fr))!important;gap:17px!important}
+  #app .page.hidden {display:none!important}
+}
+
+/* Medium-width laptop browser windows: still a desktop-first page hierarchy, but less density. */
+@media screen and (min-width:651px) and (max-width:1149px) {
+  html[data-gc-device="laptop"] #app .page:not(.hidden) {gap:12px!important}
+  html[data-gc-device="laptop"] #app .content {padding:18px 20px 32px!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden)>.panel {padding:15px 16px!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden)>.cards {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden)>.panel .formgrid {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  html[data-gc-device="laptop"] #app #page-rentals>:nth-child(2),
+  html[data-gc-device="laptop"] #app #page-rentals>:nth-child(3),
+  html[data-gc-device="laptop"] #app #page-payables>:nth-child(4),
+  html[data-gc-device="laptop"] #app #page-payables>:nth-child(5),
+  html[data-gc-device="laptop"] #app #page-pupils>:nth-child(4),
+  html[data-gc-device="laptop"] #app #page-pupils>:nth-child(5),
+  html[data-gc-device="laptop"] #app #page-lunch>:nth-child(3),
+  html[data-gc-device="laptop"] #app #page-lunch>:nth-child(4),
+  html[data-gc-device="laptop"] #app #page-tests>:nth-child(3),
+  html[data-gc-device="laptop"] #app #page-tests>:nth-child(4),
+  html[data-gc-device="laptop"] #app #page-payroll>:nth-child(3),
+  html[data-gc-device="laptop"] #app #page-payroll>:nth-child(4),
+  html[data-gc-device="laptop"] #app #page-payroll>:nth-child(7),
+  html[data-gc-device="laptop"] #app #page-payroll>:nth-child(8),
+  html[data-gc-device="laptop"] #app #page-fixed-assets>:nth-child(2),
+  html[data-gc-device="laptop"] #app #page-fixed-assets>:nth-child(3),
+  html[data-gc-device="laptop"] #app #page-users>:nth-child(2),
+  html[data-gc-device="laptop"] #app #page-users>:nth-child(3) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #app #page-dashboard>.gc-dashboard-chart-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard>.gc-dashboard-attention-panel {grid-column:1/-1!important}
+}
+
+/* Tablets retain a tablet layout; phone breakpoints and phone navigation remain unchanged. */
+@media screen and (min-width:651px) and (max-width:900px) {
+  html[data-gc-device="tablet"] #app .layout {grid-template-columns:210px minmax(0,1fr)!important}
+  html[data-gc-device="tablet"] #app .content {padding:16px!important}
+  html[data-gc-device="tablet"] #app .page:not(.hidden) {display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:12px!important}
+  html[data-gc-device="tablet"] #app .page:not(.hidden)>* {grid-column:1/-1!important}
+  html[data-gc-device="tablet"] #app .page:not(.hidden)>.cards {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+</style>
 </head><body>
 <section id="auth"><div class="authbox"><div class="logo"><span class="gc-mark"><img alt="GC — real estate, commerce and community" src="gc-business-logo.png"/></span> THE GRATEFUL <span>COLLECTIVE</span></div><h2 id="authTitle">Sign in to your accounts</h2><p class="muted" id="authHelp">Use your authorized email and password.</p>
 <form id="authForm"><label>Email address</label><input autocomplete="username" id="email" placeholder="you@example.com" required="" type="email"/><label>Password</label><input autocomplete="current-password" id="password" minlength="8" placeholder="At least 8 characters" required="" type="password"/><label style="display:flex;align-items:center;gap:8px;margin:8px 0"><input id="showLoginPassword" style="width:auto;min-height:0" type="checkbox"/> SHOW PASSWORD</label><button class="primary" id="authSubmit">Sign in</button></form>
@@ -854,7 +1100,7 @@ input,select,textarea{color:#102f50;border-color:#9fbce0}input::placeholder,text
 <section class="page hidden" id="page-lunch"><div class="head"><div><h2>Lunch payments</h2><p>Record and track pupils’ lunch contributions.</p></div><button class="soft" id="exportLunch">Export lunch CSV</button></div><div class="cards"><div class="card"><div class="statlabel">LUNCH PAYMENTS RECORDED</div><div class="statvalue" id="lunchCount">0</div></div><div class="card"><div class="statlabel">TOTAL RECEIVED</div><div class="statvalue" id="lunchTotal">K0.00</div></div><div class="card"><div class="statlabel">PAID RECORDS</div><div class="statvalue" id="lunchPaidCount">0</div></div></div><div class="panel" style="margin-bottom:15px"><h3>LUNCH FOR TODAY <span id="lunchTodayDate"></span></h3><div class="tablewrap" id="lunchTodayRows"></div></div><div class="panel" style="margin-bottom:15px"><h3>Record lunch payment</h3><form id="lunchForm"><div class="formgrid"><div class="full"><label>Pupil</label><select id="lunchPupil" required=""></select></div><div><label>Payment date</label><input id="lunchDate" required="" type="date"/></div><div><label>Amount (ZMW)</label><input id="lunchAmount" min="0.01" required="" step=".01" type="number"/></div><div><label>Lunch category</label><select id="lunchPeriod" required=""><option value="Per day">Per day</option><option value="Per week">Per week</option><option value="Per month">Per month</option></select></div><div><label>Payment status</label><select id="lunchStatus"><option>Paid</option><option>Pending</option></select></div><div><label>Method of payment</label><select id="lunchMethod" required=""><option value="Cash">Cash</option><option value="Bank">Bank</option><option value="Airtel Money">Airtel Money</option><option value="MTN MoMo">MTN MoMo</option><option value="Other">Other</option></select></div><div class="full"><label>Notes (optional)</label><input id="lunchNotes" maxlength="300"/></div></div><div class="actions"><button class="primary">Save lunch payment</button></div></form><p class="hint">Choose the pupil and record only payments actually received.</p></div><div class="panel"><h3>Lunch payment records</h3><div class="bar"><input id="lunchSearch" placeholder="Search pupil or date"/><select id="lunchStatusFilter" style="max-width:170px"><option value="">All statuses</option><option>Paid</option><option>Pending</option></select></div><div class="tablewrap" id="lunchRows"></div></div></section>
 <section class="page hidden" id="page-tests"><div class="head"><div><h2>Tests &amp; test payments</h2><p>Create school tests and record pupil test-fee payments.</p></div><button class="soft" id="exportTests">Export tests &amp; payments CSV</button></div><div class="cards"><div class="card"><div class="statlabel">PAYMENTS RECORDED</div><div class="statvalue" id="testPaymentCount">0</div></div><div class="card"><div class="statlabel">TEST FEES RECEIVED</div><div class="statvalue" id="testPaymentTotal">K0.00</div></div></div><div class="panel" style="margin-bottom:15px"><h3>Record test payment</h3><form id="testPaymentForm"><div class="formgrid"><div class="full hidden"><label>Linked test</label><select id="testPaymentTest"></select></div><div class="full"><label>Pupil</label><select id="testPaymentPupil" required=""></select></div><div><label>Payment date</label><input id="testPaymentDate" required="" type="date"/></div><div><label>Amount (ZMW)</label><input id="testPaymentAmount" min="0.01" required="" step=".01" type="number"/></div><div><label>Status</label><select id="testPaymentStatus"><option>Paid</option><option>Pending</option></select></div><div><label>Method of payment</label><select id="testPaymentMethod" required=""><option value="Cash">Cash</option><option value="Bank">Bank</option><option value="Airtel Money">Airtel Money</option><option value="MTN MoMo">MTN MoMo</option><option value="Other">Other</option></select></div></div><div class="actions"><button class="primary">Save test payment</button></div></form><p class="hint">Only mark payments as Paid when funds have been received. Test fees are tracked separately from school-fee transactions.</p></div><div class="panel"><h3>Test payment records</h3><div class="bar"><input id="testPaymentSearch" placeholder="Search pupil, test or date"/><select id="testPaymentStatusFilter" style="max-width:170px"><option value="">All statuses</option><option>Paid</option><option>Pending</option></select></div><div class="tablewrap" id="testPaymentRows"></div></div></section>
 <section class="page hidden" id="page-school-expenses"><div class="head"><div><h2>School expenses</h2><p>Track teaching supplies, classroom materials, utilities, repairs and other school operating costs.</p></div><button class="primary" id="newSchoolExpense">+ Record school expense</button></div><div class="cards"><div class="card"><div class="statlabel">SCHOOL EXPENSES IN SELECTED VIEW</div><div class="statvalue" id="schoolExpenseTotal">K0.00</div><div class="small muted">Recorded expenses reduce the net school result.</div></div><div class="card"><div class="statlabel">NUMBER OF RECORDS</div><div class="statvalue" id="schoolExpenseCount">0</div></div></div><div class="panel"><div class="bar"><input id="schoolExpenseSearch" placeholder="Search supplies, category or receipt"/><select id="schoolExpenseCategory"><option value="">All categories</option><option>Teaching materials</option><option>Stationery</option><option>Art supplies</option><option>Cleaning supplies</option><option>Utilities</option><option>Repairs &amp; maintenance</option><option>Transport</option><option>First aid &amp; hygiene</option><option>Furniture &amp; equipment</option><option>Water &amp; sanitation</option><option>Other school expense</option></select><button class="soft" id="exportSchoolExpenses" type="button">Export CSV</button></div><div class="tablewrap" id="schoolExpenseRows"></div></div></section>
-<section class="page hidden" id="page-payroll"><div class="head"><div><h2>Workers &amp; payroll</h2><p>Maintain the worker register and calculate monthly payroll. Review figures before marking a payment as paid.</p></div><button class="soft" id="exportPayroll">Export payroll CSV</button></div><div class="cards"><div class="card"><div class="statlabel">REGISTERED WORKERS</div><div class="statvalue" id="workerCount">0</div></div><div class="card"><div class="statlabel">LEFT TO PAY</div><div class="statvalue" id="payrollTotal">K0.00</div></div><div class="card"><div class="statlabel">PAID THIS PERIOD</div><div class="statvalue" id="payrollPaid">K0.00</div></div><div class="card"><div class="statlabel">PENDING PAYMENTS</div><div class="statvalue" id="payrollPending">0</div></div></div><div class="panel napsa-summary" hidden style="margin-top:15px;margin-bottom:18px"><h3>NAPSA summary</h3><div class="napsa-grid"><div><div class="statlabel">TEACHER NAPSA RETURNS</div><div class="statvalue" id="napsaCompanyTotal">K0.00</div><div class="small muted">Managed separately in the Teacher Returns register.</div></div><div><div class="statlabel">STATUTORY RETURN REGISTER</div><div class="statvalue" id="napsaEmployeeTotal">K0.00</div><div class="small muted">Open Teacher Returns to prepare contribution records.</div></div><div><div class="statlabel">SEPARATE PAYROLL REGISTER</div><div class="statvalue" id="napsaOtherTotal">K0.00</div><div class="small muted">Not included in ordinary Workers & Payroll.</div></div></div></div><div class="panel" style="margin-bottom:15px"><h3>Add worker</h3><form id="workerForm"><div class="formgrid"><div><label>Worker full name</label><input id="workerName" maxlength="160" required=""/></div><div><label>Job title</label><input id="workerTitle" maxlength="120" placeholder="e.g. Teacher"/></div><div><label>Basic salary (ZMW)</label><input id="workerSalary" min="0" required="" step=".01" type="number" value="0"/></div><div><label>Department / business area</label><select id="workerDepartment"><option>Administration</option><option>School</option><option>TUCK SHOP</option><option>SALOON</option><option>GROCERY</option><option>Rentals</option><option>Other</option></select></div><div><label>Employment type</label><select id="workerEmployment"><option>Permanent</option><option>Contract</option><option>Part-time</option><option>Casual</option><option>Hourly</option></select></div><div><label>Pay frequency</label><select id="workerFrequency"><option>Monthly</option><option>Weekly</option><option>Daily</option><option>Hourly</option></select></div><div><label>Mobile number</label><input id="workerPhone" maxlength="40" placeholder="e.g. 097xxxxxxx" type="tel"/></div><div><label>Start date</label><input id="workerStart" type="date"/></div><div><label>Bank / payment provider (optional)</label><input id="workerBank" maxlength="100"/></div><div><label>Account / mobile number (optional)</label><input id="workerAccount" maxlength="100"/></div></div><p class="hint">Restrict payroll access to trusted administrators. Payment details are sensitive.</p><div class="actions"><button class="primary">Save worker</button></div></form></div><div class="panel" style="margin-bottom:15px"><h3>Worker register</h3><div class="tablewrap" id="workerRows"></div></div><div class="panel gc-teacher-return-panel" id="gcTeacherReturnPanel" style="margin-bottom:15px"><div class="gc-teacher-return-header"><div><h3>C.B GRATEFUL PRIVATE SCHOOL</h3><p>TEACHER NAPSA RETURN DETAILS</p></div><button aria-expanded="false" class="primary" id="gcTeacherReturnToggle" type="button">＋</button></div><div hidden="" id="gcTeacherReturnContent"><form id="gcTeacherReturnForm"><input id="gcTeacherReturnId" type="hidden"/><div class="formgrid"><div><label>Teacher / Owner</label><select id="gcTeacherWorker" required=""></select></div><div><label>Employer Account Number</label><input id="gcTeacherAccount" maxlength="40" placeholder="Enter employer account number" required/></div><div><label>Return Year</label><input id="gcTeacherYear" max="2100" min="2000" type="number" required/></div><div><label>Employer contribution rate (%)</label><input id="gcTeacherEmployerRate" type="number" min="0" max="100" step="0.01" value="5" required/></div><div><label>Employee contribution rate (%)</label><input id="gcTeacherEmployeeRate" type="number" min="0" max="100" step="0.01" value="5" required/></div><div><label>Return Month</label><select id="gcTeacherMonth" required><option value="1">January</option><option value="2">February</option><option value="3">March</option><option value="4">April</option><option value="5">May</option><option value="6">June</option><option value="7">July</option><option value="8">August</option><option value="9">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option></select></div><div><label>SSN/NRC</label><input id="gcTeacherSSNNRC" maxlength="80" placeholder="Enter SSN or NRC number"/></div><div><label>Surname</label><input id="gcTeacherSurname" maxlength="100" required=""/></div><div><label>Firstname</label><input id="gcTeacherFirstname" maxlength="100" required=""/></div><div><label>Other Name</label><input id="gcTeacherOtherName" maxlength="100"/></div><div><label>Gross Wage (ZMW)</label><input id="gcTeacherGross" min="0" required="" step=".01" type="number"/></div><div><label>Employer's Share (calculated from rate)</label><input id="gcTeacherEmployerShare" readonly=""/></div><div><label>Employee Share (calculated from rate)</label><input id="gcTeacherEmployeeShare" readonly=""/></div></div><div class="actions"><button class="primary" id="gcTeacherReturnSave">Save return details</button><button class="soft" hidden="" id="gcTeacherReturnCancel" type="button">Cancel edit</button></div></form><div class="tablewrap" id="gcTeacherReturnRows" style="margin-top:16px"></div></div></div><div class="panel" style="margin-bottom:15px"><h3>Prepare payroll</h3><form id="payrollForm"><div class="formgrid"><div class="full"><label>Worker</label><select id="payrollWorker" required=""></select></div><div><label>Pay period date</label><input id="payPeriod" required="" type="date"/></div><div><label>Basic pay (ZMW)</label><input id="basicPay" min="0" required="" step=".01" type="number"/></div><div><label>Allowances (ZMW)</label><input id="allowances" min="0" required="" step=".01" type="number" value="0"/></div><div><label>Overtime (ZMW)</label><input id="overtimePay" min="0" required="" step=".01" type="number" value="0"/></div><div><label>Bonus (ZMW)</label><input id="bonusPay" min="0" required="" step=".01" type="number" value="0"/></div><div><label>Commission (ZMW)</label><input id="commissionPay" min="0" required="" step=".01" type="number" value="0"/></div><div><label>Advance / loan deduction (ZMW)</label><input id="advanceDeduction" min="0" required="" step=".01" type="number" value="0"/></div><div><label>Other deductions (ZMW)</label><input id="otherDeductions" min="0" required="" step=".01" type="number" value="0"/></div><div><label>Gross pay (calculated)</label><input id="grossPay" readonly="" type="number" value="0"/></div><div><label>Teacher NAPSA deduction (5% of basic salary)</label><input id="payrollNapsa" readonly="" type="number" value="0"/></div><div><label>Net pay (calculated)</label><input id="netPay" readonly="" type="number" value="0"/></div><div><label>Payroll status</label><select id="paymentStatus"><option>Pending Review</option><option>Approved</option><option>Paid</option></select></div><div><label>Payment date</label><input id="payrollPaymentDate" type="date"/></div><div><label>Payment reference</label><input id="payrollReference" maxlength="120"/></div><div><label>Method of payment</label><select id="payrollMethod" required=""><option value="Cash">Cash</option><option value="Bank">Bank</option><option value="Airtel Money">Airtel Money</option><option value="MTN MoMo">MTN MoMo</option><option value="Other">Other</option></select></div></div><p class="hint">Gross pay = basic pay + allowances + overtime + bonus + commission. For workers whose job title is Teacher, NAPSA is automatically deducted at 5% of basic pay. Net pay subtracts NAPSA, advance/loan and other deductions. Teacher NAPSA return records remain available in the separate register. Teacher contract: March pay is paid in May, July pay in September, and November pay in January. Teachers are not paid in April, August or December.</p><div class="actions"><button class="primary">Save payroll record</button></div></form></div><div class="panel"><h3>Payroll records</h3><div class="bar"><input id="payrollSearch" placeholder="Search worker name or pay period"/><select id="payrollStatusFilter" style="max-width:170px"><option value="">All statuses</option><option>Pending Review</option><option>Approved</option><option>Paid</option></select></div><div class="tablewrap" id="payrollRows"></div></div></section>
+<section class="page hidden" id="page-payroll"><div class="head"><div><h2>Workers &amp; payroll</h2><p>Maintain the worker register and calculate monthly payroll. Review figures before marking a payment as paid.</p></div><button class="soft" id="exportPayroll">Export payroll CSV</button></div><div class="cards"><div class="card"><div class="statlabel">REGISTERED WORKERS</div><div class="statvalue" id="workerCount">0</div></div><div class="card"><div class="statlabel">LEFT TO PAY</div><div class="statvalue" id="payrollTotal">K0.00</div></div><div class="card"><div class="statlabel">PAID THIS PERIOD</div><div class="statvalue" id="payrollPaid">K0.00</div></div><div class="card"><div class="statlabel">PENDING PAYMENTS</div><div class="statvalue" id="payrollPending">0</div></div></div><div class="panel napsa-summary" hidden style="margin-top:15px;margin-bottom:18px"><h3>NAPSA summary</h3><div class="napsa-grid"><div><div class="statlabel">TEACHER NAPSA RETURNS</div><div class="statvalue" id="napsaCompanyTotal">K0.00</div><div class="small muted">Managed separately in the Teacher Returns register.</div></div><div><div class="statlabel">STATUTORY RETURN REGISTER</div><div class="statvalue" id="napsaEmployeeTotal">K0.00</div><div class="small muted">Open Teacher Returns to prepare contribution records.</div></div><div><div class="statlabel">SEPARATE PAYROLL REGISTER</div><div class="statvalue" id="napsaOtherTotal">K0.00</div><div class="small muted">Not included in ordinary Workers & Payroll.</div></div></div></div><div class="panel" style="margin-bottom:15px"><h3>Add worker</h3><form id="workerForm"><div class="formgrid"><div><label>Worker full name</label><input id="workerName" maxlength="160" required=""/></div><div><label>Job title</label><input id="workerTitle" maxlength="120" placeholder="e.g. Teacher"/></div><div><label>Basic salary (ZMW)</label><input id="workerSalary" min="0" required="" step=".01" type="number" value="0"/></div><div><label>Department / business area</label><select id="workerDepartment"><option>Administration</option><option>School</option><option>TUCK SHOP</option><option>SALOON</option><option>GROCERY</option><option>Rentals</option><option>Other</option></select></div><div><label>Employment type</label><select id="workerEmployment"><option>Permanent</option><option>Contract</option><option>Part-time</option><option>Casual</option><option>Hourly</option></select></div><div><label>Pay frequency</label><select id="workerFrequency"><option>Monthly</option><option>Weekly</option><option>Daily</option><option>Hourly</option></select></div><div><label>Mobile number</label><input id="workerPhone" maxlength="40" placeholder="e.g. 097xxxxxxx" type="tel"/></div><div><label>Start date</label><input id="workerStart" type="date"/></div><div><label>Bank / payment provider (optional)</label><input id="workerBank" maxlength="100"/></div><div><label>Account / mobile number (optional)</label><input id="workerAccount" maxlength="100"/></div></div><p class="hint">Restrict payroll access to trusted administrators. Payment details are sensitive.</p><div class="actions"><button class="primary">Save worker</button></div></form></div><div class="panel" style="margin-bottom:15px"><div class="gc-worker-register-head"><h3>Worker register</h3><button class="soft small" id="toggleInactiveWorkers" type="button" aria-pressed="false">Show inactive workers</button></div><div class="tablewrap" id="workerRows"></div></div><div class="panel gc-teacher-return-panel" id="gcTeacherReturnPanel" style="margin-bottom:15px"><div class="gc-teacher-return-header"><div><h3>C.B GRATEFUL PRIVATE SCHOOL</h3><p>TEACHER NAPSA RETURN DETAILS</p></div><button aria-expanded="false" class="primary" id="gcTeacherReturnToggle" type="button">＋</button></div><div hidden="" id="gcTeacherReturnContent"><form id="gcTeacherReturnForm"><input id="gcTeacherReturnId" type="hidden"/><div class="formgrid"><div><label>Teacher / Owner</label><select id="gcTeacherWorker" required=""></select></div><div><label>Employer Account Number</label><input id="gcTeacherAccount" maxlength="40" placeholder="Enter employer account number" required/></div><div><label>Return Year</label><input id="gcTeacherYear" max="2100" min="2000" type="number" required/></div><div><label>Employer contribution rate (%)</label><input id="gcTeacherEmployerRate" type="number" min="0" max="100" step="0.01" value="5" required/></div><div><label>Employee contribution rate (%)</label><input id="gcTeacherEmployeeRate" type="number" min="0" max="100" step="0.01" value="5" required/></div><div><label>Return Month</label><select id="gcTeacherMonth" required><option value="1">January</option><option value="2">February</option><option value="3">March</option><option value="4">April</option><option value="5">May</option><option value="6">June</option><option value="7">July</option><option value="8">August</option><option value="9">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option></select></div><div><label>SSN/NRC</label><input id="gcTeacherSSNNRC" maxlength="80" placeholder="Enter SSN or NRC number"/></div><div><label>Surname</label><input id="gcTeacherSurname" maxlength="100" required=""/></div><div><label>Firstname</label><input id="gcTeacherFirstname" maxlength="100" required=""/></div><div><label>Other Name</label><input id="gcTeacherOtherName" maxlength="100"/></div><div><label>Gross Wage (ZMW)</label><input id="gcTeacherGross" min="0" required="" step=".01" type="number"/></div><div><label>Employer's Share (calculated from rate)</label><input id="gcTeacherEmployerShare" readonly=""/></div><div><label>Employee Share (calculated from rate)</label><input id="gcTeacherEmployeeShare" readonly=""/></div></div><div class="actions"><button class="primary" id="gcTeacherReturnSave">Save return details</button><button class="soft" hidden="" id="gcTeacherReturnCancel" type="button">Cancel edit</button></div></form><div class="tablewrap" id="gcTeacherReturnRows" style="margin-top:16px"></div></div></div><div class="panel" style="margin-bottom:15px"><h3>Prepare payroll</h3><form id="payrollForm"><div class="formgrid"><div class="full"><label>Worker</label><select id="payrollWorker" required=""></select></div><div><label>Pay period date</label><input id="payPeriod" required="" type="date"/></div><div><label>Basic pay (ZMW)</label><input id="basicPay" min="0" required="" step=".01" type="number"/></div><div><label>Allowances (ZMW)</label><input id="allowances" min="0" required="" step=".01" type="number" value="0"/></div><div><label>Overtime (ZMW)</label><input id="overtimePay" min="0" required="" step=".01" type="number" value="0"/></div><div><label>Bonus (ZMW)</label><input id="bonusPay" min="0" required="" step=".01" type="number" value="0"/></div><div><label>Commission (ZMW)</label><input id="commissionPay" min="0" required="" step=".01" type="number" value="0"/></div><div><label>Advance / loan deduction (ZMW)</label><input id="advanceDeduction" min="0" required="" step=".01" type="number" value="0"/></div><div><label>Other deductions (ZMW)</label><input id="otherDeductions" min="0" required="" step=".01" type="number" value="0"/></div><div><label>Gross pay (calculated)</label><input id="grossPay" readonly="" type="number" value="0"/></div><div><label>Teacher NAPSA deduction (5% of basic salary)</label><input id="payrollNapsa" readonly="" type="number" value="0"/></div><div><label>Net pay (calculated)</label><input id="netPay" readonly="" type="number" value="0"/></div><div><label>Payroll status</label><select id="paymentStatus"><option>Pending Review</option><option>Approved</option><option>Paid</option></select></div><div><label>Payment date</label><input id="payrollPaymentDate" type="date"/></div><div><label>Payment reference</label><input id="payrollReference" maxlength="120"/></div><div><label>Method of payment</label><select id="payrollMethod" required=""><option value="Cash">Cash</option><option value="Bank">Bank</option><option value="Airtel Money">Airtel Money</option><option value="MTN MoMo">MTN MoMo</option><option value="Other">Other</option></select></div></div><p class="hint">Gross pay = basic pay + allowances + overtime + bonus + commission. For workers whose job title is Teacher, NAPSA is automatically deducted at 5% of basic pay. Net pay subtracts NAPSA, advance/loan and other deductions. Teacher NAPSA return records remain available in the separate register. Teacher contract: March pay is paid in May, July pay in September, and November pay in January. Teachers are not paid in April, August or December.</p><div class="actions"><button class="primary">Save payroll record</button></div></form></div><div class="panel"><h3>Payroll records</h3><div class="bar"><input id="payrollSearch" placeholder="Search worker name or pay period"/><select id="payrollStatusFilter" style="max-width:170px"><option value="">All statuses</option><option>Pending Review</option><option>Approved</option><option>Paid</option></select></div><div class="tablewrap" id="payrollRows"></div></div></section>
 <section class="page hidden" id="page-reports"><div class="head"><div><h2>Reports</h2><p>Income and expenses for a selected date range.</p></div><div class="gc-report-head-actions"><button class="soft" id="gcPrintReport" type="button">Print report</button><button class="soft" id="csv">Export report CSV</button></div></div><div class="panel" style="margin-bottom:15px"><div class="formgrid"><div><label>From date</label><input id="from" type="date"/></div><div><label>To date</label><input id="to" type="date"/></div></div><div class="actions"><button class="primary" id="run">Run report</button></div></div><div class="cards"><div class="card"><div class="statlabel">PERIOD INCOME</div><div class="statvalue" id="rIn">K0.00</div></div><div class="card"><div class="statlabel">PERIOD EXPENSES</div><div class="statvalue" id="rOut">K0.00</div></div><div class="card"><div class="statlabel">PERIOD NET</div><div class="statvalue" id="rNet">K0.00</div></div></div><div class="gc-report-analytics" id="gcReportAnalytics">
 <div class="panel gc-report-trend-panel"><div class="gc-report-panel-head"><div><h3>MONTHLY PERFORMANCE</h3><p class="small muted">Last six months within the selected report end date.</p></div></div><div id="gcReportTrend" class="gc-report-trend" aria-label="Monthly positives and negatives chart"></div><div class="gc-report-chart-legend"><span><i class="gc-report-legend-income"></i>Positives</span><span><i class="gc-report-legend-expense"></i>Negatives</span></div></div>
 <div class="panel gc-report-section-panel"><div class="gc-report-panel-head"><div><h3>PERFORMANCE BY SECTION</h3><p class="small muted">Positive and negative movements by business area.</p></div></div><div id="gcReportBreakdown" class="gc-report-section-breakdown"><p class="muted small">Section totals will appear when the report runs.</p></div></div>
@@ -904,7 +1150,7 @@ function themedConfirm(message){return new Promise(resolve=>{const overlay=docum
 /* Fill these two values after creating your Supabase project. Never put a service_role key here. */
 const SUPABASE_URL="https://zoqcymmdodcwhxjnvpfp.supabase.co";
 const SUPABASE_ANON_KEY="sb_publishable_FwnEGEsNaxWyMuSmmBx0pw_smfPqGin";
-let editingPupilId=null,sb=null,user=null,userRole=null,transactions=[],tenants=[],rentPayments=[],suppliers=[],payables=[],payablePayments=[],workers=[],payrollRecords=[],pupils=[],lunchPayments=[],schoolTests=[],testPayments=[],gradeFees=[],reportData=[];
+let gcShowInactiveWorkers=false;let editingPupilId=null,sb=null,user=null,userRole=null,transactions=[],tenants=[],rentPayments=[],suppliers=[],payables=[],payablePayments=[],workers=[],payrollRecords=[],pupils=[],lunchPayments=[],schoolTests=[],testPayments=[],gradeFees=[],reportData=[];
 const $=id=>document.getElementById(id),today=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
 function money(n){return new Intl.NumberFormat('en-ZM',{style:'currency',currency:'ZMW',maximumFractionDigits:2}).format(Number(n)||0)}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -1431,6 +1677,10 @@ $('testPaymentPupil').addEventListener('change',()=>{renderTests();});$('testPay
 $('exportTests').onclick=()=>{const rows=[['Record type','Date','Test','Class','Pupil','Total marks','Fee per pupil','Amount','Method/reference','Status'],...schoolTests.map(t=>['Test',t.test_date,t.test_name,t.class_name,'',t.total_marks,t.test_fee,'','','']),...testPayments.map(r=>{const t=schoolTests.find(x=>String(x.id)===String(r.test_id)),p=pupils.find(x=>String(x.id)===String(r.pupil_id));return ['Payment',r.payment_date,t?.test_name||'',t?.class_name||'',p?.full_name||'',t?.total_marks,t?.test_fee,r.amount,r.payment_method,r.payment_status||'Paid']})];const data=rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const blob=new Blob(['\ufeff'+data],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='grateful-collective-tests-and-payments.csv';a.click();URL.revokeObjectURL(url)};
 function renderPayroll(){
  if(!$('workerRows'))return;
+ const inactiveToggle=$('toggleInactiveWorkers');
+ if(inactiveToggle&&!inactiveToggle.dataset.bound){inactiveToggle.dataset.bound='1';inactiveToggle.addEventListener('click',()=>{gcShowInactiveWorkers=!gcShowInactiveWorkers;renderPayroll()})}
+ const inactiveWorkerCount=workers.filter(w=>w.is_active===false).length;
+ if(inactiveToggle){inactiveToggle.textContent=gcShowInactiveWorkers?`Show active workers (${workers.filter(w=>w.is_active!==false).length})`:`Show inactive workers (${inactiveWorkerCount})`;inactiveToggle.setAttribute('aria-pressed',String(gcShowInactiveWorkers))}
  $('workerCount').textContent=workers.length;
  // NAPSA is handled in the separate Teacher Returns register, not ordinary payroll.
  // Do not estimate statutory deductions here or infer eligibility from job-title text.
@@ -1443,14 +1693,16 @@ function renderPayroll(){
  $('payrollPaid').textContent=money(current.filter(r=>String(r.payment_status||'').toLowerCase()==='paid').reduce((a,r)=>a+Number(r.net_pay||0),0));
  $('payrollPending').textContent=current.filter(r=>String(r.payment_status||'').toLowerCase()!=='paid').length;
  $('payrollWorker').innerHTML='<option value="">Select worker</option>'+workers.filter(w=>w.is_active!==false).map(w=>`<option value="${w.id}">${esc(w.full_name)}${w.job_title?' — '+esc(w.job_title):''}${w.department?' ('+esc(w.department)+')':''}</option>`).join('');
- $('workerRows').innerHTML=tbl([['Worker','Job title','Department','Employment','Frequency','Basic salary (ZMW)','Contact','Status','Added','Edit'],...workers.map(w=>[esc(w.full_name),esc(w.job_title||''),esc(w.department||'Administration'),esc(w.employment_type||'Permanent'),esc(w.pay_frequency||'Monthly'),money(w.basic_salary),esc(w.phone||''),w.is_active===false?'Inactive':'Active',esc(String(w.created_at||'').slice(0,10)),`<button type="button" class="worker-edit-icon" title="Edit worker" aria-label="Edit ${esc(w.full_name)}" onclick="editWorker('${w.id}')">✎</button>`])],'No workers added yet.');
+ const visibleWorkers=workers.filter(w=>gcShowInactiveWorkers?w.is_active===false:w.is_active!==false);
+ $('workerRows').innerHTML=tbl([['Worker','Job title','Department','Employment','Frequency','Basic salary (ZMW)','Contact','Status','Added','Actions'],...visibleWorkers.map(w=>[esc(w.full_name),esc(w.job_title||''),esc(w.department||'Administration'),esc(w.employment_type||'Permanent'),esc(w.pay_frequency||'Monthly'),money(w.basic_salary),esc(w.phone||''),w.is_active===false?'Inactive':'Active',esc(String(w.created_at||'').slice(0,10)),`<span class="gc-worker-row-actions"><button type="button" class="worker-edit-icon" title="Edit worker" aria-label="Edit ${esc(w.full_name)}" onclick="editWorker('${w.id}')">✎</button><button type="button" class="gc-worker-delete" title="${w.is_active===false?'Restore worker':'Delete worker from active register'}" aria-label="${w.is_active===false?'Restore':'Delete'} ${esc(w.full_name)}" onclick="${w.is_active===false?'toggleWorkerActive':'deleteWorker'}('${w.id}')">${w.is_active===false?'Restore':'Delete'}</button></span>`])],gcShowInactiveWorkers?'No inactive workers.':'No active workers added yet.');
  const q=($('payrollSearch').value||'').toLowerCase(),status=$('payrollStatusFilter').value;
  const rows=[['Pay period','Worker','Gross pay','NAPSA','Advance','Other deductions','Net pay','Method','Status','Actions']];
  payrollRecords.filter(r=>{const w=workers.find(x=>String(x.id)===String(r.worker_id));return (!q||(`${w?.full_name||'Worker'} ${r.pay_period||''}`).toLowerCase().includes(q))&&(!status||r.payment_status===status)}).forEach(r=>{const w=workers.find(x=>String(x.id)===String(r.worker_id));rows.push([esc(r.pay_period||''),esc(w?.full_name||`Worker #${r.worker_id}`),money(r.gross_pay??(Number(r.basic_pay||0)+Number(r.allowances||0)+Number(r.overtime_pay||0)+Number(r.bonus_pay||0)+Number(r.commission_pay||0))),money(r.napsa_amount),money(r.advance_deduction),money(r.other_deductions),`<b>${money(r.net_pay)}</b>`,esc(r.payment_method||''),`<button class="${r.payment_status==='Paid'?'soft':'primary'} small" onclick="togglePayrollStatus('${r.id}')">${esc(r.payment_status||'Pending Review')}</button>`,`<button type="button" class="worker-edit-icon" title="Edit payroll record" aria-label="Edit payroll record" onclick="editPayrollRecord('${r.id}')">✎</button> <button type="button" class="danger small payroll-delete-x" title="Delete payment record" aria-label="Delete payment record" onclick="deletePayrollRecord('${r.id}')">×</button>`])});
  $('payrollRows').innerHTML=tbl(rows,'No payroll records match your search.');
 }
 window.deletePayrollRecord=async id=>{const r=payrollRecords.find(x=>String(x.id)===String(id));if(!r)return;if(!await themedConfirm('Delete this payroll payment record? This cannot be undone.'))return;const {error}=await sb.from('payroll_records').delete().eq('id',id);if(error){appAlert('Could not delete payroll record: '+error.message);return}await loadRecords();toast('Payroll payment record deleted')};
-window.toggleWorkerActive=async id=>{const w=workers.find(x=>String(x.id)===String(id));if(!w)return;const active=w.is_active===false;if(!await themedConfirm(`${active?'Reactivate':'Mark'} ${w.full_name} ${active?'as active':'as inactive'}? Historical payroll records will be preserved.`))return;const {error}=await sb.from('workers').update({is_active:active}).eq('id',id);if(error){appAlert('Could not update worker status: '+error.message);return}await loadRecords();toast(active?'Worker reactivated':'Worker marked inactive')};
+window.toggleWorkerActive=async id=>{const w=workers.find(x=>String(x.id)===String(id));if(!w)return;const active=w.is_active===false;if(!await themedConfirm(`${active?'Reactivate':'Mark'} ${w.full_name} ${active?'as active':'as inactive'}? Historical payroll records will be preserved.`))return;const {error}=await sb.from('workers').update({is_active:active}).eq('id',id).eq('user_id',user.id);if(error){appAlert('Could not update worker status: '+error.message);return}gcShowInactiveWorkers=false;await loadRecords();toast(active?'Worker reactivated':'Worker marked inactive')};
+window.deleteWorker=async id=>{const w=workers.find(x=>String(x.id)===String(id));if(!w)return;if(userRole!=='administrator'){appAlert('Administrator access required to remove a worker.');return}if(w.is_active===false){appAlert('This worker is already inactive. Open Show inactive workers to restore them if needed.');return}const linkedPayroll=payrollRecords.filter(r=>String(r.worker_id)===String(id)).length;const detail=linkedPayroll?`\n\n${linkedPayroll} existing payroll record(s) are linked to this worker and will be preserved.`:'\n\nAny related payroll, NAPSA, advance, attendance and audit history will be preserved.';if(!await themedConfirm(`Delete ${w.full_name} from the active worker register?${detail}\n\nThe worker will be archived as inactive, removed from the active register and excluded from new payroll selection. You can restore the worker later.`))return;const {error}=await sb.from('workers').update({is_active:false}).eq('id',id).eq('user_id',user.id);if(error){appAlert('Could not remove worker: '+error.message);return}gcShowInactiveWorkers=false;await loadRecords();toast('Worker removed from active register. Historical records preserved.')};
 function calcNetPay(){const val=id=>Number($(id)?.value)||0;const gross=val('basicPay')+val('allowances')+val('overtimePay')+val('bonusPay')+val('commissionPay');const selected=workers.find(w=>String(w.id)===String($('payrollWorker')?.value));const isTeacher=String(selected?.job_title||'').trim().toLowerCase().includes('teacher');const napsa=isTeacher?Math.round(val('basicPay')*0.05*100)/100:0;const deductions=napsa+val('advanceDeduction')+val('otherDeductions');$('grossPay').value=gross.toFixed(2);if($('payrollNapsa'))$('payrollNapsa').value=napsa.toFixed(2);$('netPay').value=Math.max(0,gross-deductions).toFixed(2)}
 $('workerForm').addEventListener('submit',async e=>{e.preventDefault();const row={user_id:user.id,full_name:$('workerName').value.trim(),job_title:$('workerTitle').value.trim()||null,basic_salary:Number($('workerSalary').value),department:$('workerDepartment').value,employment_type:$('workerEmployment').value,pay_frequency:$('workerFrequency').value,phone:$('workerPhone').value.trim()||null,start_date:$('workerStart').value||null,bank_name:$('workerBank').value.trim()||null,payment_account:$('workerAccount').value.trim()||null,is_active:true};if(row.basic_salary<0){appAlert('Basic salary cannot be negative.');return}const {error}=await sb.from('workers').insert(row);if(error){appAlert('Worker could not be saved: '+error.message);return}e.target.reset();$('workerSalary').value='0';await loadRecords();toast('Worker saved')});
 $('payrollWorker').addEventListener('change',()=>{const w=workers.find(x=>String(x.id)===$('payrollWorker').value);if(w)$('basicPay').value=Number(w.basic_salary||0).toFixed(2);calcNetPay()});
@@ -4467,5 +4719,15 @@ html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:n
 }
 </style>
 
+
+<style id="gc-worker-delete-action-style">
+#page-payroll .gc-worker-register-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+#page-payroll .gc-worker-register-head h3{margin:0}
+#page-payroll .gc-worker-row-actions{display:inline-flex;align-items:center;gap:7px}
+#page-payroll .gc-worker-delete{min-height:30px;padding:5px 9px;border:1px solid #efc5c5;border-radius:7px;background:#fff3f3;color:#a32222;font-size:12px;font-weight:700;cursor:pointer}
+#page-payroll .gc-worker-delete:hover{background:#ffe3e3}
+#page-payroll #toggleInactiveWorkers{white-space:nowrap}
+@media(max-width:650px){#page-payroll .gc-worker-register-head{align-items:flex-start}#page-payroll .gc-worker-delete{min-height:36px}}
+</style>
 </body>
 </html>
