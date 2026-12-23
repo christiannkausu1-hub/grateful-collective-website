@@ -902,66 +902,66 @@ input,select,textarea{color:#102f50;border-color:#9fbce0}input::placeholder,text
   /* Transaction register uses the full available width. */
   html[data-gc-device="laptop"] #page-transactions>.panel {grid-column:1/-1!important}
   /* Rentals: entry and register side-by-side; schedules and payment history below. */
-  html[data-gc-device="laptop"] #page-rentals>:nth-child(2) {grid-column:1/span 4!important}
-  html[data-gc-device="laptop"] #page-rentals>:nth-child(3) {grid-column:5/span 8!important}
-  html[data-gc-device="laptop"] #page-rentals>:nth-child(4) {grid-column:1/-1!important}
-  html[data-gc-device="laptop"] #page-rentals>:nth-child(5) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #page-rentals>:nth-child(2 of :not(.gc-related-panel)) {grid-column:1/span 4!important}
+  html[data-gc-device="laptop"] #page-rentals>:nth-child(3 of :not(.gc-related-panel)) {grid-column:5/span 8!important}
+  html[data-gc-device="laptop"] #page-rentals>:nth-child(4 of :not(.gc-related-panel)) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #page-rentals>:nth-child(5 of :not(.gc-related-panel)) {grid-column:1/-1!important}
   /* Shops: keep stock/sales operational views in a two-column workspace. */
   html[data-gc-device="laptop"] #page-shops>#shopCards {grid-column:1/-1!important;grid-template-columns:repeat(4,minmax(0,1fr))!important}
-  html[data-gc-device="laptop"] #page-shops>:nth-child(3) {grid-column:1/-1!important}
-  html[data-gc-device="laptop"] #page-shops>:nth-child(4) {grid-column:1/span 7!important}
-  html[data-gc-device="laptop"] #page-shops>:nth-child(5) {grid-column:8/span 5!important}
-  html[data-gc-device="laptop"] #page-shops>:nth-child(6) {grid-column:1/span 6!important}
-  html[data-gc-device="laptop"] #page-shops>:nth-child(7) {grid-column:7/span 6!important}
-  html[data-gc-device="laptop"] #page-shops>:nth-child(8) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #page-shops>:nth-child(3 of :not(.gc-related-panel)) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #page-shops>:nth-child(4 of :not(.gc-related-panel)) {grid-column:1/span 7!important}
+  html[data-gc-device="laptop"] #page-shops>:nth-child(5 of :not(.gc-related-panel)) {grid-column:8/span 5!important}
+  html[data-gc-device="laptop"] #page-shops>:nth-child(6 of :not(.gc-related-panel)) {grid-column:1/span 6!important}
+  html[data-gc-device="laptop"] #page-shops>:nth-child(7 of :not(.gc-related-panel)) {grid-column:7/span 6!important}
+  html[data-gc-device="laptop"] #page-shops>:nth-child(8 of :not(.gc-related-panel)) {grid-column:1/-1!important}
   /* Payables: summary strip, paired forms, then broad registers. */
-  html[data-gc-device="laptop"] #page-payables>:nth-child(2),
-  html[data-gc-device="laptop"] #page-payables>:nth-child(3) {grid-column:1/-1!important;grid-template-columns:repeat(4,minmax(0,1fr))!important}
-  html[data-gc-device="laptop"] #page-payables>:nth-child(4) {grid-column:1/span 5!important}
-  html[data-gc-device="laptop"] #page-payables>:nth-child(5) {grid-column:6/span 7!important}
-  html[data-gc-device="laptop"] #page-payables>:nth-child(6),
-  html[data-gc-device="laptop"] #page-payables>:nth-child(7) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #page-payables>:nth-child(2 of :not(.gc-related-panel)),
+  html[data-gc-device="laptop"] #page-payables>:nth-child(3 of :not(.gc-related-panel)) {grid-column:1/-1!important;grid-template-columns:repeat(4,minmax(0,1fr))!important}
+  html[data-gc-device="laptop"] #page-payables>:nth-child(4 of :not(.gc-related-panel)) {grid-column:1/span 5!important}
+  html[data-gc-device="laptop"] #page-payables>:nth-child(5 of :not(.gc-related-panel)) {grid-column:6/span 7!important}
+  html[data-gc-device="laptop"] #page-payables>:nth-child(6 of :not(.gc-related-panel)),
+  html[data-gc-device="laptop"] #page-payables>:nth-child(7 of :not(.gc-related-panel)) {grid-column:1/-1!important}
   /* School pupil workspace. */
   html[data-gc-device="laptop"] #page-pupils>.school-brand {grid-column:1/-1!important}
-  html[data-gc-device="laptop"] #page-pupils>:nth-child(3) {grid-column:1/-1!important}
-  html[data-gc-device="laptop"] #page-pupils>:nth-child(4) {grid-column:1/span 5!important}
-  html[data-gc-device="laptop"] #page-pupils>:nth-child(5) {grid-column:6/span 7!important}
-  html[data-gc-device="laptop"] #page-pupils>:nth-child(6),
-  html[data-gc-device="laptop"] #page-pupils>:nth-child(7),
-  html[data-gc-device="laptop"] #page-pupils>:nth-child(8) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #page-pupils>:nth-child(3 of :not(.gc-related-panel)) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #page-pupils>:nth-child(4 of :not(.gc-related-panel)) {grid-column:1/span 5!important}
+  html[data-gc-device="laptop"] #page-pupils>:nth-child(5 of :not(.gc-related-panel)) {grid-column:6/span 7!important}
+  html[data-gc-device="laptop"] #page-pupils>:nth-child(6 of :not(.gc-related-panel)),
+  html[data-gc-device="laptop"] #page-pupils>:nth-child(7 of :not(.gc-related-panel)),
+  html[data-gc-device="laptop"] #page-pupils>:nth-child(8 of :not(.gc-related-panel)) {grid-column:1/-1!important}
   /* Lunch and test payments: current-day/entry views paired with registers. */
-  html[data-gc-device="laptop"] #page-lunch>:nth-child(2) {grid-column:1/-1!important;grid-template-columns:repeat(3,minmax(0,1fr))!important}
-  html[data-gc-device="laptop"] #page-lunch>:nth-child(3) {grid-column:1/span 5!important}
-  html[data-gc-device="laptop"] #page-lunch>:nth-child(4) {grid-column:6/span 7!important}
-  html[data-gc-device="laptop"] #page-lunch>:nth-child(5) {grid-column:1/-1!important}
-  html[data-gc-device="laptop"] #page-tests>:nth-child(2) {grid-column:1/-1!important}
-  html[data-gc-device="laptop"] #page-tests>:nth-child(3) {grid-column:1/span 5!important}
-  html[data-gc-device="laptop"] #page-tests>:nth-child(4) {grid-column:6/span 7!important}
+  html[data-gc-device="laptop"] #page-lunch>:nth-child(2 of :not(.gc-related-panel)) {grid-column:1/-1!important;grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  html[data-gc-device="laptop"] #page-lunch>:nth-child(3 of :not(.gc-related-panel)) {grid-column:1/span 5!important}
+  html[data-gc-device="laptop"] #page-lunch>:nth-child(4 of :not(.gc-related-panel)) {grid-column:6/span 7!important}
+  html[data-gc-device="laptop"] #page-lunch>:nth-child(5 of :not(.gc-related-panel)) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #page-tests>:nth-child(2 of :not(.gc-related-panel)) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #page-tests>:nth-child(3 of :not(.gc-related-panel)) {grid-column:1/span 5!important}
+  html[data-gc-device="laptop"] #page-tests>:nth-child(4 of :not(.gc-related-panel)) {grid-column:6/span 7!important}
   /* School expenses register. */
-  html[data-gc-device="laptop"] #page-school-expenses>:nth-child(2) {grid-column:1/-1!important}
-  html[data-gc-device="laptop"] #page-school-expenses>:nth-child(3) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #page-school-expenses>:nth-child(2 of :not(.gc-related-panel)) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #page-school-expenses>:nth-child(3 of :not(.gc-related-panel)) {grid-column:1/-1!important}
   /* Payroll: separate staff entry, staff register, statutory returns and payroll. */
-  html[data-gc-device="laptop"] #page-payroll>:nth-child(2) {grid-column:1/-1!important;grid-template-columns:repeat(4,minmax(0,1fr))!important}
-  html[data-gc-device="laptop"] #page-payroll>:nth-child(3) {grid-column:1/span 5!important}
-  html[data-gc-device="laptop"] #page-payroll>:nth-child(4) {grid-column:6/span 7!important}
-  html[data-gc-device="laptop"] #page-payroll>:nth-child(5),
-  html[data-gc-device="laptop"] #page-payroll>:nth-child(6) {grid-column:1/-1!important}
-  html[data-gc-device="laptop"] #page-payroll>:nth-child(7) {grid-column:1/span 5!important}
-  html[data-gc-device="laptop"] #page-payroll>:nth-child(8) {grid-column:6/span 7!important}
+  html[data-gc-device="laptop"] #page-payroll>:nth-child(2 of :not(.gc-related-panel)) {grid-column:1/-1!important;grid-template-columns:repeat(4,minmax(0,1fr))!important}
+  html[data-gc-device="laptop"] #page-payroll>:nth-child(3 of :not(.gc-related-panel)) {grid-column:1/span 5!important}
+  html[data-gc-device="laptop"] #page-payroll>:nth-child(4 of :not(.gc-related-panel)) {grid-column:6/span 7!important}
+  html[data-gc-device="laptop"] #page-payroll>:nth-child(5 of :not(.gc-related-panel)),
+  html[data-gc-device="laptop"] #page-payroll>:nth-child(6 of :not(.gc-related-panel)) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #page-payroll>:nth-child(7 of :not(.gc-related-panel)) {grid-column:1/span 5!important}
+  html[data-gc-device="laptop"] #page-payroll>:nth-child(8 of :not(.gc-related-panel)) {grid-column:6/span 7!important}
   /* Reports: full-width filter, paired analytical panels, wide tabular results. */
-  html[data-gc-device="laptop"] #page-reports>:nth-child(2),
-  html[data-gc-device="laptop"] #page-reports>:nth-child(3),
+  html[data-gc-device="laptop"] #page-reports>:nth-child(2 of :not(.gc-related-panel)),
+  html[data-gc-device="laptop"] #page-reports>:nth-child(3 of :not(.gc-related-panel)),
   html[data-gc-device="laptop"] #page-reports>#gcReportAnalytics,
-  html[data-gc-device="laptop"] #page-reports>:nth-child(5),
-  html[data-gc-device="laptop"] #page-reports>:nth-child(6),
-  html[data-gc-device="laptop"] #page-reports>:nth-child(7) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #page-reports>:nth-child(5 of :not(.gc-related-panel)),
+  html[data-gc-device="laptop"] #page-reports>:nth-child(6 of :not(.gc-related-panel)),
+  html[data-gc-device="laptop"] #page-reports>:nth-child(7 of :not(.gc-related-panel)) {grid-column:1/-1!important}
   html[data-gc-device="laptop"] #page-reports #gcReportAnalytics {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:16px!important}
   html[data-gc-device="laptop"] #page-reports #gcReportAnalytics>.panel {min-width:0!important;margin:0!important}
   /* Fixed assets and user access: useful paired editor/list views. */
-  html[data-gc-device="laptop"] #page-fixed-assets>:nth-child(2) {grid-column:1/span 5!important}
-  html[data-gc-device="laptop"] #page-fixed-assets>:nth-child(3) {grid-column:6/span 7!important}
-  html[data-gc-device="laptop"] #page-users>:nth-child(2) {grid-column:1/span 5!important}
-  html[data-gc-device="laptop"] #page-users>:nth-child(3) {grid-column:6/span 7!important}
+  html[data-gc-device="laptop"] #page-fixed-assets>:nth-child(2 of :not(.gc-related-panel)) {grid-column:1/span 5!important}
+  html[data-gc-device="laptop"] #page-fixed-assets>:nth-child(3 of :not(.gc-related-panel)) {grid-column:6/span 7!important}
+  html[data-gc-device="laptop"] #page-users>:nth-child(2 of :not(.gc-related-panel)) {grid-column:1/span 5!important}
+  html[data-gc-device="laptop"] #page-users>:nth-child(3 of :not(.gc-related-panel)) {grid-column:6/span 7!important}
 }
 
 /* Desktop CSS fallback: wide mouse/trackpad browser windows remain a desktop workspace
@@ -982,24 +982,24 @@ input,select,textarea{color:#102f50;border-color:#9fbce0}input::placeholder,text
   html[data-gc-device="laptop"] #app .page:not(.hidden)>.panel {padding:15px 16px!important}
   html[data-gc-device="laptop"] #app .page:not(.hidden)>.cards {grid-template-columns:repeat(2,minmax(0,1fr))!important}
   html[data-gc-device="laptop"] #app .page:not(.hidden)>.panel .formgrid {grid-template-columns:repeat(2,minmax(0,1fr))!important}
-  html[data-gc-device="laptop"] #app #page-rentals>:nth-child(2),
-  html[data-gc-device="laptop"] #app #page-rentals>:nth-child(3),
-  html[data-gc-device="laptop"] #app #page-payables>:nth-child(4),
-  html[data-gc-device="laptop"] #app #page-payables>:nth-child(5),
-  html[data-gc-device="laptop"] #app #page-pupils>:nth-child(4),
-  html[data-gc-device="laptop"] #app #page-pupils>:nth-child(5),
-  html[data-gc-device="laptop"] #app #page-lunch>:nth-child(3),
-  html[data-gc-device="laptop"] #app #page-lunch>:nth-child(4),
-  html[data-gc-device="laptop"] #app #page-tests>:nth-child(3),
-  html[data-gc-device="laptop"] #app #page-tests>:nth-child(4),
-  html[data-gc-device="laptop"] #app #page-payroll>:nth-child(3),
-  html[data-gc-device="laptop"] #app #page-payroll>:nth-child(4),
-  html[data-gc-device="laptop"] #app #page-payroll>:nth-child(7),
-  html[data-gc-device="laptop"] #app #page-payroll>:nth-child(8),
-  html[data-gc-device="laptop"] #app #page-fixed-assets>:nth-child(2),
-  html[data-gc-device="laptop"] #app #page-fixed-assets>:nth-child(3),
-  html[data-gc-device="laptop"] #app #page-users>:nth-child(2),
-  html[data-gc-device="laptop"] #app #page-users>:nth-child(3) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #app #page-rentals>:nth-child(2 of :not(.gc-related-panel)),
+  html[data-gc-device="laptop"] #app #page-rentals>:nth-child(3 of :not(.gc-related-panel)),
+  html[data-gc-device="laptop"] #app #page-payables>:nth-child(4 of :not(.gc-related-panel)),
+  html[data-gc-device="laptop"] #app #page-payables>:nth-child(5 of :not(.gc-related-panel)),
+  html[data-gc-device="laptop"] #app #page-pupils>:nth-child(4 of :not(.gc-related-panel)),
+  html[data-gc-device="laptop"] #app #page-pupils>:nth-child(5 of :not(.gc-related-panel)),
+  html[data-gc-device="laptop"] #app #page-lunch>:nth-child(3 of :not(.gc-related-panel)),
+  html[data-gc-device="laptop"] #app #page-lunch>:nth-child(4 of :not(.gc-related-panel)),
+  html[data-gc-device="laptop"] #app #page-tests>:nth-child(3 of :not(.gc-related-panel)),
+  html[data-gc-device="laptop"] #app #page-tests>:nth-child(4 of :not(.gc-related-panel)),
+  html[data-gc-device="laptop"] #app #page-payroll>:nth-child(3 of :not(.gc-related-panel)),
+  html[data-gc-device="laptop"] #app #page-payroll>:nth-child(4 of :not(.gc-related-panel)),
+  html[data-gc-device="laptop"] #app #page-payroll>:nth-child(7 of :not(.gc-related-panel)),
+  html[data-gc-device="laptop"] #app #page-payroll>:nth-child(8 of :not(.gc-related-panel)),
+  html[data-gc-device="laptop"] #app #page-fixed-assets>:nth-child(2 of :not(.gc-related-panel)),
+  html[data-gc-device="laptop"] #app #page-fixed-assets>:nth-child(3 of :not(.gc-related-panel)),
+  html[data-gc-device="laptop"] #app #page-users>:nth-child(2 of :not(.gc-related-panel)),
+  html[data-gc-device="laptop"] #app #page-users>:nth-child(3 of :not(.gc-related-panel)) {grid-column:1/-1!important}
   html[data-gc-device="laptop"] #app #page-dashboard>.gc-dashboard-chart-panel,
   html[data-gc-device="laptop"] #app #page-dashboard>.gc-dashboard-attention-panel {grid-column:1/-1!important}
 }
