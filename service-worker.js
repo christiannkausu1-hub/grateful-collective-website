@@ -1,45 +1,18 @@
-/* THE GRATEFUL COLLECTIVE: network-first worker; it never forces a page reload. */
-const GC_CACHE = 'grateful-collective-laptop-readable-v54';
-const GC_ASSETS = ['./index.html', './manifest.webmanifest', './gc-192.png', './gc-512.png'];
-
+const CACHE_NAME = 'my-finances-rc-shell-v26';
+const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/rc-192.png', '/rc-512.png', '/maskable-192.png', '/maskable-512.png', '/apple-touch-icon.png', '/favicon-32.png', '/favicon.ico'];
 self.addEventListener('install', event => {
-  event.waitUntil((async () => {
-    const cache = await caches.open(GC_CACHE);
-    const urls = GC_ASSETS.map(path => new URL(path, self.registration.scope).href);
-    await cache.addAll(urls);
-    await self.skipWaiting();
-  })());
+  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
 });
-
 self.addEventListener('activate', event => {
-  event.waitUntil((async () => {
-    const keys = await caches.keys();
-    await Promise.all(keys.filter(key => key.startsWith('grateful-collective-') && key !== GC_CACHE).map(key => caches.delete(key)));
-    await self.clients.claim();
-  })());
+  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('my-finances-rc-shell-') && key !== CACHE_NAME).map(key => caches.delete(key)))).then(() => self.clients.claim()));
 });
-
+self.addEventListener('message', event => { if (event.data === 'SKIP_WAITING') self.skipWaiting(); });
 self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
-  event.respondWith((async () => {
-    try {
-      const response = await fetch(request);
-      if (response && response.ok) {
-        const cache = await caches.open(GC_CACHE);
-        cache.put(request, response.clone()).catch(() => {});
-      }
-      return response;
-    } catch (error) {
-      const cached = await caches.match(request);
-      if (cached) return cached;
-      if (request.mode === 'navigate') {
-        const indexUrl = new URL('./index.html', self.registration.scope).href;
-        const index = await caches.match(indexUrl);
-        if (index) return index;
-      }
-      return new Response('This page is unavailable offline.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
-    }
-  })());
+  event.respondWith(fetch(new Request(request, { cache: 'no-store' })).then(response => {
+    if (response && response.ok) caches.open(CACHE_NAME).then(cache => cache.put(request, response.clone()));
+    return response;
+  }).catch(() => caches.match(request).then(cached => cached || (request.mode === 'navigate' ? caches.match('/index.html') : undefined))));
 });
