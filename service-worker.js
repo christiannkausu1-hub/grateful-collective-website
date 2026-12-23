@@ -1,5 +1,5 @@
 /* THE GRATEFUL COLLECTIVE: network-first worker; it never forces a page reload. */
-const GC_CACHE = 'grateful-collective-laptop-desktop-experience-v25';
+const GC_CACHE = 'grateful-collective-device-aware-laptop-v39';
 const GC_ASSETS = ['./index.html', './manifest.webmanifest', './gc-192.png', './gc-512.png'];
 
 self.addEventListener('install', event => {

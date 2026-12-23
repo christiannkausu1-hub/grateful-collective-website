@@ -617,140 +617,76 @@ input,select,textarea{color:#102f50;border-color:#9fbce0}input::placeholder,text
 @media print{.gc-quick-toolbar,.gc-quick-payment-menu{display:none!important}}
 </style>
 
-<style id="gc-phase11-display-density-css">
-/* Phase 11: user-controlled workspace density. Applies to desktop/tablet landscape; phone touch targets stay comfortable. */
-.gc-density-control{display:flex;align-items:center;gap:7px;flex:0 0 auto;margin-left:4px;padding:5px 7px;border:1px solid #CBD5E1;border-radius:10px;background:#F8FAFC}
-.gc-density-control label{display:block;margin:0;color:#64748B;font-size:9px;font-weight:900;letter-spacing:.09em;white-space:nowrap}
-#gcDisplayDensity{width:126px;min-width:126px;height:34px;min-height:34px;padding:5px 25px 5px 8px;border:1px solid #CBD5E1;border-radius:7px;background:#FFFFFF;color:#0F172A;font-size:11px;font-weight:800;cursor:pointer}
-#gcDisplayDensity:focus-visible{outline:3px solid #60A5FA;outline-offset:2px}
-@media(max-width:1100px){.gc-density-control{gap:5px;padding:4px 5px}#gcDisplayDensity{width:112px;min-width:112px;font-size:10px}}
-@media(max-width:900px){.gc-density-control{display:none!important}}
-@media(max-width:650px){.gc-density-control{display:none!important}}
 
-@media(min-width:901px){
- /* Comfortable: more generous spacing, larger type and controls for long working sessions. */
- body[data-gc-density="comfortable"] #app .content{padding:clamp(26px,2.7vw,40px)!important}
- body[data-gc-density="comfortable"] #app .content .card,
- body[data-gc-density="comfortable"] #app .content .panel{padding:21px!important;border-radius:16px}
- body[data-gc-density="comfortable"] #app .content .cards,
- body[data-gc-density="comfortable"] #app .content .grid2,
- body[data-gc-density="comfortable"] #app .content .gc-report-analytics{gap:17px!important}
- body[data-gc-density="comfortable"] #app .content table th,
- body[data-gc-density="comfortable"] #app .content table td{padding:14px 12px!important;font-size:13.5px!important;line-height:1.5}
- body[data-gc-density="comfortable"] #app .content .tablewrap th{font-size:11px!important}
- body[data-gc-density="comfortable"] #app .content .formgrid{column-gap:19px!important;row-gap:5px!important}
- body[data-gc-density="comfortable"] #app .content .bar{gap:12px!important;margin-bottom:15px}
- body[data-gc-density="comfortable"] #app .content input:not([type="checkbox"]):not([type="radio"]),
- body[data-gc-density="comfortable"] #app .content select,
- body[data-gc-density="comfortable"] #app .content textarea{padding:12px 13px!important;min-height:46px}
- body[data-gc-density="comfortable"] #app .content .statvalue{line-height:1.3}
- body[data-gc-density="comfortable"] #app .content .gc-table-tools,
- body[data-gc-density="comfortable"] #app .content .gc-bulk-toolbar{gap:12px!important;margin-bottom:15px}
- body[data-gc-density="comfortable"] #side .nav{gap:7px}
- body[data-gc-density="comfortable"] #side .nav button{padding-top:12px;padding-bottom:12px}
- body[data-gc-density="comfortable"] .gc-quick-toolbar{padding-top:12px;padding-bottom:12px}
- body[data-gc-density="comfortable"] .gc-quick-tool-button{min-height:44px;padding-top:10px;padding-bottom:10px}
-
- /* Compact: reduces vertical space in lists, cards and forms while retaining readable text. */
- body[data-gc-density="compact"] #app .content{padding:13px 17px!important}
- body[data-gc-density="compact"] #app .content .card,
- body[data-gc-density="compact"] #app .content .panel{padding:11px!important;border-radius:10px}
- body[data-gc-density="compact"] #app .content .cards,
- body[data-gc-density="compact"] #app .content .grid2,
- body[data-gc-density="compact"] #app .content .gc-report-analytics{gap:8px!important}
- body[data-gc-density="compact"] #app .content table th,
- body[data-gc-density="compact"] #app .content table td{padding:6px 7px!important;font-size:12px!important;line-height:1.3}
- body[data-gc-density="compact"] #app .content .tablewrap th{font-size:10px!important;letter-spacing:.02em}
- body[data-gc-density="compact"] #app .content .formgrid{column-gap:9px!important;row-gap:0!important}
- body[data-gc-density="compact"] #app .content .bar{gap:7px!important;margin-bottom:8px}
- body[data-gc-density="compact"] #app .content input:not([type="checkbox"]):not([type="radio"]),
- body[data-gc-density="compact"] #app .content select,
- body[data-gc-density="compact"] #app .content textarea{padding:7px 9px!important;min-height:38px}
- body[data-gc-density="compact"] #app .content .statvalue{font-size:clamp(18px,1.45vw,23px);margin:4px 0;line-height:1.25}
- body[data-gc-density="compact"] #app .content .panel h3{margin-bottom:9px}
- body[data-gc-density="compact"] #app .content .gc-table-tools,
- body[data-gc-density="compact"] #app .content .gc-bulk-toolbar{gap:6px!important;margin-bottom:8px}
- body[data-gc-density="compact"] #side{padding-top:16px;padding-bottom:16px}
- body[data-gc-density="compact"] #side .nav{gap:3px}
- body[data-gc-density="compact"] #side .nav button{padding-top:8px;padding-bottom:8px;min-height:38px}
- body[data-gc-density="compact"] .gc-quick-toolbar{padding-top:6px;padding-bottom:6px}
- body[data-gc-density="compact"] .gc-quick-tool-button{min-height:36px;padding-top:6px;padding-bottom:6px}
-}
-
-/* Preserve familiar touch sizes on phones regardless of the selected desktop density. */
-@media(max-width:900px){
- body[data-gc-density="comfortable"] #app .content,
- body[data-gc-density="compact"] #app .content{padding:12px!important}
- body[data-gc-density="comfortable"] #app .content .card,
- body[data-gc-density="comfortable"] #app .content .panel,
- body[data-gc-density="compact"] #app .content .card,
- body[data-gc-density="compact"] #app .content .panel{padding:13px!important}
- body[data-gc-density="comfortable"] #app .content input,
- body[data-gc-density="comfortable"] #app .content select,
- body[data-gc-density="comfortable"] #app .content button,
- body[data-gc-density="compact"] #app .content input,
- body[data-gc-density="compact"] #app .content select,
- body[data-gc-density="compact"] #app .content button{min-height:44px}
-}
-
-@media print{
- .gc-density-control{display:none!important}
- body[data-gc-density] #app .content{padding:0!important}
- body[data-gc-density] #app .content .card,
- body[data-gc-density] #app .content .panel{padding:8px!important}
- body[data-gc-density] #app .content table th,
- body[data-gc-density] #app .content table td{padding:5px 6px!important;font-size:8.5pt!important;line-height:normal!important}
-}
-</style>
 
 <script id="gc-device-mode-detection">(function(){
   'use strict';
   const root=document.documentElement;
-  const coarse=window.matchMedia ? window.matchMedia('(pointer: coarse)') : null;
-  const fine=window.matchMedia ? window.matchMedia('(pointer: fine)') : null;
-  const anyFine=window.matchMedia ? window.matchMedia('(any-pointer: fine)') : null;
+  const mq=q=>window.matchMedia?window.matchMedia(q):null;
+  const coarse=mq('(pointer: coarse)');
+  const fine=mq('(pointer: fine)');
+  const anyFine=mq('(any-pointer: fine)');
   let queued=false;
   function classify(){
     const width=Math.max(0,Math.round(window.innerWidth||root.clientWidth||0));
     const height=Math.max(0,Math.round(window.innerHeight||root.clientHeight||0));
-    const screenWidth=Math.max(0,Math.round(window.screen?.width||0),Math.round(window.screen?.availWidth||0));
-    const screenHeight=Math.max(0,Math.round(window.screen?.height||0),Math.round(window.screen?.availHeight||0));
+    const sw=Math.max(0,Math.round(window.screen?.width||0),Math.round(window.screen?.availWidth||0));
+    const sh=Math.max(0,Math.round(window.screen?.height||0),Math.round(window.screen?.availHeight||0));
+    const screenLong=Math.max(sw,sh),screenShort=Math.min(sw||Infinity,sh||Infinity);
     const coarsePointer=!!coarse?.matches;
-    const finePointer=!!fine?.matches || !!anyFine?.matches;
+    const finePointer=!!fine?.matches||!!anyFine?.matches;
     const touchPoints=Number(navigator.maxTouchPoints||0);
     const hasTouch=coarsePointer||touchPoints>0;
-    const shortViewportSide=Math.min(width,height);
-    const longViewportSide=Math.max(width,height);
-    const phoneHardware=screenWidth>0&&screenWidth<=950;
-    const touchPhone=hasTouch&&phoneHardware&&shortViewportSide<=560&&longViewportSide<=1150;
-    const mobile=touchPhone || (hasTouch&&screenWidth>0&&screenWidth<=760&&width<=700) || (!hasTouch&&width<=650);
-    /* A mouse/trackpad plus a laptop-sized physical display identifies a
-       computer even when the browser is zoomed, split-screen, or touch-enabled. */
-    const largeComputerDisplay=screenWidth>=1280 && screenHeight>=650;
-    const laptopDisplay=!mobile && (
-      (finePointer && (screenWidth>=900 || width>=1000)) ||
-      largeComputerDisplay ||
-      (!hasTouch && (screenWidth>=1024 || width>=1100))
+    const platform=String(navigator.userAgentData?.platform||navigator.platform||'');
+    const ua=String(navigator.userAgent||'');
+    const windowsOS=/windows|win32|win64/i.test(platform)||/windows nt/i.test(ua);
+    const chromeOS=/cros/i.test(ua)||/chrome\s*os/i.test(platform);
+    const linuxDesktop=/linux/i.test(platform)&&!/(android|arm)/i.test(platform)&&!/(android)/i.test(ua);
+    const appleTablet=/ipad|iphone|ipod/i.test(platform+' '+ua)||(/mac/i.test(platform)&&touchPoints>1);
+    const mobileOS=/android|iphone|ipad|ipod/i.test(platform+' '+ua);
+    const macDesktop=/mac/i.test(platform)&&touchPoints<=1&&!/(iphone|ipad|ipod)/i.test(ua);
+    const desktopPlatform=windowsOS||chromeOS||linuxDesktop||macDesktop;
+    const hasScreen=sw>0&&sh>0;
+    /* A phone is identified from its actual screen proportions, not merely a
+       narrow browser window. This prevents zoomed/split laptop windows from
+       switching to the phone interface. */
+    const phoneHardware=hasScreen&&screenShort<=560&&screenLong<=1050;
+    const touchPhone=hasTouch&&!desktopPlatform&&phoneHardware;
+    const mobileFallback=!hasScreen&&width<=650&&!desktopPlatform&&(hasTouch||height<=950);
+    const mobile=touchPhone||mobileFallback;
+    /* Physical display plus input/platform is the primary laptop signal.
+       It remains stable while zooming or resizing the browser. A Windows
+       touchscreen laptop and a large Chromebook are still desktop devices. */
+    const largeComputerDisplay=hasScreen&&screenLong>=1200&&screenShort>=650;
+    const laptopDisplay=!mobile&&!appleTablet&&(
+      (desktopPlatform&&(!hasScreen||largeComputerDisplay||screenLong>=1000||width>=1050))||
+      (!mobileOS&&!hasTouch&&finePointer&&(screenLong>=1050||width>=1100))
     );
     const mode=mobile?'mobile':(laptopDisplay?'laptop':'tablet');
-  const input=(coarsePointer&&finePointer)||(touchPoints>0&&finePointer)
+    const input=(coarsePointer&&finePointer)||(touchPoints>0&&finePointer)
       ?'hybrid':(hasTouch?'touch':'pointer');
     const orientation=width>height?'landscape':'portrait';
+    const screenKey=String(hasScreen?`${sw}x${sh}`:width);
     const previousMode=root.dataset.gcDevice||'';
     const previousInput=root.dataset.gcInput||'';
-    const previousScreen=root.dataset.gcScreenWidth||'';
+    const previousScreen=root.dataset.gcScreen||'';
     root.dataset.gcDevice=mode;
     root.dataset.gcInput=input;
     root.dataset.gcOrientation=orientation;
-    root.dataset.gcScreenWidth=String(screenWidth||width);
+    root.dataset.gcScreen=screenKey;
+    root.dataset.gcScreenWidth=String(sw||width);
     if(document.body){
       document.body.dataset.gcDevice=mode;
       document.body.dataset.gcInput=input;
       document.body.dataset.gcOrientation=orientation;
-      document.body.dataset.gcScreenWidth=String(screenWidth||width);
+      document.body.dataset.gcScreen=screenKey;
+      document.body.dataset.gcScreenWidth=String(sw||width);
     }
-    window.gcDeviceContext={mode,input,orientation,width,screenWidth:screenWidth||width,screenHeight,isMobile:mode==='mobile',isTablet:mode==='tablet',isLaptop:mode==='laptop'};
-    if(previousMode!==mode||previousInput!==input||previousScreen!==String(screenWidth||width)){
+    window.gcDeviceContext={mode,input,orientation,width,height,screenWidth:sw||width,screenHeight:sh,
+      screenLong:hasScreen?screenLong:width,screenShort:hasScreen?screenShort:Math.min(width,height),
+      platformClass:desktopPlatform?'computer':(hasTouch?'touch-device':'other'),
+      isMobile:mode==='mobile',isTablet:mode==='tablet',isLaptop:mode==='laptop'};
+    if(previousMode!==mode||previousInput!==input||previousScreen!==screenKey){
       window.dispatchEvent(new CustomEvent('gc:device-mode-change',{detail:window.gcDeviceContext}));
     }
   }
@@ -765,10 +701,10 @@ input,select,textarea{color:#102f50;border-color:#9fbce0}input::placeholder,text
   window.addEventListener('orientationchange',schedule,{passive:true});
   window.addEventListener('pageshow',schedule,{passive:true});
   if(window.visualViewport)window.visualViewport.addEventListener('resize',schedule,{passive:true});
-  if(coarse?.addEventListener)coarse.addEventListener('change',schedule);
-  else if(coarse?.addListener)coarse.addListener(schedule);
-  if(fine?.addEventListener)fine.addEventListener('change',schedule);
-  else if(fine?.addListener)fine.addListener(schedule);
+  for(const media of [coarse,fine,anyFine]){
+    if(media?.addEventListener)media.addEventListener('change',schedule);
+    else if(media?.addListener)media.addListener(schedule);
+  }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',classify,{once:true});
   window.gcGetDeviceContext=()=>({...window.gcDeviceContext});
 })();</script>
@@ -966,17 +902,6 @@ input,select,textarea{color:#102f50;border-color:#9fbce0}input::placeholder,text
   html[data-gc-device="laptop"] #page-users>:nth-child(3 of :not(.gc-related-panel)) {grid-column:6/span 7!important}
 }
 
-/* Desktop CSS fallback: wide mouse/trackpad browser windows remain a desktop workspace
-   even if the device-mode script reports hybrid/tablet due to touch hardware. */
-@media screen and (min-width:1150px) and (pointer:fine) {
-  #app .layout,#app .layout.section-only {display:grid!important;grid-template-columns:264px minmax(0,1fr)!important;min-height:100vh!important}
-  #app #side {position:sticky!important;top:0!important;display:flex!important;width:auto!important;height:100vh!important;min-height:100vh!important;transform:none!important;visibility:visible!important;overflow-y:auto!important}
-  #app .mobilemenu,#app #gcBottomNav,#app .mobile-nav-backdrop {display:none!important}
-  #app .content {width:100%!important;max-width:none!important;padding:25px clamp(24px,2.2vw,42px) 42px!important}
-  #app .page:not(.hidden) {display:grid!important;grid-template-columns:repeat(12,minmax(0,1fr))!important;gap:17px!important}
-  #app .page.hidden {display:none!important}
-}
-
 /* Medium-width laptop browser windows: still a desktop-first page hierarchy, but less density. */
 @media screen and (min-width:651px) and (max-width:1149px) {
   html[data-gc-device="laptop"] #app .page:not(.hidden) {gap:12px!important}
@@ -1139,13 +1064,14 @@ html[data-gc-device="laptop"] #app .tablewrap td {
   vertical-align:middle!important;
 }
 html[data-gc-device="laptop"] #app .tablewrap td:before {display:none!important;content:none!important}
-/* Laptop work panels remain expanded. Phone-style tap-to-collapse cards are disabled. */
+/* Laptop panels use normal desktop disclosure behaviour. Hidden panels stay hidden. */
 html[data-gc-device="laptop"] #app .school-collapsible-heading {
-  cursor:default!important;
+  cursor:pointer!important;
+  user-select:none!important;
   touch-action:auto!important;
   -webkit-tap-highlight-color:transparent!important;
 }
-html[data-gc-device="laptop"] #app .school-collapsible-body[hidden] {display:block!important}
+html[data-gc-device="laptop"] #app .school-collapsible-body[hidden] {display:none!important}
 /* Narrow split-screen laptop windows retain a desktop shell and horizontal data tables. */
 @media screen and (max-width:900px) {
   html[data-gc-device="laptop"] #app .layout,
@@ -1174,15 +1100,7 @@ html[data-gc-device="laptop"] #app .school-collapsible-body[hidden] {display:blo
 <div style="margin-top:12px"><button class="soft" id="resetPassword" style="width:100%">Send password reset email</button></div><div class="error" id="authError"></div><div class="notice"><b>Owner access:</b> Create your account through the Supabase dashboard first. Public sign-up is intentionally not offered on this page. Database policies isolate each user's records.</div></div></section>
 <div id="app"><div class="layout"><aside class="side" id="side"><div class="logo"><span class="gc-mark"><img alt="GC — real estate, commerce and community" src="gc-business-logo.png"/></span><span class="gc-logo-text">THE GRATEFUL<br/>COLLECTIVE</span></div><div class="nav"><button data-page="dashboard" title="Dashboard" aria-label="Dashboard"><span class="gc-side-icon" aria-hidden="true">▦</span><span class="gc-side-label">Dashboard</span></button><div class="navgroup"><div class="navgroup-title">SCHOOL OPERATIONS</div><div class="nav-sub"><button data-page="pupils" title="Pupils" aria-label="Pupils"><span class="gc-side-icon" aria-hidden="true">♙</span><span class="gc-side-label">Pupils</span></button><button data-page="lunch" title="Lunch payments" aria-label="Lunch payments"><span class="gc-side-icon" aria-hidden="true">☷</span><span class="gc-side-label">Lunch payments</span></button><button data-page="tests" title="Tests and test payments" aria-label="Tests and test payments"><span class="gc-side-icon" aria-hidden="true">✎</span><span class="gc-side-label">Tests &amp; test payments</span></button><button data-page="school-expenses" title="School expenses" aria-label="School expenses"><span class="gc-side-icon" aria-hidden="true">▤</span><span class="gc-side-label">School expenses</span></button></div></div><button data-page="payroll" title="Workers and payroll" aria-label="Workers and payroll"><span class="gc-side-icon" aria-hidden="true">▤</span><span class="gc-side-label">Workers &amp; payroll</span></button><button data-page="transactions" title="Expenses" aria-label="Expenses"><span class="gc-side-icon" aria-hidden="true">⇄</span><span class="gc-side-label">Expenses</span></button><button data-page="rentals" title="Rentals" aria-label="Rentals"><span class="gc-side-icon" aria-hidden="true">⌂</span><span class="gc-side-label">Rentals</span></button><button data-page="shops" title="Shops" aria-label="Shops"><span class="gc-side-icon" aria-hidden="true">▣</span><span class="gc-side-label">Shops</span></button><button data-page="payables" title="Trade payables" aria-label="Trade payables"><span class="gc-side-icon" aria-hidden="true">⇣</span><span class="gc-side-label">Trade payables</span></button><button data-page="fixed-assets" title="Fixed assets" aria-label="Fixed assets"><span class="gc-side-icon" aria-hidden="true">▦</span><span class="gc-side-label">Fixed assets</span></button><button data-page="reports" title="Reports" aria-label="Reports"><span class="gc-side-icon" aria-hidden="true">▥</span><span class="gc-side-label">Reports</span></button><button class="hidden" data-page="users" id="userAdminNav" title="User management" aria-label="User management"><span class="gc-side-icon" aria-hidden="true">♙</span><span class="gc-side-label">User management</span></button><button class="danger" id="signout" title="Sign out" aria-label="Sign out"><span class="gc-side-icon" aria-hidden="true">↪</span><span class="gc-side-label">Sign out</span></button></div><div class="sidefoot">Private online workspace<br/>Data syncs through your secure database.</div></aside>
 <main class="main"><header class="top"><div class="gc-top-left"><button aria-label="Toggle sidebar" aria-controls="side" aria-expanded="true" class="soft desktoggle" id="sideToggle" title="Collapse navigation">☰</button><div class="gc-top-title"><h1 id="pageTitle">Dashboard</h1><span class="gc-top-context">THE GRATEFUL COLLECTIVE WORKSPACE</span></div>
-<div class="gc-density-control" id="gcDensityControl">
- <label for="gcDisplayDensity">DENSITY</label>
- <select id="gcDisplayDensity" aria-label="Display density" title="Comfortable adds breathing room; Compact fits more records on screen.">
-  <option value="comfortable">Comfortable</option>
-  <option value="standard" selected>Standard</option>
-  <option value="compact">Compact</option>
- </select>
- <span class="gc-visually-hidden" id="gcDensityStatus" aria-live="polite"></span>
-</div>
+
 </div><div class="gc-top-right">
 <div class="gc-global-search-wrap" id="gcGlobalSearchWrap">
   <label class="gc-visually-hidden" for="gcGlobalSearchInput">Search records</label>
@@ -4349,34 +4267,7 @@ h1,h2,h3,h4,#pageTitle,.head h2,.panel h3,.card h3{text-transform:uppercase!impo
 })();
 </script>
 
-<script id="gc-phase11-display-density-js">
-(function(){
- 'use strict';
- const select=document.getElementById('gcDisplayDensity');
- const status=document.getElementById('gcDensityStatus');
- if(!select||select.dataset.gcReady==='1')return;
- select.dataset.gcReady='1';
- const KEY='gc-display-density-v1';
- const allowed=new Set(['comfortable','standard','compact']);
- function readPreference(){
-  try{const value=localStorage.getItem(KEY);return allowed.has(value)?value:'standard'}
-  catch(_){return 'standard'}
- }
- function apply(value,save){
-  const density=allowed.has(value)?value:'standard';
-  document.body.dataset.gcDensity=density;
-  select.value=density;
-  if(save){try{localStorage.setItem(KEY,density)}catch(_){} }
-  const label=density==='comfortable'?'Comfortable':density==='compact'?'Compact':'Standard';
-  if(status)status.textContent='Display density set to '+label+'.';
-  document.documentElement.dataset.gcDensity=density;
-  window.dispatchEvent(new CustomEvent('gc:display-density-change',{detail:{density}}));
- }
- select.addEventListener('change',()=>apply(select.value,true));
- apply(readPreference(),false);
- window.gcSetDisplayDensity=value=>apply(value,true);
-})();
-</script>
+
 
 <style id="gc-phase12-record-history-css">
 .gc-record-history{margin-top:16px;padding-top:13px;border-top:1px solid #CBD5E1}
@@ -4628,7 +4519,7 @@ html[data-gc-device="laptop"] .mobilemenu,
 html[data-gc-device="laptop"] #gcBottomNav,
 html[data-gc-device="laptop"] .mobile-nav-backdrop{display:none!important}
 html[data-gc-device="laptop"] .gc-top-context{display:block!important}
-html[data-gc-device="laptop"] .gc-density-control{display:flex!important}
+
 html[data-gc-device="laptop"] #app .top{
   display:flex!important;align-items:center!important;justify-content:space-between!important;
   flex-wrap:nowrap!important;gap:18px!important;padding:12px clamp(20px,2vw,36px)!important;min-height:72px!important;
@@ -5047,44 +4938,763 @@ html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:n
 }
 </style>
 
-<script id="gc-laptop-desktop-interaction-v25">
+<script id="gc-laptop-desktop-interaction-v27">
 (function(){
  'use strict';
  const root=document.documentElement;
  const isLaptop=()=>root.dataset.gcDevice==='laptop';
+ function collapseFeesByGrade(){
+  const form=document.getElementById('gradeFeeForm');
+  const panel=form?.closest('.panel');
+  const body=panel?.querySelector(':scope > .school-collapsible-body');
+  if(!body)return;
+  body.hidden=true;
+  const heading=panel.querySelector(':scope > .school-collapsible-heading');
+  if(heading)heading.setAttribute('aria-expanded','false');
+  const toggle=heading?.querySelector('.school-card-toggle');
+  if(toggle){toggle.textContent='+';toggle.setAttribute('aria-expanded','false');}
+ }
  function applyLaptopExperience(){
   if(!isLaptop())return;
   document.getElementById('gcBottomNav')?.remove();
   document.getElementById('mobileNavBackdrop')?.remove();
   document.querySelectorAll('.gc-related-panel').forEach(el=>el.remove());
-  document.querySelectorAll('#app .school-collapsible-body').forEach(body=>{body.hidden=false;});
-  document.querySelectorAll('#app .school-collapsible-heading').forEach(head=>{
-   head.setAttribute('aria-expanded','true');
-   head.removeAttribute('role');
-   head.removeAttribute('tabindex');
+
+  /* Desktop work panels stay open, while Fees by Grade stays collapsed until requested. */
+  document.querySelectorAll('#app .school-collapsible-body').forEach(body=>{
+   const isGradeFees=!!body.querySelector('#gradeFeeForm') && !!body.closest('#page-pupils');
+   body.hidden=isGradeFees;
+   const panel=body.closest('.panel');
+   const heading=panel?.querySelector(':scope > .school-collapsible-heading');
+   if(heading){
+    heading.setAttribute('aria-expanded',String(!isGradeFees));
+    heading.setAttribute('role','button');
+    heading.setAttribute('tabindex','0');
+   }
+   const toggle=heading?.querySelector('.school-card-toggle');
+   if(toggle){toggle.textContent=isGradeFees?'+':'−';toggle.setAttribute('aria-expanded',String(!isGradeFees));}
   });
+
   const layout=document.querySelector('#app .layout');
   const side=document.getElementById('side');
   if(layout){layout.classList.remove('nav-only','sidebar-collapsed');layout.classList.add('section-only');}
   if(side){side.classList.remove('open');side.setAttribute('aria-hidden','false');}
  }
- document.addEventListener('click',function(e){
-  if(!isLaptop())return;
-  const head=e.target.closest?.('.school-collapsible-heading');
-  if(!head||e.target.closest('button,a,input,select,textarea,label,form,[data-no-card-toggle]'))return;
-  e.preventDefault();e.stopImmediatePropagation();
- },true);
- document.addEventListener('keydown',function(e){
-  if(!isLaptop()||(e.key!=='Enter'&&e.key!==' '))return;
-  const head=e.target.closest?.('.school-collapsible-heading');
-  if(!head)return;
-  e.preventDefault();e.stopImmediatePropagation();
- },true);
+
+ /* Re-collapse Fees by Grade every time Pupils is opened, on all device types. */
+ const originalPage=window.page;
+ if(typeof originalPage==='function'&&!originalPage.__gcLaptopDisclosureWrapped){
+  const wrappedPage=function(p){
+   const result=originalPage.apply(this,arguments);
+   if(p==='pupils')collapseFeesByGrade();
+   if(isLaptop())applyLaptopExperience();
+   return result;
+  };
+  wrappedPage.__gcLaptopDisclosureWrapped=true;
+  window.page=wrappedPage;
+ }
+
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',applyLaptopExperience,{once:true});
  else applyLaptopExperience();
  window.addEventListener('gc:device-mode-change',applyLaptopExperience);
  window.addEventListener('pageshow',applyLaptopExperience);
 })();
 </script>
+
+<style id="gc-laptop-dashboard-readable-grid-v28">
+@media screen and (min-width: 651px) {
+  html[data-gc-device="laptop"] #app #page-pupils .panel:has(#gradeFeeForm) > .school-collapsible-heading {
+    display:flex!important;align-items:center!important;justify-content:space-between!important;gap:14px!important;
+    min-height:48px!important;padding:9px 13px!important;border:1px solid #D6E0EA!important;
+    border-radius:9px!important;background:#F8FAFC!important;cursor:pointer!important;
+  }
+  html[data-gc-device="laptop"] #app #page-pupils .panel:has(#gradeFeeForm) > .school-collapsible-heading::after {
+    content:"+";display:inline-flex;align-items:center;justify-content:center;flex:0 0 30px;width:30px;height:30px;
+    border:1px solid #CAD6E4;border-radius:7px;background:#EAF0F6;color:#173D64;font-size:18px;font-weight:850;line-height:1;
+  }
+  html[data-gc-device="laptop"] #app #page-pupils .panel:has(#gradeFeeForm) > .school-collapsible-heading[aria-expanded="true"]::after {content:"−"}
+}
+@media screen and (min-width: 1101px) {
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) {
+    display:grid!important;
+    grid-template-columns:repeat(12,minmax(0,1fr))!important;
+    grid-auto-flow:row!important;
+    align-items:stretch!important;
+    gap:16px!important;
+    width:100%!important;
+    max-width:none!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .head {
+    grid-column:1/-1!important;grid-row:1!important;width:100%!important;margin:0!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-tools {
+    grid-column:1/-1!important;grid-row:2!important;width:100%!important;min-width:0!important;
+  }
+  /* Each summary group gets three comfortable cards across the workspace. */
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-extra,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-financial-summary {
+    display:grid!important;grid-column:1/-1!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    grid-auto-flow:row!important;gap:14px!important;width:100%!important;min-width:0!important;margin:0!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-extra {grid-row:3!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-financial-summary {grid-row:4!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-extra > .card,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-financial-summary > .card {
+    grid-column:auto!important;grid-row:auto!important;width:100%!important;min-width:0!important;max-width:none!important;
+    min-height:105px!important;padding:17px 19px!important;box-sizing:border-box!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-dashboard-extra .statlabel,
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-dashboard-financial-summary .statlabel {
+    font-size:11px!important;line-height:1.35!important;white-space:normal!important;overflow-wrap:normal!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-dashboard-extra .statvalue,
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-dashboard-financial-summary .statvalue {
+    font-size:clamp(22px,1.7vw,30px)!important;line-height:1.2!important;overflow-wrap:anywhere!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-quick-actions {
+    grid-column:1/-1!important;grid-row:5!important;width:100%!important;margin:0!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-quick-grid {
+    grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:12px!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-quick-grid button {
+    min-height:44px!important;font-size:12px!important;padding:9px 14px!important;white-space:normal!important;
+  }
+  /* The chart and alerts each receive the full workspace width. This prevents narrow alert tiles. */
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-chart-panel {
+    grid-column:1/-1!important;grid-row:6!important;width:100%!important;min-width:0!important;min-height:270px!important;
+    padding:21px 23px!important;box-sizing:border-box!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-dash-chart {
+    min-height:190px!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:18px!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-month-bars {height:135px!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-attention-panel {
+    grid-column:1/-1!important;grid-row:7!important;width:100%!important;min-width:0!important;min-height:0!important;
+    padding:20px 22px!important;box-sizing:border-box!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-attention-list {
+    display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:12px!important;width:100%!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-attention-item {
+    display:grid!important;grid-template-columns:34px minmax(0,1fr) auto!important;align-items:center!important;
+    gap:11px!important;width:100%!important;min-width:0!important;min-height:82px!important;
+    padding:13px 14px!important;box-sizing:border-box!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-attention-item>div {min-width:0!important;flex:initial!important}
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-attention-item b {font-size:12px!important;line-height:1.35!important;white-space:normal!important;overflow-wrap:break-word!important}
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-attention-item span {font-size:11px!important;line-height:1.4!important;white-space:normal!important;overflow-wrap:break-word!important}
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-attention-item button {margin-left:0!important;justify-self:end!important;min-width:56px!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-money-panel {
+    grid-column:1/-1!important;grid-row:8!important;width:100%!important;margin:0!important;box-sizing:border-box!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-dashboard-money-panel>.cards {
+    display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:13px!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-reconcile-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-transfer-panel {
+    grid-row:9!important;grid-column:span 6!important;width:100%!important;min-width:0!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-arrears-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-totals-panel {
+    grid-row:10!important;grid-column:span 6!important;width:100%!important;min-width:0!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-audit-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-recent-panel {
+    grid-row:11!important;grid-column:span 6!important;width:100%!important;min-width:0!important;
+  }
+}
+@media screen and (min-width:651px) and (max-width:1100px) {
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-extra,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-financial-summary {
+    display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-column:1/-1!important;gap:12px!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-chart-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-attention-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-money-panel {
+    grid-column:1/-1!important;width:100%!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-attention-list {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-dashboard-money-panel>.cards {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-dashboard-reconcile-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-dashboard-transfer-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-dashboard-arrears-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-dashboard-totals-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-dashboard-audit-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-dashboard-recent-panel {grid-column:1/-1!important}
+}
+</style>
+
+
+<style id="gc-laptop-card-comfort-and-density-control-removal-v29">
+/* Desktop card system: consistent breathing room, legible content and no phone-density selector. */
+@media screen and (min-width: 1150px) {
+  html[data-gc-device="laptop"] #app .content {
+    padding:28px clamp(28px,2.5vw,46px) 48px!important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) {
+    gap:18px!important;
+    align-items:start!important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) > .panel,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) > .cards,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) > .gc-report-analytics,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) > .gc-report-tools {
+    min-width:0!important;
+    box-sizing:border-box!important;
+    margin-bottom:0!important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) > .panel {
+    padding:21px 23px!important;
+    border-radius:14px!important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) > .panel > h3,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) > .panel .pupil-register-heading h3 {
+    margin:0 0 16px!important;
+    font-size:15px!important;
+    line-height:1.35!important;
+    letter-spacing:.01em!important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) > .cards {
+    grid-template-columns:repeat(auto-fit,minmax(220px,1fr))!important;
+    gap:15px!important;
+    width:100%!important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) > .cards > .card {
+    min-width:0!important;
+    min-height:112px!important;
+    padding:18px 20px!important;
+    border-radius:13px!important;
+    box-sizing:border-box!important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) > .cards .statlabel {
+    font-size:10.5px!important;
+    line-height:1.4!important;
+    white-space:normal!important;
+    overflow-wrap:normal!important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) > .cards .statvalue {
+    margin:9px 0 5px!important;
+    font-size:clamp(22px,1.55vw,29px)!important;
+    line-height:1.18!important;
+    overflow-wrap:anywhere!important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .formgrid {
+    column-gap:18px!important;
+    row-gap:14px!important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) label {
+    margin-bottom:7px!important;
+    font-size:11px!important;
+    line-height:1.35!important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) input:not([type="checkbox"]):not([type="radio"]),
+  html[data-gc-device="laptop"] #app .page:not(.hidden) select,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) textarea {
+    min-height:44px!important;
+    padding:10px 12px!important;
+    font-size:13px!important;
+    box-sizing:border-box!important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .actions {
+    gap:12px!important;
+    margin-top:14px!important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .actions button,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .bar button {
+    min-height:40px!important;
+    padding:9px 15px!important;
+    font-size:12px!important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .tablewrap {
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+    overflow:auto!important;
+    border-radius:10px!important;
+    scrollbar-gutter:stable!important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .tablewrap table {
+    width:100%!important;
+    min-width:760px!important;
+    table-layout:auto!important;
+    border-collapse:separate!important;
+    border-spacing:0!important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .tablewrap th {
+    padding:13px 15px!important;
+    font-size:11px!important;
+    line-height:1.35!important;
+    white-space:nowrap!important;
+    letter-spacing:.045em!important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .tablewrap td {
+    padding:13px 15px!important;
+    font-size:13px!important;
+    line-height:1.45!important;
+    vertical-align:middle!important;
+    overflow-wrap:anywhere!important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .tablewrap td button {
+    min-height:34px!important;
+    padding:7px 10px!important;
+    font-size:11px!important;
+    white-space:nowrap!important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .bar {
+    gap:12px!important;
+    margin-bottom:13px!important;
+    flex-wrap:wrap!important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .hint {
+    padding:12px 14px!important;
+    font-size:11.5px!important;
+    line-height:1.55!important;
+  }
+
+  /* PAYABLES: merge both KPI groups into a balanced 3-by-2 strip. */
+  html[data-gc-device="laptop"] #app #page-payables > .cards:nth-child(2),
+  html[data-gc-device="laptop"] #app #page-payables > .cards:nth-child(3) {
+    display:contents!important;
+  }
+  html[data-gc-device="laptop"] #app #page-payables > .cards:nth-child(2) > .card,
+  html[data-gc-device="laptop"] #app #page-payables > .cards:nth-child(3) > .card {
+    grid-column:span 4!important;
+    min-height:106px!important;
+    padding:18px 20px!important;
+  }
+  html[data-gc-device="laptop"] #app #page-payables > .panel:nth-child(4) {grid-column:1/span 5!important}
+  html[data-gc-device="laptop"] #app #page-payables > .panel:nth-child(5) {grid-column:6/span 7!important}
+  html[data-gc-device="laptop"] #app #page-payables > .panel:nth-child(6),
+  html[data-gc-device="laptop"] #app #page-payables > .panel:nth-child(7) {grid-column:1/-1!important}
+
+  /* PUPILS: give the grade-count card most of the summary strip so labels do not wrap vertically. */
+  html[data-gc-device="laptop"] #app #page-pupils > .pupil-summary-grid {
+    grid-template-columns:minmax(170px,.7fr) minmax(170px,.7fr) minmax(500px,2fr)!important;
+    gap:15px!important;
+  }
+  html[data-gc-device="laptop"] #app #page-pupils > .pupil-summary-grid > .card {
+    min-height:132px!important;
+    padding:18px 20px!important;
+  }
+  html[data-gc-device="laptop"] #app #page-pupils #classPupilCounts {
+    grid-template-columns:repeat(5,minmax(82px,1fr))!important;
+    gap:9px!important;
+    margin-top:9px!important;
+  }
+  html[data-gc-device="laptop"] #app #page-pupils .class-count-box {
+    min-width:0!important;
+    min-height:66px!important;
+    padding:9px 7px!important;
+    border-radius:9px!important;
+  }
+  html[data-gc-device="laptop"] #app #page-pupils .class-count-box strong {
+    font-size:11px!important;
+    line-height:1.3!important;
+    word-break:normal!important;
+    overflow-wrap:normal!important;
+  }
+  html[data-gc-device="laptop"] #app #page-pupils .class-count-box span {
+    font-size:21px!important;
+    line-height:1.2!important;
+  }
+  html[data-gc-device="laptop"] #app #page-pupils > .panel:nth-child(4) {grid-column:1/span 5!important}
+  html[data-gc-device="laptop"] #app #page-pupils > .pupil-form-panel {grid-column:6/span 7!important}
+  html[data-gc-device="laptop"] #app #page-pupils > .gc-school-tools,
+  html[data-gc-device="laptop"] #app #page-pupils > .pupil-register-panel,
+  html[data-gc-device="laptop"] #app #page-pupils > .transfer-panel {grid-column:1/-1!important}
+
+  /* WORKERS: remove the empty half-screen beside Add Worker. Keep registers full width. */
+  html[data-gc-device="laptop"] #app #page-payroll > .napsa-summary {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #app #page-payroll > .panel:nth-child(4),
+  html[data-gc-device="laptop"] #app #page-payroll > .panel:nth-child(5) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #app #page-payroll > .panel:nth-child(6) {grid-column:1/span 6!important}
+  html[data-gc-device="laptop"] #app #page-payroll > .panel:nth-child(7) {grid-column:7/span 6!important}
+  html[data-gc-device="laptop"] #app #page-payroll > .panel:nth-child(8) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #app #page-payroll #workerForm .formgrid {grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  html[data-gc-device="laptop"] #app #page-payroll #payrollForm .formgrid,
+  html[data-gc-device="laptop"] #app #page-payroll #gcTeacherReturnForm .formgrid {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+
+  /* LUNCH: do not squeeze the wide daily register into a five-column strip. */
+  html[data-gc-device="laptop"] #app #page-lunch > .panel:nth-child(3) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #app #page-lunch > .panel:nth-child(4) {grid-column:1/span 6!important}
+  html[data-gc-device="laptop"] #app #page-lunch > .panel:nth-child(5) {grid-column:1/-1!important}
+
+  /* REPORTS: three evenly sized headline figures and two readable analytics columns. */
+  html[data-gc-device="laptop"] #app #page-reports > .cards {grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  html[data-gc-device="laptop"] #app #page-reports > .cards:nth-of-type(2) {grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  html[data-gc-device="laptop"] #app #page-reports > .gc-report-analytics {grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:18px!important}
+  html[data-gc-device="laptop"] #app #page-reports > .gc-report-analytics > .panel {padding:20px!important}
+
+  /* Keep established two-column operational forms but improve inner field spacing. */
+  html[data-gc-device="laptop"] #app #page-shops > .panel:nth-child(3) #gcProductForm .formgrid,
+  html[data-gc-device="laptop"] #app #page-payroll > .panel:nth-child(4) #workerForm .formgrid {grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  html[data-gc-device="laptop"] #app #page-rentals > .panel:nth-child(2) {grid-column:1/span 4!important}
+  html[data-gc-device="laptop"] #app #page-rentals > .panel:nth-child(3) {grid-column:5/span 8!important}
+  html[data-gc-device="laptop"] #app #page-rentals > .panel:nth-child(4),
+  html[data-gc-device="laptop"] #app #page-rentals > .panel:nth-child(5) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #app #page-shops > #shopCards {grid-template-columns:repeat(4,minmax(0,1fr))!important}
+  html[data-gc-device="laptop"] #app #page-shops > .panel:nth-child(3),
+  html[data-gc-device="laptop"] #app #page-shops > .panel:nth-child(8) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #app #page-shops > .panel:nth-child(4) {grid-column:1/span 7!important}
+  html[data-gc-device="laptop"] #app #page-shops > .panel:nth-child(5) {grid-column:8/span 5!important}
+  html[data-gc-device="laptop"] #app #page-shops > .panel:nth-child(6) {grid-column:1/span 6!important}
+  html[data-gc-device="laptop"] #app #page-shops > .panel:nth-child(7) {grid-column:7/span 6!important}
+  html[data-gc-device="laptop"] #app #page-fixed-assets > .panel:nth-child(2) {grid-column:1/span 5!important}
+  html[data-gc-device="laptop"] #app #page-fixed-assets > .panel:nth-child(3) {grid-column:6/span 7!important}
+  html[data-gc-device="laptop"] #app #page-users > .panel:nth-child(2) {grid-column:1/span 5!important}
+  html[data-gc-device="laptop"] #app #page-users > .panel:nth-child(3) {grid-column:6/span 7!important}
+}
+
+/* Narrow laptop windows: reflow wide layouts without reverting to phone cards. */
+@media screen and (min-width:651px) and (max-width:1149px) {
+  html[data-gc-device="laptop"] #app .page:not(.hidden) > .panel {padding:17px 18px!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden) > .cards {grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important}
+  html[data-gc-device="laptop"] #app #page-pupils > .pupil-summary-grid {
+    grid-template-columns:minmax(130px,.7fr) minmax(130px,.7fr) minmax(320px,1.8fr)!important;
+  }
+  html[data-gc-device="laptop"] #app #page-pupils #classPupilCounts {grid-template-columns:repeat(5,minmax(58px,1fr))!important;gap:6px!important}
+  html[data-gc-device="laptop"] #app #page-pupils .class-count-box {padding:7px 4px!important}
+  html[data-gc-device="laptop"] #app #page-payables > .cards:nth-child(2),
+  html[data-gc-device="laptop"] #app #page-payables > .cards:nth-child(3) {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  html[data-gc-device="laptop"] #app #page-payables > .cards:nth-child(2) > .card,
+  html[data-gc-device="laptop"] #app #page-payables > .cards:nth-child(3) > .card {grid-column:auto!important}
+  html[data-gc-device="laptop"] #app #page-payroll > .panel:nth-child(6),
+  html[data-gc-device="laptop"] #app #page-payroll > .panel:nth-child(7),
+  html[data-gc-device="laptop"] #app #page-lunch > .panel:nth-child(4),
+  html[data-gc-device="laptop"] #app #page-tests > .panel:nth-child(3),
+  html[data-gc-device="laptop"] #app #page-tests > .panel:nth-child(4),
+  html[data-gc-device="laptop"] #app #page-payables > .panel:nth-child(4),
+  html[data-gc-device="laptop"] #app #page-payables > .panel:nth-child(5),
+  html[data-gc-device="laptop"] #app #page-fixed-assets > .panel:nth-child(2),
+  html[data-gc-device="laptop"] #app #page-fixed-assets > .panel:nth-child(3),
+  html[data-gc-device="laptop"] #app #page-users > .panel:nth-child(2),
+  html[data-gc-device="laptop"] #app #page-users > .panel:nth-child(3) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #app #page-payroll #workerForm .formgrid {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  html[data-gc-device="laptop"] #app #page-lunch > .panel:nth-child(3),
+  html[data-gc-device="laptop"] #app #page-lunch > .panel:nth-child(5) {grid-column:1/-1!important}
+}
+</style>
+
+
+<style id="gc-laptop-card-balance-refinements-v30">
+@media screen and (min-width:1150px) {
+  /* Pupils: keep the closed Fees by Grade strip full width; let Add Pupil use three columns. */
+  html[data-gc-device="laptop"] #app #page-pupils > .panel:nth-child(4),
+  html[data-gc-device="laptop"] #app #page-pupils > .pupil-form-panel {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #app #page-pupils #pupilForm .formgrid {grid-template-columns:repeat(3,minmax(0,1fr))!important}
+
+  /* Payroll: wide worker entry and register, with teacher returns and payroll as full-width work areas. */
+  html[data-gc-device="laptop"] #app #page-payroll > .panel:nth-child(6),
+  html[data-gc-device="laptop"] #app #page-payroll > .panel:nth-child(7) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #app #page-payroll #workerForm .formgrid,
+  html[data-gc-device="laptop"] #app #page-payroll #payrollForm .formgrid,
+  html[data-gc-device="laptop"] #app #page-payroll #gcTeacherReturnForm .formgrid {grid-template-columns:repeat(3,minmax(0,1fr))!important}
+
+  /* Stock register is a broad data-entry work area: use three fields per row. */
+  html[data-gc-device="laptop"] #app #page-shops > .panel:nth-child(3) #gcProductForm .formgrid {grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  /* Lunch KPIs form exactly three balanced columns. */
+  html[data-gc-device="laptop"] #app #page-lunch > .cards {grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  html[data-gc-device="laptop"] #app #page-lunch > .panel:nth-child(4) {grid-column:1/span 7!important}
+}
+@media screen and (min-width:651px) and (max-width:1149px) {
+  html[data-gc-device="laptop"] #app #page-pupils > .panel:nth-child(4),
+  html[data-gc-device="laptop"] #app #page-pupils > .pupil-form-panel {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #app #page-pupils #pupilForm .formgrid {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  html[data-gc-device="laptop"] #app #page-payroll > .panel:nth-child(6),
+  html[data-gc-device="laptop"] #app #page-payroll > .panel:nth-child(7) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #app #page-payroll #payrollForm .formgrid,
+  html[data-gc-device="laptop"] #app #page-payroll #gcTeacherReturnForm .formgrid {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  html[data-gc-device="laptop"] #app #page-lunch > .cards {grid-template-columns:repeat(3,minmax(0,1fr))!important}
+}
+</style>
+
+
+<style id="gc-laptop-detection-and-narrow-workspace-v31">
+/* Device-aware laptop mode: hardware detection decides the interface; browser
+   width only changes how the desktop workspace arranges its columns. */
+html[data-gc-device="laptop"] #app .mobilemenu,
+html[data-gc-device="laptop"] #app #gcBottomNav,
+html[data-gc-device="laptop"] #app .gc-bottom-nav,
+html[data-gc-device="laptop"] #app .mobile-nav-backdrop,
+html[data-gc-device="laptop"] #app #mobileNavBackdrop {display:none!important}
+html[data-gc-device="laptop"] #app .layout,
+html[data-gc-device="laptop"] #app .layout.section-only {
+  display:grid!important;grid-template-columns:264px minmax(0,1fr)!important;
+  align-items:stretch!important;min-height:100vh!important;
+}
+html[data-gc-device="laptop"] #app .layout.sidebar-compact,
+html[data-gc-device="laptop"] #app .layout.sidebar-compact.section-only {
+  grid-template-columns:78px minmax(0,1fr)!important;
+}
+html[data-gc-device="laptop"] #app #side {
+  display:flex!important;position:sticky!important;inset:auto!important;top:0!important;
+  align-self:start!important;width:auto!important;height:100vh!important;min-height:100vh!important;
+  max-height:100vh!important;overflow-y:auto!important;overflow-x:hidden!important;
+  visibility:visible!important;transform:none!important;box-shadow:none!important;
+}
+html[data-gc-device="laptop"] #app .main,
+html[data-gc-device="laptop"] #app .content {min-width:0!important;width:100%!important;max-width:none!important}
+html[data-gc-device="laptop"] #app .content {
+  padding:clamp(20px,2.1vw,34px) clamp(20px,2.4vw,42px) 44px!important;
+}
+html[data-gc-device="laptop"] #app .page.hidden {display:none!important}
+html[data-gc-device="laptop"] #app .page:not(.hidden) {min-width:0!important;align-items:start!important}
+html[data-gc-device="laptop"] #app .page:not(.hidden) > * {min-width:0!important;box-sizing:border-box!important}
+html[data-gc-device="laptop"] #app .page:not(.hidden) .tablewrap {max-width:100%!important;overflow-x:auto!important}
+html[data-gc-device="laptop"] #app .page:not(.hidden) .tablewrap table {width:100%!important;table-layout:auto!important}
+html[data-gc-device="laptop"] #app button {touch-action:auto}
+
+/* A split or zoomed laptop window remains a desktop workspace, not a phone
+   drawer. The sidebar becomes a compact fixed-width rail and work panels stack
+   only as much as the available desktop viewport requires. */
+@media screen and (max-width:650px) {
+  html[data-gc-device="laptop"] #app .layout,
+  html[data-gc-device="laptop"] #app .layout.section-only,
+  html[data-gc-device="laptop"] #app .layout.sidebar-compact {
+    display:grid!important;grid-template-columns:190px minmax(0,1fr)!important;
+    min-height:100vh!important;
+  }
+  html[data-gc-device="laptop"] #app #side {
+    display:flex!important;position:sticky!important;top:0!important;inset:auto!important;
+    width:auto!important;height:100vh!important;min-height:100vh!important;max-height:100vh!important;
+    padding:13px 8px!important;overflow-y:auto!important;visibility:visible!important;
+    transform:none!important;z-index:2!important;
+  }
+  html[data-gc-device="laptop"] #app #side .logo {font-size:13px!important;line-height:1.2!important}
+  html[data-gc-device="laptop"] #app #side .nav {gap:3px!important;margin-top:8px!important}
+  html[data-gc-device="laptop"] #app #side .nav button {min-height:34px!important;padding:6px 7px!important;font-size:10px!important;line-height:1.3!important}
+  html[data-gc-device="laptop"] #app #side .nav-sub button {font-size:10px!important}
+
+  /* Desktop-classified laptops stay desktop-like even in a narrow/split window. */
+  html[data-gc-device="laptop"] #app #side .gc-logo-text,
+  html[data-gc-device="laptop"] #app #side .gc-side-label,
+  html[data-gc-device="laptop"] #app #side .navgroup-title,
+  html[data-gc-device="laptop"] #app #side .sidefoot {display:block!important;visibility:visible!important}
+  html[data-gc-device="laptop"] #app #side .nav button,
+  html[data-gc-device="laptop"] #app #side .nav-sub button {justify-content:flex-start!important;text-align:left!important;gap:7px!important}
+  html[data-gc-device="laptop"] #app #side .gc-side-icon {flex:0 0 18px!important;width:18px!important;min-width:18px!important}
+  html[data-gc-device="laptop"] #app .content {padding:12px 10px 26px!important}
+  html[data-gc-device="laptop"] #app .top {padding:10px 12px!important;min-height:54px!important}
+  html[data-gc-device="laptop"] #app .top h1 {font-size:16px!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden) {display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:10px!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden) > * {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden) > .cards {grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-dash-filter {grid-template-columns:minmax(0,1fr)!important;gap:8px!important}
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-dash-filter > * {grid-column:1/-1!important;min-width:0!important}
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-dash-filter button {width:100%!important}
+  html[data-gc-device="laptop"] #app #side .nav-sub button {font-size:10px!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden) > .cards > .card {min-height:82px!important;padding:10px 9px!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden) > .panel {padding:12px 11px!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .formgrid {grid-template-columns:minmax(0,1fr)!important;gap:8px!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .tablewrap table {min-width:620px!important}
+  html[data-gc-device="laptop"] #app button {min-height:32px!important;padding:6px 9px!important;font-size:10px!important;white-space:normal!important}
+  html[data-gc-device="laptop"] #app input,
+  html[data-gc-device="laptop"] #app select,
+  html[data-gc-device="laptop"] #app textarea {min-height:36px!important;font-size:12px!important;padding:7px 8px!important}
+}
+</style>
+
+<style id="gc-laptop-final-workspace-balance-v33">
+@media screen and (min-width:1150px) {
+  /* Lunch entry is a full-width desktop work area, not a narrow half-card. */
+  html[data-gc-device="laptop"] #app #page-lunch > .panel:nth-child(4) {grid-column:1/-1!important;width:100%!important}
+  html[data-gc-device="laptop"] #app #page-lunch #lunchForm .formgrid {grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:16px 20px!important}
+  html[data-gc-device="laptop"] #app #page-lunch #lunchForm .formgrid > .full {grid-column:1/-1!important}
+}
+@media screen and (min-width:651px) and (max-width:1149px) {
+  html[data-gc-device="laptop"] #app #page-lunch > .panel:nth-child(4) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #app #page-lunch #lunchForm .formgrid {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+</style>
+
+<style id="gc-laptop-card-action-spacing-v34">
+/* Prevent save/export controls from sitting over the first row of form labels. */
+@media screen and (min-width:651px) {
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel form > .actions {
+    position:static!important; inset:auto!important; z-index:auto!important;
+    display:flex!important; justify-content:flex-end!important; align-items:center!important;
+    width:100%!important; max-width:none!important; flex-wrap:wrap!important;
+    gap:10px!important; margin:15px 0 0!important; padding:12px 0 0!important;
+    border-top:1px solid #E3E9F0!important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel form > .actions button {
+    min-height:40px!important; padding:9px 15px!important; font-size:12px!important; white-space:nowrap!important;
+  }
+  /* Standalone panel actions get their own row after the heading, never over it. */
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel > h3 + button {
+    position:static!important; inset:auto!important; display:flex!important; width:max-content!important;
+    max-width:100%!important; min-height:38px!important; margin:0 0 12px auto!important;
+    padding:8px 13px!important; font-size:11px!important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel > h3 + .actions {
+    position:static!important; inset:auto!important; display:flex!important; justify-content:flex-end!important;
+    width:100%!important; margin:0 0 12px!important;
+  }
+  /* Rental-unit entry needs enough width for tenant and start-date labels. */
+  html[data-gc-device="laptop"] #app #page-rentals > .panel:nth-child(2) {grid-column:1/span 5!important}
+  html[data-gc-device="laptop"] #app #page-rentals > .panel:nth-child(3) {grid-column:6/span 7!important}
+}
+</style>
+
+<style id="gc-laptop-split-dashboard-grid-v35">
+/* Keep the dashboard orderly when a laptop uses a split or zoomed browser window. */
+@media screen and (min-width:651px) and (max-width:1100px) {
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) {
+    display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;
+    grid-auto-flow:row!important;grid-auto-rows:auto!important;align-items:stretch!important;gap:12px!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .head {grid-column:1/-1!important;grid-row:1!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-tools {grid-column:1/-1!important;grid-row:2!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-extra,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-financial-summary {
+    display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    grid-column:1/-1!important;grid-row:auto!important;grid-auto-flow:row!important;gap:10px!important;
+    width:100%!important;min-width:0!important;margin:0!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-extra {grid-row:3!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-financial-summary {grid-row:5!important}
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-dashboard-extra > .card,
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-dashboard-financial-summary > .card {
+    grid-column:auto!important;grid-row:auto!important;min-width:0!important;width:100%!important;
+    min-height:94px!important;padding:13px 14px!important;box-sizing:border-box!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-dashboard-extra .statlabel,
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-dashboard-financial-summary .statlabel {
+    font-size:10px!important;line-height:1.35!important;white-space:normal!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-dashboard-extra .statvalue,
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-dashboard-financial-summary .statvalue {
+    font-size:clamp(19px,2vw,24px)!important;line-height:1.2!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-quick-actions {grid-column:1/-1!important;grid-row:4!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-chart-panel {
+    grid-column:1/-1!important;grid-row:6!important;width:100%!important;min-height:230px!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-attention-panel {
+    grid-column:1/-1!important;grid-row:7!important;width:100%!important;min-height:0!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-attention-list {
+    display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-dashboard-attention-panel .gc-attention-item {
+    min-width:0!important;min-height:76px!important;padding:11px!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-money-panel {grid-column:1/-1!important;grid-row:8!important}
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-dashboard-money-panel>.cards {
+    display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-reconcile-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-transfer-panel {
+    grid-row:9!important;grid-column:span 3!important;min-width:0!important;width:100%!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-arrears-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-totals-panel {
+    grid-row:10!important;grid-column:span 3!important;min-width:0!important;width:100%!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-audit-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-recent-panel {
+    grid-row:11!important;grid-column:span 3!important;min-width:0!important;width:100%!important;
+  }
+  /* Five quick actions wrap into comfortable laptop-sized controls in split view. */
+  html[data-gc-device="laptop"] #app .gc-quick-toolbar {align-items:flex-start!important;flex-direction:column!important;gap:8px!important}
+  html[data-gc-device="laptop"] #app .gc-quick-toolbar-label {display:flex!important;flex-direction:row!important;align-items:center!important;gap:8px!important;min-width:0!important}
+  html[data-gc-device="laptop"] #app .gc-quick-toolbar-actions {width:100%!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:7px!important}
+  html[data-gc-device="laptop"] #app .gc-quick-tool-button {min-width:0!important;min-height:40px!important;padding:8px!important;white-space:normal!important;text-align:center!important;line-height:1.25!important}
+}
+@media screen and (min-width:651px) and (max-width:850px) {
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-reconcile-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-transfer-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-arrears-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-totals-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-audit-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-recent-panel {grid-column:1/-1!important}
+}
+</style>
+
+<style id="gc-laptop-split-dashboard-card-placement-v36">
+/* Prevent legacy twelve-column placements from creating implicit tracks inside the three-card split-window KPI grids. */
+@media screen and (min-width:651px) and (max-width:1100px) {
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-extra > .card,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-financial-summary > .card {
+    grid-column:auto!important;
+    grid-row:auto!important;
+    width:100%!important;
+    min-width:0!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-extra,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-financial-summary {
+    grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    grid-auto-flow:row!important;
+    grid-auto-columns:auto!important;
+  }
+}
+</style>
+
+<style id="gc-laptop-split-card-comfort-v37">
+/* Laptop split-window layouts: keep cards readable instead of squeezing desktop KPIs. */
+@media screen and (min-width:651px) and (max-width:950px) {
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .cards:not(.gc-dashboard-extra):not(.gc-dashboard-financial-summary) {
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))!important;
+    gap:12px!important;
+  }
+  /* The dashboard's three headline groups use two comfortable columns in a narrow laptop window. */
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-extra,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-financial-summary {
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-extra > .card,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-financial-summary > .card {
+    grid-column:auto!important;grid-row:auto!important;
+  }
+  /* Pupils: put the two headline counts above the full-width class breakdown. */
+  html[data-gc-device="laptop"] #app #page-pupils > .pupil-summary-grid {
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important;
+  }
+  html[data-gc-device="laptop"] #app #page-pupils > .pupil-summary-grid > .card:nth-child(3) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #app #page-pupils #classPupilCounts {grid-template-columns:repeat(5,minmax(0,1fr))!important}
+}
+/* A rental form and its register should never be compressed into narrow slivers in split view. */
+@media screen and (min-width:651px) and (max-width:1149px) {
+  html[data-gc-device="laptop"] #app #page-rentals > .panel:nth-child(2),
+  html[data-gc-device="laptop"] #app #page-rentals > .panel:nth-child(3) {grid-column:1/-1!important;width:100%!important}
+}
+</style>
+
+<style id="gc-laptop-split-card-layout-polish-v38">
+/* Keep split-screen laptops comfortable: allow KPI rows to choose 2 or 3 columns by available card width. */
+@media screen and (min-width:651px) and (max-width:1149px) {
+  html[data-gc-device="laptop"] #app #page-pupils > .pupil-summary-grid {
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important;
+  }
+  html[data-gc-device="laptop"] #app #page-pupils > .pupil-summary-grid > .card:nth-child(3) {grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #app #page-pupils #classPupilCounts {grid-template-columns:repeat(5,minmax(0,1fr))!important}
+  html[data-gc-device="laptop"] #app #page-shops > #shopCards,
+  html[data-gc-device="laptop"] #app #page-lunch > .cards {
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))!important;gap:12px!important;
+  }
+}
+@media screen and (min-width:651px) and (max-width:950px) {
+  /* Period filters wrap deliberately instead of pushing the Apply button beyond the panel. */
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-dash-filter {
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-dash-filter > div:first-child,
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-dash-filter > button {grid-column:1/-1!important;width:100%!important}
+}
+</style>
+
+<style id="gc-laptop-orphan-kpi-balance-v39">
+@media screen and (min-width:651px) and (max-width:950px) {
+  /* Centre the third KPI when a three-card group becomes a two-column grid. */
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-dashboard-extra > .card:last-child:nth-child(odd),
+  html[data-gc-device="laptop"] #app #page-dashboard .gc-dashboard-financial-summary > .card:last-child:nth-child(odd),
+  html[data-gc-device="laptop"] #app #page-lunch > .cards > .card:last-child:nth-child(odd),
+  html[data-gc-device="laptop"] #app #page-payables > .cards:nth-child(2) > .card:last-child:nth-child(odd),
+  html[data-gc-device="laptop"] #app #page-payables > .cards:nth-child(3) > .card:last-child:nth-child(odd) {
+    grid-column:1/-1!important;justify-self:center!important;width:calc((100% - 12px)/2)!important;
+  }
+}
+</style>
 </body>
 </html>
