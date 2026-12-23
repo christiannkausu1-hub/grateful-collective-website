@@ -24,12 +24,15 @@
       || (/macOS/i.test(platformHint) && /Macintosh/i.test(ua) && touchPoints > 1);
     const android = /Android/i.test(ua);
     const phone = /iPhone|iPod/i.test(ua);
-    const desktopPlatform = /Windows|Win32|Win64|macOS|Mac OS|Macintosh|MacIntel|MacPPC|Linux x86|Linux x86_64|CrOS|Chrome OS/i.test(platform)
+    const desktopPlatform = /Windows|Win32|Win64|macOS|Mac OS|Macintosh|MacIntel|MacPPC|Linux|X11|CrOS|Chrome OS/i.test(platform)
       || /Windows NT|Macintosh|X11; Linux|CrOS/i.test(ua);
+    const finePointer = !!(window.matchMedia && window.matchMedia('(pointer:fine)').matches);
     if (ipad) return 'tablet';
     if (phone) return 'mobile';
     if (android) return shortest >= 600 ? 'tablet' : 'mobile';
-    if ((desktopPlatform || (window.matchMedia('(pointer:fine)').matches && Math.max(width, height) >= 900 && !android && !phone)) && (Math.max(width, height) >= 900 || window.matchMedia('(pointer:fine)').matches)) return 'laptop';
+    // Desktop operating systems always receive the laptop workspace, even
+    // when browser zoom, split-screen, or a narrow window reduces CSS width.
+    if (desktopPlatform || (finePointer && Math.max(width, height) >= 700 && !android && !phone)) return 'laptop';
     if (shortest >= 600 || (touchPoints > 0 && Math.max(width, height) >= 760)) return 'tablet';
     return 'mobile';
   };
@@ -561,6 +564,168 @@ html[data-mf-device="laptop"] body.sidebar-open-mobile .sidebar {
   html[data-mf-device="laptop"] .sidebar .nav .ico {display:none}
   html[data-mf-device="laptop"] .cards {grid-template-columns:1fr}
   html[data-mf-device="laptop"] .form-grid {grid-template-columns:1fr}
+}
+
+
+/* V27 — LAPTOP-FIRST WORKSPACE OVERRIDE
+   The earlier mobile breakpoints were converting desktop registers into cards
+   and stacking dashboard panels whenever the browser viewport was narrow.
+   Laptop-class devices now keep a true workspace layout at every zoom level. */
+html[data-mf-device="laptop"] {
+  color-scheme:light;
+  --mf-workspace-sidebar:clamp(150px,18vw,260px);
+}
+html[data-mf-device="laptop"] body {min-width:0;overflow-x:hidden}
+html[data-mf-device="laptop"] .app {width:100%;min-width:0;min-height:100vh}
+html[data-mf-device="laptop"] .topbar {
+  min-height:68px;height:auto;padding:11px clamp(16px,2vw,30px);
+  gap:16px;flex-wrap:nowrap;
+}
+html[data-mf-device="laptop"] .brand {font-size:clamp(13px,1.2vw,17px);letter-spacing:.1em;white-space:nowrap}
+html[data-mf-device="laptop"] .brand-mark {width:38px;height:38px}
+html[data-mf-device="laptop"] .top-actions {display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+html[data-mf-device="laptop"] .top-actions>span.pill,
+html[data-mf-device="laptop"] #notifyBtn {display:inline-flex!important;align-items:center}
+html[data-mf-device="laptop"] .layout {
+  display:grid!important;
+  grid-template-columns:var(--mf-workspace-sidebar) minmax(0,1fr)!important;
+  width:100%;max-width:none;min-height:calc(100vh - 68px);margin:0;
+  align-items:start;
+}
+html[data-mf-device="laptop"] .layout:not(.sidebar-closed) .sidebar {
+  display:block!important;position:sticky;top:68px;align-self:start;
+  width:auto;min-width:0;height:calc(100vh - 68px);overflow-y:auto;
+  padding:20px 11px;background:#fff;border-right:1px solid var(--line);
+}
+html[data-mf-device="laptop"] .layout.sidebar-closed {grid-template-columns:minmax(0,1fr)!important}
+html[data-mf-device="laptop"] .layout.sidebar-closed .sidebar {display:none!important}
+html[data-mf-device="laptop"] .layout.sidebar-closed>.main {grid-column:1/-1}
+html[data-mf-device="laptop"] .navlabel,
+html[data-mf-device="laptop"] .nav-group-title {font-size:10px;line-height:1.3;padding-left:10px}
+html[data-mf-device="laptop"] .sidebar .nav {
+  display:flex;width:100%;min-height:42px;padding:10px 9px;margin:3px 0;
+  gap:9px;font-size:clamp(10px,1vw,13px);line-height:1.25;
+}
+html[data-mf-device="laptop"] .sidebar .nav .ico {display:inline-block;flex:0 0 20px;width:20px;font-size:16px}
+html[data-mf-device="laptop"] .main {
+  display:block;min-width:0;width:100%;max-width:none;
+  padding:clamp(18px,2.2vw,34px) clamp(16px,2.4vw,38px) 38px!important;
+}
+html[data-mf-device="laptop"] .page-head {display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+html[data-mf-device="laptop"] .page-head h1 {font-size:clamp(22px,2vw,32px);line-height:1.2}
+html[data-mf-device="laptop"] .page-head p {font-size:clamp(12px,1vw,15px)}
+html[data-mf-device="laptop"] .eyebrow {font-size:11px}
+html[data-mf-device="laptop"] .cards,
+html[data-mf-device="laptop"] .profile-cards,
+html[data-mf-device="laptop"] .overview-financial-cards {
+  display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))!important;
+  gap:14px!important;align-items:stretch;margin-bottom:16px;
+}
+html[data-mf-device="laptop"] .stat {min-width:0;min-height:118px;height:auto;padding:17px!important}
+html[data-mf-device="laptop"] .stat-top {font-size:clamp(10px,1vw,12px);line-height:1.35}
+html[data-mf-device="laptop"] .stat-value {font-size:clamp(19px,1.7vw,28px);line-height:1.2;white-space:normal;overflow-wrap:anywhere}
+html[data-mf-device="laptop"] .stat-foot {font-size:11px;line-height:1.4}
+html[data-mf-device="laptop"] .grid2 {
+  display:grid!important;grid-template-columns:minmax(0,1.25fr) minmax(0,.9fr)!important;
+  gap:14px!important;align-items:start;
+}
+html[data-mf-device="laptop"] .panel,
+html[data-mf-device="laptop"] .table-panel,
+html[data-mf-device="laptop"] .compact-summary,
+html[data-mf-device="laptop"] .recent-visited {min-width:0;max-width:100%;border-radius:13px}
+html[data-mf-device="laptop"] .panel {padding:clamp(14px,1.5vw,22px)!important}
+html[data-mf-device="laptop"] .panel-head {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:15px}
+html[data-mf-device="laptop"] .panel h2,
+html[data-mf-device="laptop"] .table-head h2 {font-size:clamp(13px,1.1vw,16px);line-height:1.35}
+html[data-mf-device="laptop"] .muted {font-size:12px;line-height:1.4}
+html[data-mf-device="laptop"] .dashboard-fold {margin-bottom:13px}
+html[data-mf-device="laptop"] .dashboard-fold>summary {padding:15px 17px;font-size:13px}
+html[data-mf-device="laptop"] .dashboard-fold-content {padding:0 13px 13px}
+html[data-mf-device="laptop"] .compact-summary-grid {grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:9px}
+html[data-mf-device="laptop"] .compact-metric {padding:11px;gap:7px}
+html[data-mf-device="laptop"] .compact-metric span {font-size:10px}
+html[data-mf-device="laptop"] .compact-metric b {font-size:clamp(12px,1.2vw,17px)}
+html[data-mf-device="laptop"] .recent-visited-links {grid-template-columns:repeat(auto-fit,minmax(125px,1fr))!important;gap:8px}
+html[data-mf-device="laptop"] .forecast-breakdown {grid-template-columns:repeat(3,minmax(0,1fr))!important}
+html[data-mf-device="laptop"] .money-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr))!important;gap:10px;padding:0 14px 14px}
+html[data-mf-device="laptop"] .advanced-filters {display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr))!important;gap:9px}
+html[data-mf-device="laptop"] .advanced-filters .section-search {grid-column:auto}
+html[data-mf-device="laptop"] .form-grid {display:grid!important;grid-template-columns:repeat(auto-fit,minmax(185px,1fr))!important;gap:13px!important}
+html[data-mf-device="laptop"] .field.full {grid-column:1/-1}
+html[data-mf-device="laptop"] .field label {font-size:12px}
+html[data-mf-device="laptop"] .field input,
+html[data-mf-device="laptop"] .field select,
+html[data-mf-device="laptop"] .field textarea {font-size:14px;min-height:42px;padding:10px 12px}
+html[data-mf-device="laptop"] .table-head {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px 18px}
+html[data-mf-device="laptop"] .table-tools {display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+html[data-mf-device="laptop"] .table-wrap {display:block;width:100%;max-width:100%;overflow-x:hidden!important;overflow-y:visible}
+/* Wider registers keep desktop columns readable instead of squeezing them. */
+html[data-mf-device="laptop"] .table-wrap:has(table.mobile-cards thead th:nth-child(5)) {overflow-x:auto!important}
+html[data-mf-device="laptop"] table.mobile-cards:has(thead th:nth-child(8)) {min-width:1080px!important;table-layout:auto!important}
+html[data-mf-device="laptop"] table.mobile-cards:has(thead th:nth-child(6)):not(:has(thead th:nth-child(8))) {min-width:860px!important;table-layout:auto!important}
+html[data-mf-device="laptop"] table.mobile-cards:has(thead th:nth-child(5)):not(:has(thead th:nth-child(6))) {min-width:720px!important;table-layout:auto!important}
+html[data-mf-device="laptop"] table,
+html[data-mf-device="laptop"] table.mobile-cards {
+  display:table!important;width:100%!important;min-width:100%!important;max-width:100%;
+  table-layout:fixed!important;border-collapse:collapse!important;border-spacing:0!important;
+}
+html[data-mf-device="laptop"] table.mobile-cards thead,
+html[data-mf-device="laptop"] table.mobile-cards thead tr {
+  display:table-header-group!important;position:static!important;inset:auto!important;
+  width:auto!important;height:auto!important;margin:0!important;padding:0!important;
+  overflow:visible!important;clip:auto!important;clip-path:none!important;
+  white-space:normal!important;border:0!important;
+}
+html[data-mf-device="laptop"] table.mobile-cards tbody {display:table-row-group!important;width:auto!important;gap:0!important}
+html[data-mf-device="laptop"] table.mobile-cards tbody tr {
+  display:table-row!important;width:auto!important;margin:0!important;
+  background:transparent!important;border:0!important;border-radius:0!important;
+  box-shadow:none!important;overflow:visible!important;
+}
+html[data-mf-device="laptop"] table.mobile-cards th {
+  display:table-cell!important;position:static!important;padding:11px 9px!important;
+  background:#f4f8fd!important;color:#64768b;font-size:10px;line-height:1.3;
+  white-space:normal!important;overflow-wrap:anywhere;vertical-align:bottom;
+}
+html[data-mf-device="laptop"] table.mobile-cards td {
+  display:table-cell!important;position:static!important;min-height:0!important;
+  width:auto!important;max-width:none;padding:11px 9px!important;
+  background:transparent!important;border-bottom:1px solid #edf1f7!important;
+  text-align:left!important;vertical-align:middle;font-size:11px;line-height:1.4;
+  overflow-wrap:anywhere;word-break:normal;
+}
+html[data-mf-device="laptop"] table.mobile-cards th:before,
+html[data-mf-device="laptop"] table.mobile-cards td:before {content:none!important;display:none!important}
+html[data-mf-device="laptop"] table.mobile-cards td:first-child {background:transparent!important;color:var(--ink);font-size:11px;font-weight:600}
+html[data-mf-device="laptop"] table.mobile-cards td.empty {display:table-cell!important;text-align:center!important;padding:24px!important}
+html[data-mf-device="laptop"] table.mobile-cards .row-actions {display:flex;justify-content:flex-start;flex-wrap:wrap;gap:5px}
+html[data-mf-device="laptop"] table.mobile-cards .mini {min-height:29px;padding:5px 7px;font-size:10px;white-space:nowrap}
+html[data-mf-device="laptop"] .mobile-nav,
+html[data-mf-device="laptop"] #quickAddFab,
+html[data-mf-device="laptop"] #mobileMoreBackdrop,
+html[data-mf-device="laptop"] #quickAddBackdrop,
+html[data-mf-device="laptop"] #sidebarBackdrop,
+html[data-mf-device="laptop"] .sidebar-backdrop {display:none!important;visibility:hidden!important;pointer-events:none!important}
+html[data-mf-device="laptop"] .modal {width:min(900px,92vw)}
+html[data-mf-device="laptop"] .modal-body {padding:22px 26px}
+html[data-mf-device="laptop"] .modal-top {padding:20px 26px}
+html[data-mf-device="laptop"] .modal-actions {gap:10px}
+html[data-mf-device="laptop"] .footer {padding:18px;font-size:11px}
+@media (max-width:760px) {
+  html[data-mf-device="laptop"] .topbar {padding:9px 12px;gap:8px}
+  html[data-mf-device="laptop"] .brand-mark {width:32px;height:32px}
+  html[data-mf-device="laptop"] .layout:not(.sidebar-closed) {grid-template-columns:clamp(132px,25vw,170px) minmax(0,1fr)!important}
+  html[data-mf-device="laptop"] .layout:not(.sidebar-closed) .sidebar {padding:14px 6px}
+  html[data-mf-device="laptop"] .sidebar .nav {padding:9px 6px;font-size:10px}
+  html[data-mf-device="laptop"] .main {padding:15px 12px 24px!important}
+  html[data-mf-device="laptop"] .cards,
+  html[data-mf-device="laptop"] .profile-cards,
+  html[data-mf-device="laptop"] .overview-financial-cards {grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))!important}
+  html[data-mf-device="laptop"] .grid2 {grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr)!important;gap:9px!important}
+  html[data-mf-device="laptop"] .panel {padding:11px!important}
+  html[data-mf-device="laptop"] table.mobile-cards th,
+  html[data-mf-device="laptop"] table.mobile-cards td {padding:7px 5px!important;font-size:9px}
+  html[data-mf-device="laptop"] .stat {padding:11px!important;min-height:100px}
 }
 
 </style>

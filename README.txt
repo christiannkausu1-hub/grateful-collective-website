@@ -190,3 +190,11 @@ VERSION 26 LAPTOP LAYOUT CORRECTION
 - Desktop navigation remains a left workspace sidebar; the mobile bottom navigation and mobile quick-add controls are suppressed on laptops.
 - Laptop split-screen uses a compact desktop layout instead of the phone layout.
 - The service-worker cache version is updated to force the new app shell to load.
+
+
+VERSION 27 — LAPTOP-FIRST DESKTOP WORKSPACE FIX
+- Corrected the remaining mobile-style rules that were transforming laptop register tables into stacked data cards. Laptop registers now use normal table headers and rows.
+- Kept dashboard panels in a side-by-side workspace layout on laptop devices, including narrow split-screen and zoomed browser windows.
+- Reworked laptop navigation, metric cards, filters, forms, and table sizing so desktop hardware does not inherit the phone layout at smaller CSS viewport widths.
+- Strengthened desktop operating-system detection and refreshed the service-worker cache to version 27.
+- No database schema or stored financial data was changed.

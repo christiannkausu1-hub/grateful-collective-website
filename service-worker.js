@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-finances-rc-shell-v26';
+const CACHE_NAME = 'my-finances-rc-shell-v27';
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/rc-192.png', '/rc-512.png', '/maskable-192.png', '/maskable-512.png', '/apple-touch-icon.png', '/favicon-32.png', '/favicon.ico'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
