@@ -1,38 +1,24 @@
 {
-  "id": "/",
-  "name": "MY FINANCES",
-  "short_name": "MY FINANCES",
-  "description": "Personal finance manager with cloud sync, records, salary projections, countdown and financial overview.",
-  "start_url": "/",
-  "scope": "/",
+  "name": "THE GRATEFUL COLLECTIVE",
+  "short_name": "GRATEFUL COLLECTIVE",
+  "description": "THE GRATEFUL COLLECTIVE company accounts dashboard",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "orientation": "any",
-  "background_color": "#f3f7fc",
-  "theme_color": "#003366",
+  "background_color": "#E5E7EB",
+  "theme_color": "#0F172A",
   "icons": [
     {
-      "src": "/rc-192.png",
+      "src": "gc-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/rc-512.png",
+      "src": "gc-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/maskable-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "maskable"
-    },
-    {
-      "src": "/maskable-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
+      "purpose": "any maskable"
     }
   ]
 }
