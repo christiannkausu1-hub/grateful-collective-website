@@ -4729,5 +4729,153 @@ html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:n
 #page-payroll #toggleInactiveWorkers{white-space:nowrap}
 @media(max-width:650px){#page-payroll .gc-worker-register-head{align-items:flex-start}#page-payroll .gc-worker-delete{min-height:36px}}
 </style>
+
+<style id="gc-laptop-grid-and-table-width-fix-v23">
+/* Fix laptop page-grid children defaulting to a single 1/12-width track.
+   Page-specific rules with #page-* selectors keep their intentional paired layouts. */
+@media screen and (min-width:651px) {
+  html[data-gc-device="laptop"] .page:not(.hidden) > :not(.head):not(.gc-related-panel) {
+    grid-column:1 / -1 !important;
+    min-width:0 !important;
+    max-width:100% !important;
+    box-sizing:border-box !important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) > .gc-related-panel {
+    grid-column:1 / -1 !important;
+    grid-row:auto !important;
+    display:block !important;
+    width:100% !important;
+    min-width:0 !important;
+    max-width:100% !important;
+    box-sizing:border-box !important;
+    margin:0 0 2px !important;
+    padding:15px 18px !important;
+    overflow:visible !important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) > .gc-related-panel h3 {
+    display:block !important;
+    width:100% !important;
+    margin:0 0 11px !important;
+    white-space:normal !important;
+    overflow-wrap:normal !important;
+    word-break:normal !important;
+    writing-mode:horizontal-tb !important;
+    font-size:11px !important;
+    line-height:1.35 !important;
+    letter-spacing:.09em !important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) > .gc-related-panel .gc-related-links {
+    display:flex !important;
+    flex-direction:row !important;
+    flex-wrap:wrap !important;
+    justify-content:flex-start !important;
+    align-items:center !important;
+    gap:9px !important;
+    width:100% !important;
+    min-width:0 !important;
+    max-width:100% !important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) > .gc-related-panel .gc-related-links button {
+    display:inline-flex !important;
+    flex:0 0 auto !important;
+    align-items:center !important;
+    justify-content:center !important;
+    width:auto !important;
+    min-width:132px !important;
+    max-width:260px !important;
+    min-height:37px !important;
+    padding:8px 14px !important;
+    white-space:nowrap !important;
+    overflow-wrap:normal !important;
+    word-break:normal !important;
+    writing-mode:horizontal-tb !important;
+    line-height:1.25 !important;
+    font-size:11px !important;
+    text-align:center !important;
+  }
+
+  /* The page's normal direct panels and their table regions use the full work area. */
+  html[data-gc-device="laptop"] #app .page:not(.hidden) > .panel,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) > .gc-report-analytics {
+    width:100% !important;
+    min-width:0 !important;
+    box-sizing:border-box !important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .tablewrap {
+    display:block !important;
+    width:100% !important;
+    min-width:0 !important;
+    max-width:100% !important;
+    overflow-x:auto !important;
+    overflow-y:visible !important;
+    box-sizing:border-box !important;
+    -webkit-overflow-scrolling:touch;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .tablewrap table {
+    width:100% !important;
+    min-width:max(780px, 100%) !important;
+    max-width:none !important;
+    table-layout:auto !important;
+    border-collapse:separate !important;
+    border-spacing:0 !important;
+    white-space:nowrap !important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .tablewrap th,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .tablewrap td {
+    padding:12px 15px !important;
+    vertical-align:middle !important;
+    line-height:1.4 !important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .tablewrap th {
+    font-size:10px !important;
+    letter-spacing:.045em !important;
+    white-space:nowrap !important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .tablewrap td {
+    font-size:12px !important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .tablewrap td button {
+    white-space:nowrap !important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel > .tablewrap,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel .tablewrap {
+    margin-top:8px !important;
+  }
+
+  /* Keep the dashboard's dynamic related-links panel in its own row. */
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-related-panel {
+    grid-column:1 / -1 !important;
+    grid-row:2 !important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-tools {grid-row:3 !important;grid-column:1/-1 !important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-extra > .card,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-financial-summary > .card {grid-row:4 !important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-quick-actions {grid-row:5 !important;grid-column:1/-1 !important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-chart-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-attention-panel {grid-row:6 !important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-money-panel {grid-row:7 !important;grid-column:1/-1 !important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-reconcile-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-transfer-panel {grid-row:8 !important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-arrears-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-totals-panel {grid-row:9 !important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-audit-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-recent-panel {grid-row:10 !important}
+}
+@media screen and (min-width:651px) and (max-width:1100px) {
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-extra > .card {grid-column:span 4 !important;grid-row:4 !important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-financial-summary > .card {grid-column:span 4 !important;grid-row:5 !important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-quick-actions {grid-row:6 !important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-chart-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-attention-panel {grid-row:7 !important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-money-panel {grid-row:8 !important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-reconcile-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-transfer-panel {grid-row:9 !important;grid-column:span 6 !important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-arrears-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-totals-panel {grid-row:10 !important;grid-column:span 6 !important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-audit-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-recent-panel {grid-row:11 !important;grid-column:span 6 !important}
+}
+</style>
+
 </body>
 </html>
