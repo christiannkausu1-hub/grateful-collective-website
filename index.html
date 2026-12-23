@@ -726,8 +726,10 @@ input,select,textarea{color:#102f50;border-color:#9fbce0}input::placeholder,text
     const mobile=touchPhone || (hasTouch&&screenWidth>0&&screenWidth<=760&&width<=700) || (!hasTouch&&width<=650);
     /* A mouse/trackpad plus a laptop-sized physical display identifies a
        computer even when the browser is zoomed, split-screen, or touch-enabled. */
+    const largeComputerDisplay=screenWidth>=1280 && screenHeight>=650;
     const laptopDisplay=!mobile && (
       (finePointer && (screenWidth>=900 || width>=1000)) ||
+      largeComputerDisplay ||
       (!hasTouch && (screenWidth>=1024 || width>=1100))
     );
     const mode=mobile?'mobile':(laptopDisplay?'laptop':'tablet');
@@ -1013,6 +1015,159 @@ input,select,textarea{color:#102f50;border-color:#9fbce0}input::placeholder,text
   html[data-gc-device="tablet"] #app .page:not(.hidden)>.cards {grid-template-columns:repeat(2,minmax(0,1fr))!important}
 }
 </style>
+
+<style id="gc-laptop-native-desktop-experience-v25">
+/* Laptop mode is a desktop application layout, never a phone layout enlarged to fit. */
+html[data-gc-device="laptop"],
+html[data-gc-device="laptop"] body {
+  min-width:0!important;
+  min-height:100%!important;
+  padding-bottom:0!important;
+  scroll-padding-bottom:0!important;
+  -webkit-text-size-adjust:100%!important;
+  text-size-adjust:100%!important;
+  background:#E9EEF4!important;
+}
+html[data-gc-device="laptop"] body {overflow-x:hidden!important}
+html[data-gc-device="laptop"] #app .layout,
+html[data-gc-device="laptop"] #app .layout.section-only,
+html[data-gc-device="laptop"] #app .layout.nav-only {
+  display:grid!important;
+  grid-template-columns:264px minmax(0,1fr)!important;
+  width:100%!important;
+  min-width:0!important;
+  min-height:100vh!important;
+  align-items:stretch!important;
+  background:#E9EEF4!important;
+}
+html[data-gc-device="laptop"] #app .layout.sidebar-compact,
+html[data-gc-device="laptop"] #app .layout.sidebar-compact.section-only {
+  grid-template-columns:78px minmax(0,1fr)!important;
+}
+html[data-gc-device="laptop"] #app #side,
+html[data-gc-device="laptop"] #app .layout.section-only>#side,
+html[data-gc-device="laptop"] #app .layout.nav-only>#side {
+  display:flex!important;
+  position:sticky!important;
+  inset:auto!important;
+  top:0!important;
+  align-self:start!important;
+  width:auto!important;
+  height:100vh!important;
+  min-height:100vh!important;
+  max-height:100vh!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  visibility:visible!important;
+  opacity:1!important;
+  transform:none!important;
+  z-index:2!important;
+}
+html[data-gc-device="laptop"] #app .layout.section-only>.main,
+html[data-gc-device="laptop"] #app .layout.nav-only>.main {
+  display:block!important;
+  visibility:visible!important;
+  min-width:0!important;
+  width:100%!important;
+}
+/* Phone-specific navigation and shortcut surfaces are not part of the laptop UI. */
+html[data-gc-device="laptop"] #app .mobilemenu,
+html[data-gc-device="laptop"] #gcBottomNav,
+html[data-gc-device="laptop"] #mobileNavBackdrop,
+html[data-gc-device="laptop"] .mobile-nav-backdrop,
+html[data-gc-device="laptop"] .gc-bottom-nav,
+html[data-gc-device="laptop"] .gc-related-panel {
+  display:none!important;
+  visibility:hidden!important;
+  pointer-events:none!important;
+}
+html[data-gc-device="laptop"] #app .gc-quick-toolbar {
+  position:sticky!important;
+  top:76px!important;
+  z-index:17!important;
+}
+/* Desktop controls use mouse/keyboard dimensions and normal hover/focus affordances. */
+html[data-gc-device="laptop"] #app button,
+html[data-gc-device="laptop"] #app [role="button"] {
+  touch-action:auto!important;
+  -webkit-tap-highlight-color:transparent!important;
+  cursor:pointer!important;
+}
+html[data-gc-device="laptop"] #app button:not(.gc-quick-tool-button):not(.gc-table-print-btn) {
+  min-height:34px;
+}
+html[data-gc-device="laptop"] #app input:not([type="checkbox"]):not([type="radio"]),
+html[data-gc-device="laptop"] #app select {
+  min-height:36px!important;
+  font-size:13px!important;
+}
+html[data-gc-device="laptop"] #app textarea {font-size:13px!important}
+html[data-gc-device="laptop"] #app .gc-related-panel {display:none!important}
+/* Laptop registers stay real tables; never turn rows into mobile label/value cards. */
+html[data-gc-device="laptop"] #app .tablewrap {
+  max-width:100%!important;
+  width:100%!important;
+  overflow-x:auto!important;
+  overflow-y:visible!important;
+  -webkit-overflow-scrolling:auto!important;
+  overscroll-behavior-x:contain!important;
+}
+html[data-gc-device="laptop"] #app .tablewrap table {
+  display:table!important;
+  width:100%!important;
+  min-width:720px!important;
+  white-space:normal!important;
+  font-size:12px!important;
+}
+html[data-gc-device="laptop"] #app .tablewrap thead {display:table-header-group!important}
+html[data-gc-device="laptop"] #app .tablewrap tbody {display:table-row-group!important;width:auto!important}
+html[data-gc-device="laptop"] #app .tablewrap tr {
+  display:table-row!important;
+  min-width:0!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+}
+html[data-gc-device="laptop"] #app .tablewrap th,
+html[data-gc-device="laptop"] #app .tablewrap td {
+  display:table-cell!important;
+  min-width:0!important;
+  padding:11px 13px!important;
+  border-bottom:1px solid #DCE4ED!important;
+  white-space:normal!important;
+  vertical-align:middle!important;
+}
+html[data-gc-device="laptop"] #app .tablewrap td:before {display:none!important;content:none!important}
+/* Laptop work panels remain expanded. Phone-style tap-to-collapse cards are disabled. */
+html[data-gc-device="laptop"] #app .school-collapsible-heading {
+  cursor:default!important;
+  touch-action:auto!important;
+  -webkit-tap-highlight-color:transparent!important;
+}
+html[data-gc-device="laptop"] #app .school-collapsible-body[hidden] {display:block!important}
+/* Narrow split-screen laptop windows retain a desktop shell and horizontal data tables. */
+@media screen and (max-width:900px) {
+  html[data-gc-device="laptop"] #app .layout,
+  html[data-gc-device="laptop"] #app .layout.section-only,
+  html[data-gc-device="laptop"] #app .layout.nav-only {
+    grid-template-columns:78px minmax(0,1fr)!important;
+  }
+  html[data-gc-device="laptop"] #app #side {padding:16px 8px!important}
+  html[data-gc-device="laptop"] #app #side .gc-logo-text,
+  html[data-gc-device="laptop"] #app #side .navgroup-title,
+  html[data-gc-device="laptop"] #app #side .gc-side-label,
+  html[data-gc-device="laptop"] #app #side .sidefoot {display:none!important}
+  html[data-gc-device="laptop"] #app #side .nav>button,
+  html[data-gc-device="laptop"] #app #side .nav-sub button {justify-content:center!important;padding:9px 3px!important}
+  html[data-gc-device="laptop"] #app .content {padding:14px!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden) {grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:10px!important}
+  html[data-gc-device="laptop"] #app .page:not(.hidden)>.panel,
+  html[data-gc-device="laptop"] #app .page:not(.hidden)>.cards,
+  html[data-gc-device="laptop"] #app .page:not(.hidden)>.gc-report-analytics {grid-column:1/-1!important}
+}
+</style>
+
 </head><body>
 <section id="auth"><div class="authbox"><div class="logo"><span class="gc-mark"><img alt="GC — real estate, commerce and community" src="gc-business-logo.png"/></span> THE GRATEFUL <span>COLLECTIVE</span></div><h2 id="authTitle">Sign in to your accounts</h2><p class="muted" id="authHelp">Use your authorized email and password.</p>
 <form id="authForm"><label>Email address</label><input autocomplete="username" id="email" placeholder="you@example.com" required="" type="email"/><label>Password</label><input autocomplete="current-password" id="password" minlength="8" placeholder="At least 8 characters" required="" type="password"/><label style="display:flex;align-items:center;gap:8px;margin:8px 0"><input id="showLoginPassword" style="width:auto;min-height:0" type="checkbox"/> SHOW PASSWORD</label><button class="primary" id="authSubmit">Sign in</button></form>
@@ -1211,6 +1366,12 @@ sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT')leave()});
 try{const {data:{session},error:sessionError}=await sb.auth.getSession();if(sessionError)throw sessionError;if(session)await enter(session.user)}catch(sessionError){setAuthError('Could not restore your previous session. You can still sign in below. '+(sessionError?.message||''))}
 }catch(error){setAuthError('Cannot connect to Supabase. Check your internet connection and verify the Project URL and publishable key in Supabase Project Settings → API. '+(error?.message||''))}}
 function setupMobileNavigation(){
+ const laptopMode=(window.gcDeviceContext&&window.gcDeviceContext.isLaptop)||document.documentElement.dataset.gcDevice==='laptop';
+ if(laptopMode){
+  $('gcBottomNav')?.remove();
+  $('mobileNavBackdrop')?.remove();
+  return;
+ }
  let backdrop=$('mobileNavBackdrop');if(!backdrop){backdrop=document.createElement('div');backdrop.id='mobileNavBackdrop';backdrop.className='mobile-nav-backdrop';backdrop.setAttribute('aria-hidden','true');document.body.appendChild(backdrop);backdrop.addEventListener('click',closeMobileMenu)}
  let nav=$('gcBottomNav');if(!nav){nav=document.createElement('nav');nav.id='gcBottomNav';nav.className='gc-bottom-nav';nav.setAttribute('aria-label','Quick navigation');nav.innerHTML='<button type="button" data-quick-page="home" aria-label="Dashboard"><span class="gc-nav-icon" aria-hidden="true">⌂</span><span>Home</span></button><button type="button" data-quick-page="menu" aria-label="Open menu" aria-expanded="false"><span class="gc-nav-icon" aria-hidden="true">☰</span><span>Menu</span></button>';nav.style.gridTemplateColumns='repeat(2,minmax(0,1fr))';document.body.appendChild(nav);nav.querySelector('[data-quick-page="home"]').onclick=()=>page('dashboard');nav.querySelector('[data-quick-page="menu"]').onclick=toggleMobileMenu;}
  updateMobileNavigation();
@@ -1218,6 +1379,15 @@ function setupMobileNavigation(){
 function closeMobileMenu(){
  const layout=document.querySelector('.layout');
  const side=$('side');
+ const laptopMode=(window.gcDeviceContext&&window.gcDeviceContext.isLaptop)||document.documentElement.dataset.gcDevice==='laptop';
+ if(laptopMode){
+  if(layout){layout.classList.remove('nav-only','sidebar-collapsed');layout.classList.add('section-only')}
+  if(side){side.classList.remove('open');side.setAttribute('aria-hidden','false')}
+  const desktopToggle=$('sideToggle');
+  if(desktopToggle){const expanded=!(layout&&layout.classList.contains('sidebar-compact'));desktopToggle.setAttribute('aria-expanded',String(expanded));desktopToggle.title=expanded?'Collapse navigation':'Expand navigation'}
+  updateMobileNavigation();
+  return;
+ }
  if(layout){layout.classList.remove('nav-only','sidebar-collapsed');layout.classList.add('section-only')}
  if(side){side.classList.remove('open');side.setAttribute('aria-hidden',String((window.gcDeviceContext ? !!window.gcDeviceContext.isMobile : window.matchMedia('(max-width: 650px)').matches)))}
  const back=$('mobileNavBackdrop');if(back)back.classList.remove('open');
@@ -1491,7 +1661,7 @@ button:disabled{opacity:.58;cursor:not-allowed}
   reports:[['Dashboard','dashboard'],['School expenses','school-expenses'],['Expenses','transactions'],['Rentals','rentals'],['Shops','shops']]
  };
  function currentPage(){const el=document.querySelector('.page:not(.hidden)');return el?el.id.replace(/^page-/,''):''}
- function draw(){const id=currentPage(),page=document.getElementById('page-'+id);if(!page)return;let panel=page.querySelector(':scope > .gc-related-panel');const items=(groups[id]||[]).filter(x=>typeof allowedPages!=='function'||allowedPages().has(x[1]));if(!items.length){panel?.remove();return}if(!panel){panel=document.createElement('div');panel.className='gc-related-panel';panel.innerHTML='<h3>GO TO RELATED SECTION</h3><div class="gc-related-links"></div>';const head=page.querySelector(':scope > .head');if(head)head.insertAdjacentElement('afterend',panel);else page.insertAdjacentElement('afterbegin',panel)}const links=panel.querySelector('.gc-related-links');links.replaceChildren();items.forEach(([label,target])=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',()=>{if(typeof window.page==='function')window.page(target);else document.querySelector('[data-page="'+target+'"]')?.click()});links.appendChild(b)});}
+ function draw(){const id=currentPage(),page=document.getElementById('page-'+id);if(!page)return;if(document.documentElement.dataset.gcDevice==='laptop'){page.querySelector(':scope > .gc-related-panel')?.remove();return;}let panel=page.querySelector(':scope > .gc-related-panel');const items=(groups[id]||[]).filter(x=>typeof allowedPages!=='function'||allowedPages().has(x[1]));if(!items.length){panel?.remove();return}if(!panel){panel=document.createElement('div');panel.className='gc-related-panel';panel.innerHTML='<h3>GO TO RELATED SECTION</h3><div class="gc-related-links"></div>';const head=page.querySelector(':scope > .head');if(head)head.insertAdjacentElement('afterend',panel);else page.insertAdjacentElement('afterbegin',panel)}const links=panel.querySelector('.gc-related-links');links.replaceChildren();items.forEach(([label,target])=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',()=>{if(typeof window.page==='function')window.page(target);else document.querySelector('[data-page="'+target+'"]')?.click()});links.appendChild(b)});}
  const old=window.page;if(typeof old==='function'&&!old.__gcRelatedPanelWrapped){const wrapped=async function(...args){const result=await old.apply(this,args);draw();return result};wrapped.__gcRelatedPanelWrapped=true;window.page=wrapped}
  document.addEventListener('DOMContentLoaded',draw);setTimeout(draw,0);
 })();
@@ -2025,7 +2195,7 @@ const gcOldPageForSchool=page;page=async function(p){if(p==='school-expenses'&&!
   reports:[['Dashboard','dashboard'],['School expenses','school-expenses'],['Expenses','transactions'],['Rentals','rentals'],['Shops','shops']]
  };
  function currentPage(){const el=document.querySelector('.page:not(.hidden)');return el?el.id.replace(/^page-/,''):''}
- function draw(){const id=currentPage(),page=document.getElementById('page-'+id);if(!page)return;let panel=page.querySelector(':scope > .gc-related-panel');const items=(groups[id]||[]).filter(x=>typeof allowedPages!=='function'||allowedPages().has(x[1]));if(!items.length){panel?.remove();return}if(!panel){panel=document.createElement('div');panel.className='gc-related-panel';panel.innerHTML='<h3>GO TO RELATED SECTION</h3><div class="gc-related-links"></div>';const head=page.querySelector(':scope > .head');if(head)head.insertAdjacentElement('afterend',panel);else page.insertAdjacentElement('afterbegin',panel)}const links=panel.querySelector('.gc-related-links');links.replaceChildren();items.forEach(([label,target])=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',()=>{if(typeof window.page==='function')window.page(target);else document.querySelector('[data-page="'+target+'"]')?.click()});links.appendChild(b)});}
+ function draw(){const id=currentPage(),page=document.getElementById('page-'+id);if(!page)return;if(document.documentElement.dataset.gcDevice==='laptop'){page.querySelector(':scope > .gc-related-panel')?.remove();return;}let panel=page.querySelector(':scope > .gc-related-panel');const items=(groups[id]||[]).filter(x=>typeof allowedPages!=='function'||allowedPages().has(x[1]));if(!items.length){panel?.remove();return}if(!panel){panel=document.createElement('div');panel.className='gc-related-panel';panel.innerHTML='<h3>GO TO RELATED SECTION</h3><div class="gc-related-links"></div>';const head=page.querySelector(':scope > .head');if(head)head.insertAdjacentElement('afterend',panel);else page.insertAdjacentElement('afterbegin',panel)}const links=panel.querySelector('.gc-related-links');links.replaceChildren();items.forEach(([label,target])=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',()=>{if(typeof window.page==='function')window.page(target);else document.querySelector('[data-page="'+target+'"]')?.click()});links.appendChild(b)});}
  const old=window.page;if(typeof old==='function'&&!old.__gcRelatedPanelWrapped){const wrapped=async function(...args){const result=await old.apply(this,args);draw();return result};wrapped.__gcRelatedPanelWrapped=true;window.page=wrapped}
  document.addEventListener('DOMContentLoaded',draw);setTimeout(draw,0);
 })();
@@ -4877,5 +5047,44 @@ html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:n
 }
 </style>
 
+<script id="gc-laptop-desktop-interaction-v25">
+(function(){
+ 'use strict';
+ const root=document.documentElement;
+ const isLaptop=()=>root.dataset.gcDevice==='laptop';
+ function applyLaptopExperience(){
+  if(!isLaptop())return;
+  document.getElementById('gcBottomNav')?.remove();
+  document.getElementById('mobileNavBackdrop')?.remove();
+  document.querySelectorAll('.gc-related-panel').forEach(el=>el.remove());
+  document.querySelectorAll('#app .school-collapsible-body').forEach(body=>{body.hidden=false;});
+  document.querySelectorAll('#app .school-collapsible-heading').forEach(head=>{
+   head.setAttribute('aria-expanded','true');
+   head.removeAttribute('role');
+   head.removeAttribute('tabindex');
+  });
+  const layout=document.querySelector('#app .layout');
+  const side=document.getElementById('side');
+  if(layout){layout.classList.remove('nav-only','sidebar-collapsed');layout.classList.add('section-only');}
+  if(side){side.classList.remove('open');side.setAttribute('aria-hidden','false');}
+ }
+ document.addEventListener('click',function(e){
+  if(!isLaptop())return;
+  const head=e.target.closest?.('.school-collapsible-heading');
+  if(!head||e.target.closest('button,a,input,select,textarea,label,form,[data-no-card-toggle]'))return;
+  e.preventDefault();e.stopImmediatePropagation();
+ },true);
+ document.addEventListener('keydown',function(e){
+  if(!isLaptop()||(e.key!=='Enter'&&e.key!==' '))return;
+  const head=e.target.closest?.('.school-collapsible-heading');
+  if(!head)return;
+  e.preventDefault();e.stopImmediatePropagation();
+ },true);
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',applyLaptopExperience,{once:true});
+ else applyLaptopExperience();
+ window.addEventListener('gc:device-mode-change',applyLaptopExperience);
+ window.addEventListener('pageshow',applyLaptopExperience);
+})();
+</script>
 </body>
 </html>
