@@ -1475,7 +1475,7 @@ function tbl(rows,empty='No records yet.'){
  if(!Array.isArray(rows)||!rows.length)return `<div class="empty">${esc(empty)}</div>`;
  const headers=Array.isArray(rows[0])?rows[0]:[],body=rows.slice(1),tableId='gcTable'+(++gcTableCounter);
  const labels=headers.map(v=>String(v??'Details').replace(/<[^>]*>/g,'').trim()||'Details');
- const colRole=label=>{const x=String(label||'').toLowerCase();if(/^(actions?|action)$/.test(x))return 'actions';if(/date|period|month|year/.test(x))return 'date';if(/amount|balance|rent due|paid|outstanding|total|cost|price|salary|value|difference|income|expense/.test(x))return 'amount';if(/status|state/.test(x))return 'status';if(/description|person|tenant|supplier|property|pupil|worker|product|name|record|reference/.test(x))return 'description';if(/quantity|count|number|day/.test(x))return 'quantity';if(/notes|previous values|new values|details/.test(x))return 'notes';return 'compact'};
+ const colRole=label=>{const x=String(label||'').toLowerCase();if(/^(actions?|action)$/.test(x))return 'actions';if(/date|period|month|year/.test(x))return 'date';if(/amount|balance|rent due|paid|outstanding|total|cost|price|salary|value|difference|income|expense/.test(x))return 'amount';if(/status|state/.test(x))return 'status';if(/quantity|count|number|day/.test(x))return 'quantity';if(/notes|previous values|new values|narrative/.test(x))return 'notes';if(/description|particulars|details|information|address|contact|remarks|comments|reason|purpose|account|person|tenant|supplier|property|pupil|worker|product|name|record|reference/.test(x))return 'description';return 'compact'};
  const colRoles=labels.map(colRole);
  const colWeights={description:2.5,notes:1.45,actions:1.3,date:1.05,amount:1.4,status:1,quantity:.85,compact:1.1};
  const totalColWeight=colRoles.reduce((sum,role)=>sum+(colWeights[role]||.85),0)||1;
@@ -1585,7 +1585,7 @@ function updateMobileNavigation(){
  nav.querySelectorAll('[data-quick-page]').forEach(b=>b.disabled=!userRole);
 }
 
-async function enter(u){user=u;if($('gcDashPeriod'))$('gcDashPeriod').value='all';if($('gcDashFrom'))$('gcDashFrom').value='';if($('gcDashTo'))$('gcDashTo').value='';const roleResult=await sb.from('gc_user_roles').select('role').eq('user_id',u.id).maybeSingle();if(roleResult.error||!roleResult.data?.role){setAuthError('This account has no assigned role. Ask the administrator to assign one in Supabase.');await sb.auth.signOut();return}userRole=roleResult.data.role;$('auth').style.display='none';$('app').style.display='block';$('who').innerHTML=esc(u.email)+' <span class="rolelabel">'+esc(({administrator:'ADMINISTRATOR',school_staff:'SCHOOL STAFF',shop_manager:'SHOP MANAGER'})[userRole]||userRole)+'</span>';applyRoleNavigation();setupMobileNavigation();await loadRecords();if($('gcDashPeriod'))$('gcDashPeriod').dispatchEvent(new Event('change',{bubbles:true}));if(typeof window.gcRefreshDashboardFinancials==='function')window.gcRefreshDashboardFinancials();await page(userRole==='school_staff'?'pupils':userRole==='shop_manager'?'shops':'dashboard')}
+async function enter(u){user=u;if($('gcDashPeriod'))$('gcDashPeriod').value='all';if($('gcDashFrom'))$('gcDashFrom').value='';if($('gcDashTo'))$('gcDashTo').value='';const roleResult=await sb.from('gc_user_roles').select('role').eq('user_id',u.id).maybeSingle();if(roleResult.error||!roleResult.data?.role){setAuthError('This account has no assigned role. Ask the administrator to assign one in Supabase.');await sb.auth.signOut();return}userRole=roleResult.data.role;$('auth').style.display='none';$('app').style.display='block';$('who').innerHTML=esc(u.email)+' <span class="rolelabel">'+esc(({administrator:'ADMINISTRATOR',school_staff:'SCHOOL STAFF',shop_manager:'SHOP MANAGER'})[userRole]||userRole)+'</span>';applyRoleNavigation();setupMobileNavigation();await loadRecords();if(typeof window.gcRefreshPhase3Notifications==='function')window.gcRefreshPhase3Notifications();if($('gcDashPeriod'))$('gcDashPeriod').dispatchEvent(new Event('change',{bubbles:true}));if(typeof window.gcRefreshDashboardFinancials==='function')window.gcRefreshDashboardFinancials();await page(userRole==='school_staff'?'pupils':userRole==='shop_manager'?'shops':'dashboard')}
 function leave(){closeMobileMenu();$('app').style.display='none';$('auth').style.display='grid';user=null;userRole=null;transactions=[];tenants=[];rentPayments=[];suppliers=[];payables=[];payablePayments=[];workers=[];payrollRecords=[];pupils=[];lunchPayments=[];schoolTests=[];testPayments=[];gradeFees=[];document.querySelectorAll('[data-page]').forEach(b=>b.classList.remove('hidden'));$('userAdminNav').classList.add('hidden');const transferForm=$('transferForm');if(transferForm){const panel=transferForm.closest('.panel');if(panel)panel.classList.remove('hidden');}}
 function allowedPages(){if(userRole==='administrator')return new Set(['dashboard','pupils','lunch','tests','school-expenses','payroll','transactions','rentals','shops','payables','fixed-assets','reports','users']);if(userRole==='school_staff')return new Set(['pupils','lunch','tests','school-expenses']);if(userRole==='shop_manager')return new Set(['shops']);return new Set()}
 function applyRoleNavigation(){const allowed=allowedPages();document.querySelectorAll('[data-page]').forEach(b=>{b.classList.toggle('hidden',!allowed.has(b.dataset.page));});const schoolGroup=document.querySelector('.navgroup');if(schoolGroup)schoolGroup.classList.toggle('hidden',!['administrator','school_staff'].includes(userRole));$('userAdminNav').classList.toggle('hidden',userRole!=='administrator');const transferForm=$('transferForm');if(transferForm){const transferPanel=transferForm.closest('.panel');if(transferPanel)transferPanel.classList.toggle('hidden',userRole!=='administrator');}const layout=document.querySelector('.layout');if(layout){layout.classList.remove('sidebar-collapsed','nav-only');layout.classList.add('section-only');}}
@@ -1602,14 +1602,14 @@ async function loadRecords(){
    if(products.error||movements.error){appAlert('Could not load shop stock. Check the shop role policies in Supabase. '+(products.error?.message||movements.error?.message));return}
    gcProducts=products.data||[];gcMovements=movements.data||[];
    transactions=[];tenants=[];rentPayments=[];suppliers=[];payables=[];payablePayments=[];workers=[];payrollRecords=[];pupils=[];lunchPayments=[];schoolTests=[];testPayments=[];gradeFees=[];
-   gcRenderExtra();return;
+   gcRenderExtra();if(typeof window.gcRefreshPhase3Notifications==='function')window.gcRefreshPhase3Notifications();return;
  }
  if(userRole==='school_staff'){
    const [p,l,t,tp,gf]=await Promise.all([get('pupils','full_name'),get('lunch_payments','payment_date'),get('school_tests','test_date'),get('test_payments','payment_date'),get('school_grade_fees','grade_name')]);
    const failed=[p,l,t,tp,gf].find(x=>x.error);if(failed){appAlert('Could not load school records. Check school staff RLS policies in Supabase. '+failed.error.message);return}
    pupils=p.data||[];lunchPayments=l.data||[];schoolTests=t.data||[];testPayments=tp.data||[];gradeFees=gf.data||[];
    transactions=[];tenants=[];rentPayments=[];suppliers=[];payables=[];payablePayments=[];workers=[];payrollRecords=[];
-   renderPupils();renderLunch();renderTests();return;
+   renderPupils();renderLunch();renderTests();if(typeof window.gcRefreshPhase3Notifications==='function')window.gcRefreshPhase3Notifications();return;
  }
  if(userRole!=='administrator')return;
  const [a,b,c,d,e,f,g,h,i,j,k,l]=await Promise.all([get('transactions','date'),get('rental_units'),get('rental_payments','payment_date'),get('suppliers'),get('trade_payables','due_date'),get('trade_payable_payments','payment_date'),get('workers','full_name',true),get('payroll_records','pay_period'),get('pupils','full_name',true),get('lunch_payments','payment_date'),get('school_tests','test_date'),get('test_payments','payment_date')]);
@@ -1628,6 +1628,7 @@ async function loadRecords(){
  // Refresh dashboard positives, negatives, chart and outstanding obligations from the same loaded company records.
  if(typeof renderDashExtras==='function'){try{renderDashExtras()}catch(dashError){console.error('Dashboard totals refresh failed:',dashError)}}
  if(failed.length) appAlert('Some records could not refresh. '+failed.map(([name,r])=>name+': '+r.error.message).join(' | '));
+ if(typeof window.gcRefreshPhase3Notifications==='function')window.gcRefreshPhase3Notifications();
 }
 /* Safe base hook: the enhanced channel-balance module below supplies the live values. */
 function renderMoneyChannels(){['channelBank','channelCash','channelAirtel','channelMtn'].forEach(id=>{const el=$(id);if(el&&!el.textContent.trim())el.textContent='—'})}
@@ -2219,7 +2220,360 @@ window.gcPrintReceipt=id=>{
  .print-actions{display:flex;justify-content:center;margin:18px 0}
  button{padding:9px 16px;border:0;border-radius:7px;background:#003366;color:#fff;font-weight:700;cursor:pointer}
  @media print{.print-actions{display:none}body{padding:0}}
- </style></head><body>${gcShopReceipt(sale)}<div class="print-actions"><button type="button" onclick="window.focus();window.print()">PRINT RECEIPT</button></div></body></html>`);
+ </style></head><body>${gcShopReceipt(sale)}<div class="print-actions"><button type="button" onclick="window.focus();window.print()">PRINT RECEIPT</button></div><style id="gc-laptop-contained-cards-v58">
+/* V58: contain every panel/table inside its card and make record actions compact.
+   Scoped only to detected laptop devices; phone/tablet layout is untouched. */
+@media screen and (min-width:651px) {
+  html[data-gc-device="laptop"] #app,
+  html[data-gc-device="laptop"] #app .layout,
+  html[data-gc-device="laptop"] #app .main,
+  html[data-gc-device="laptop"] #app .content,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) {
+    min-width:0!important;
+    max-width:100%!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-table-shell,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-report-analytics,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-related-panel {
+    min-width:0!important;
+    max-width:100%!important;
+    box-sizing:border-box!important;
+  }
+
+  /* Grid and flex descendants must be allowed to shrink instead of overlapping. */
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .grid2 > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .formgrid > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-report-analytics > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-dash-filter > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-quick-grid > * {
+    min-width:0!important;
+    max-width:100%!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel h1,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel h2,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel h3,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card h1,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card h2,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card h3,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .muted,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .description,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .empty,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .hint {
+    max-width:100%!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    word-break:normal!important;
+  }
+
+  /* Correct V57's full-width h3-adjacent button rule: controls stay compact. */
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel > h3 + button,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel > h3 + a,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel > h3 + .button {
+    display:inline-flex!important;
+    align-items:center!important;
+    justify-content:center!important;
+    width:auto!important;
+    min-width:0!important;
+    max-width:100%!important;
+    min-height:32px!important;
+    height:auto!important;
+    flex:0 1 auto!important;
+    padding:6px 10px!important;
+    margin:0 0 12px auto!important;
+    font-size:12px!important;
+    line-height:1.25!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    box-sizing:border-box!important;
+  }
+
+  /* Toolbars and action groups wrap cleanly and never push outside their card. */
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .bar,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .actions,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-panel-heading,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-table-tools,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-bulk-toolbar,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-report-tools,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-related-links,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-rent-schedule-actions,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-rental-row-actions {
+    min-width:0!important;
+    max-width:100%!important;
+    flex-wrap:wrap!important;
+    align-items:center!important;
+    gap:7px!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .bar > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .actions > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-table-tools > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-bulk-toolbar > * {
+    min-width:0!important;
+    max-width:100%!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel button,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card button,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .actions button,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .bar button {
+    max-width:100%!important;
+    min-width:0!important;
+    min-height:32px!important;
+    height:auto!important;
+    flex:0 1 auto!important;
+    padding:6px 9px!important;
+    font-size:12px!important;
+    line-height:1.25!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    box-sizing:border-box!important;
+  }
+
+  /* Convert each generated data row into a contained record card. Labels stay
+     visible, all values wrap, and action buttons occupy a compact final row. */
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-table-shell,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-table-shell .gc-laptop-fit-tablewrap,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap {
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    overflow:hidden!important;
+    padding:0!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table[data-gc-laptop-fit-table] {
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    margin:0!important;
+    table-layout:auto!important;
+    border:0!important;
+    border-spacing:0!important;
+    border-collapse:separate!important;
+    white-space:normal!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > thead,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > colgroup {
+    display:none!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody {
+    display:grid!important;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))!important;
+    align-items:stretch!important;
+    gap:12px!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    padding:1px!important;
+    margin:0!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) {
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    align-content:start!important;
+    align-items:start!important;
+    gap:0!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    margin:0!important;
+    padding:0!important;
+    border:1px solid #CBD5E1!important;
+    border-radius:10px!important;
+    background:#FFFFFF!important;
+    box-shadow:0 2px 7px rgba(15,35,60,.05)!important;
+    overflow:hidden!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td {
+    display:flex!important;
+    flex-direction:column!important;
+    align-items:flex-start!important;
+    justify-content:flex-start!important;
+    width:auto!important;
+    min-width:0!important;
+    max-width:100%!important;
+    min-height:0!important;
+    margin:0!important;
+    padding:8px 10px!important;
+    border:0!important;
+    border-bottom:1px solid #E8EDF3!important;
+    background:transparent!important;
+    font-size:12px!important;
+    line-height:1.35!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    word-break:normal!important;
+    vertical-align:top!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td::before {
+    content:attr(data-label)!important;
+    display:block!important;
+    width:100%!important;
+    margin:0 0 4px!important;
+    color:#64748B!important;
+    font-size:9.5px!important;
+    font-weight:800!important;
+    line-height:1.2!important;
+    letter-spacing:.035em!important;
+    text-transform:uppercase!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="actions"] {
+    grid-column:1/-1!important;
+    display:flex!important;
+    flex-direction:row!important;
+    flex-wrap:wrap!important;
+    align-items:center!important;
+    justify-content:flex-start!important;
+    gap:6px!important;
+    min-width:0!important;
+    max-width:100%!important;
+    padding:8px 10px!important;
+    border-top:1px solid #DCE4ED!important;
+    border-bottom:0!important;
+    background:#F8FAFC!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="actions"]::before {
+    flex:0 0 100%!important;
+    margin:0 0 2px!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="actions"] > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="actions"] .gc-rent-schedule-actions,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="actions"] .gc-rental-row-actions {
+    display:inline-flex!important;
+    flex:0 1 auto!important;
+    flex-direction:row!important;
+    flex-wrap:wrap!important;
+    align-items:center!important;
+    justify-content:flex-start!important;
+    gap:5px!important;
+    width:auto!important;
+    min-width:0!important;
+    max-width:100%!important;
+    margin:0!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="actions"] button {
+    display:inline-flex!important;
+    flex:0 1 auto!important;
+    align-items:center!important;
+    justify-content:center!important;
+    width:auto!important;
+    min-width:0!important;
+    max-width:100%!important;
+    min-height:28px!important;
+    height:auto!important;
+    margin:0!important;
+    padding:4px 7px!important;
+    border-radius:6px!important;
+    font-size:10.5px!important;
+    font-weight:750!important;
+    line-height:1.2!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="date"],
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="amount"] {
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr.gc-empty-row {
+    display:block!important;
+    grid-column:1/-1!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    border:0!important;
+    background:transparent!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr.gc-empty-row > td {
+    display:block!important;
+    width:100%!important;
+    padding:14px!important;
+    border:1px dashed #CBD5E1!important;
+    border-radius:8px!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap tr[hidden],
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap td[hidden] {
+    display:none!important;
+  }
+
+  /* Non-generated / older tables also stay within their containing card. */
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel .tablewrap:not(.gc-laptop-fit-tablewrap),
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card .tablewrap:not(.gc-laptop-fit-tablewrap) {
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    overflow:hidden!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel .tablewrap:not(.gc-laptop-fit-tablewrap) > table,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card .tablewrap:not(.gc-laptop-fit-tablewrap) > table {
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    table-layout:fixed!important;
+    white-space:normal!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel .tablewrap:not(.gc-laptop-fit-tablewrap) th,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel .tablewrap:not(.gc-laptop-fit-tablewrap) td,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card .tablewrap:not(.gc-laptop-fit-tablewrap) th,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card .tablewrap:not(.gc-laptop-fit-tablewrap) td {
+    min-width:0!important;
+    max-width:100%!important;
+    padding:7px 6px!important;
+    font-size:11px!important;
+    line-height:1.3!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    word-break:normal!important;
+    box-sizing:border-box!important;
+  }
+}
+@media screen and (min-width:651px) and (max-width:900px) {
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody {
+    grid-template-columns:minmax(0,1fr)!important;
+  }
+}
+</style>
+
+</body></html>`);
  win.document.close();
  win.focus();
 };
@@ -3079,6 +3433,359 @@ h1,h2,h3,h4,#pageTitle,.head h2,.panel h3,.card h3{text-transform:uppercase!impo
   </style>`;
   printWindow.document.open();
   printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${title}</title>${style}</head><body><div class="brand">THE GRATEFUL COLLECTIVE</div><h1>${title}</h1><p>${rows} record(s) shown · Printed ${escapeHTML(new Date().toLocaleString())}</p>${clone.outerHTML}<div class="footer">THE GRATEFUL COLLECTIVE · Confidential business records</div>
+<style id="gc-laptop-contained-cards-v58">
+/* V58: contain every panel/table inside its card and make record actions compact.
+   Scoped only to detected laptop devices; phone/tablet layout is untouched. */
+@media screen and (min-width:651px) {
+  html[data-gc-device="laptop"] #app,
+  html[data-gc-device="laptop"] #app .layout,
+  html[data-gc-device="laptop"] #app .main,
+  html[data-gc-device="laptop"] #app .content,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) {
+    min-width:0!important;
+    max-width:100%!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-table-shell,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-report-analytics,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-related-panel {
+    min-width:0!important;
+    max-width:100%!important;
+    box-sizing:border-box!important;
+  }
+
+  /* Grid and flex descendants must be allowed to shrink instead of overlapping. */
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .grid2 > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .formgrid > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-report-analytics > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-dash-filter > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-quick-grid > * {
+    min-width:0!important;
+    max-width:100%!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel h1,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel h2,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel h3,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card h1,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card h2,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card h3,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .muted,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .description,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .empty,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .hint {
+    max-width:100%!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    word-break:normal!important;
+  }
+
+  /* Correct V57's full-width h3-adjacent button rule: controls stay compact. */
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel > h3 + button,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel > h3 + a,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel > h3 + .button {
+    display:inline-flex!important;
+    align-items:center!important;
+    justify-content:center!important;
+    width:auto!important;
+    min-width:0!important;
+    max-width:100%!important;
+    min-height:32px!important;
+    height:auto!important;
+    flex:0 1 auto!important;
+    padding:6px 10px!important;
+    margin:0 0 12px auto!important;
+    font-size:12px!important;
+    line-height:1.25!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    box-sizing:border-box!important;
+  }
+
+  /* Toolbars and action groups wrap cleanly and never push outside their card. */
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .bar,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .actions,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-panel-heading,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-table-tools,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-bulk-toolbar,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-report-tools,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-related-links,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-rent-schedule-actions,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-rental-row-actions {
+    min-width:0!important;
+    max-width:100%!important;
+    flex-wrap:wrap!important;
+    align-items:center!important;
+    gap:7px!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .bar > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .actions > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-table-tools > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-bulk-toolbar > * {
+    min-width:0!important;
+    max-width:100%!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel button,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card button,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .actions button,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .bar button {
+    max-width:100%!important;
+    min-width:0!important;
+    min-height:32px!important;
+    height:auto!important;
+    flex:0 1 auto!important;
+    padding:6px 9px!important;
+    font-size:12px!important;
+    line-height:1.25!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    box-sizing:border-box!important;
+  }
+
+  /* Convert each generated data row into a contained record card. Labels stay
+     visible, all values wrap, and action buttons occupy a compact final row. */
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-table-shell,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-table-shell .gc-laptop-fit-tablewrap,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap {
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    overflow:hidden!important;
+    padding:0!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table[data-gc-laptop-fit-table] {
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    margin:0!important;
+    table-layout:auto!important;
+    border:0!important;
+    border-spacing:0!important;
+    border-collapse:separate!important;
+    white-space:normal!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > thead,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > colgroup {
+    display:none!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody {
+    display:grid!important;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))!important;
+    align-items:stretch!important;
+    gap:12px!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    padding:1px!important;
+    margin:0!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) {
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    align-content:start!important;
+    align-items:start!important;
+    gap:0!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    margin:0!important;
+    padding:0!important;
+    border:1px solid #CBD5E1!important;
+    border-radius:10px!important;
+    background:#FFFFFF!important;
+    box-shadow:0 2px 7px rgba(15,35,60,.05)!important;
+    overflow:hidden!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td {
+    display:flex!important;
+    flex-direction:column!important;
+    align-items:flex-start!important;
+    justify-content:flex-start!important;
+    width:auto!important;
+    min-width:0!important;
+    max-width:100%!important;
+    min-height:0!important;
+    margin:0!important;
+    padding:8px 10px!important;
+    border:0!important;
+    border-bottom:1px solid #E8EDF3!important;
+    background:transparent!important;
+    font-size:12px!important;
+    line-height:1.35!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    word-break:normal!important;
+    vertical-align:top!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td::before {
+    content:attr(data-label)!important;
+    display:block!important;
+    width:100%!important;
+    margin:0 0 4px!important;
+    color:#64748B!important;
+    font-size:9.5px!important;
+    font-weight:800!important;
+    line-height:1.2!important;
+    letter-spacing:.035em!important;
+    text-transform:uppercase!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="actions"] {
+    grid-column:1/-1!important;
+    display:flex!important;
+    flex-direction:row!important;
+    flex-wrap:wrap!important;
+    align-items:center!important;
+    justify-content:flex-start!important;
+    gap:6px!important;
+    min-width:0!important;
+    max-width:100%!important;
+    padding:8px 10px!important;
+    border-top:1px solid #DCE4ED!important;
+    border-bottom:0!important;
+    background:#F8FAFC!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="actions"]::before {
+    flex:0 0 100%!important;
+    margin:0 0 2px!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="actions"] > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="actions"] .gc-rent-schedule-actions,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="actions"] .gc-rental-row-actions {
+    display:inline-flex!important;
+    flex:0 1 auto!important;
+    flex-direction:row!important;
+    flex-wrap:wrap!important;
+    align-items:center!important;
+    justify-content:flex-start!important;
+    gap:5px!important;
+    width:auto!important;
+    min-width:0!important;
+    max-width:100%!important;
+    margin:0!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="actions"] button {
+    display:inline-flex!important;
+    flex:0 1 auto!important;
+    align-items:center!important;
+    justify-content:center!important;
+    width:auto!important;
+    min-width:0!important;
+    max-width:100%!important;
+    min-height:28px!important;
+    height:auto!important;
+    margin:0!important;
+    padding:4px 7px!important;
+    border-radius:6px!important;
+    font-size:10.5px!important;
+    font-weight:750!important;
+    line-height:1.2!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="date"],
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="amount"] {
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr.gc-empty-row {
+    display:block!important;
+    grid-column:1/-1!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    border:0!important;
+    background:transparent!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr.gc-empty-row > td {
+    display:block!important;
+    width:100%!important;
+    padding:14px!important;
+    border:1px dashed #CBD5E1!important;
+    border-radius:8px!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap tr[hidden],
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap td[hidden] {
+    display:none!important;
+  }
+
+  /* Non-generated / older tables also stay within their containing card. */
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel .tablewrap:not(.gc-laptop-fit-tablewrap),
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card .tablewrap:not(.gc-laptop-fit-tablewrap) {
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    overflow:hidden!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel .tablewrap:not(.gc-laptop-fit-tablewrap) > table,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card .tablewrap:not(.gc-laptop-fit-tablewrap) > table {
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    table-layout:fixed!important;
+    white-space:normal!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel .tablewrap:not(.gc-laptop-fit-tablewrap) th,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel .tablewrap:not(.gc-laptop-fit-tablewrap) td,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card .tablewrap:not(.gc-laptop-fit-tablewrap) th,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card .tablewrap:not(.gc-laptop-fit-tablewrap) td {
+    min-width:0!important;
+    max-width:100%!important;
+    padding:7px 6px!important;
+    font-size:11px!important;
+    line-height:1.3!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    word-break:normal!important;
+    box-sizing:border-box!important;
+  }
+}
+@media screen and (min-width:651px) and (max-width:900px) {
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody {
+    grid-template-columns:minmax(0,1fr)!important;
+  }
+}
+</style>
+
 </body></html>`);
   printWindow.document.close();
   printWindow.focus();
@@ -3486,7 +4193,360 @@ h1,h2,h3,h4,#pageTitle,.head h2,.panel h3,.card h3{text-transform:uppercase!impo
    table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9px}
    th,td{padding:7px;border:1px solid #CBD5E1;text-align:left;vertical-align:top;overflow-wrap:anywhere}
    th{background:#E5E7EB}tr{break-inside:avoid}.brand{font-size:10px;font-weight:900;letter-spacing:2px}
-  </style></head><body><div class="brand">THE GRATEFUL COLLECTIVE</div><h1>${title}</h1><p>${rows.length} selected record(s) · Printed ${escapeHTML(new Date().toLocaleString())}</p><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></body></html>`);
+  </style></head><body><div class="brand">THE GRATEFUL COLLECTIVE</div><h1>${title}</h1><p>${rows.length} selected record(s) · Printed ${escapeHTML(new Date().toLocaleString())}</p><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table><style id="gc-laptop-contained-cards-v58">
+/* V58: contain every panel/table inside its card and make record actions compact.
+   Scoped only to detected laptop devices; phone/tablet layout is untouched. */
+@media screen and (min-width:651px) {
+  html[data-gc-device="laptop"] #app,
+  html[data-gc-device="laptop"] #app .layout,
+  html[data-gc-device="laptop"] #app .main,
+  html[data-gc-device="laptop"] #app .content,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) {
+    min-width:0!important;
+    max-width:100%!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-table-shell,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-report-analytics,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-related-panel {
+    min-width:0!important;
+    max-width:100%!important;
+    box-sizing:border-box!important;
+  }
+
+  /* Grid and flex descendants must be allowed to shrink instead of overlapping. */
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .grid2 > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .formgrid > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-report-analytics > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-dash-filter > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-quick-grid > * {
+    min-width:0!important;
+    max-width:100%!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel h1,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel h2,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel h3,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card h1,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card h2,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card h3,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .muted,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .description,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .empty,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .hint {
+    max-width:100%!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    word-break:normal!important;
+  }
+
+  /* Correct V57's full-width h3-adjacent button rule: controls stay compact. */
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel > h3 + button,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel > h3 + a,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel > h3 + .button {
+    display:inline-flex!important;
+    align-items:center!important;
+    justify-content:center!important;
+    width:auto!important;
+    min-width:0!important;
+    max-width:100%!important;
+    min-height:32px!important;
+    height:auto!important;
+    flex:0 1 auto!important;
+    padding:6px 10px!important;
+    margin:0 0 12px auto!important;
+    font-size:12px!important;
+    line-height:1.25!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    box-sizing:border-box!important;
+  }
+
+  /* Toolbars and action groups wrap cleanly and never push outside their card. */
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .bar,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .actions,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-panel-heading,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-table-tools,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-bulk-toolbar,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-report-tools,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-related-links,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-rent-schedule-actions,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-rental-row-actions {
+    min-width:0!important;
+    max-width:100%!important;
+    flex-wrap:wrap!important;
+    align-items:center!important;
+    gap:7px!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .bar > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .actions > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-table-tools > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-bulk-toolbar > * {
+    min-width:0!important;
+    max-width:100%!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel button,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card button,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .actions button,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .bar button {
+    max-width:100%!important;
+    min-width:0!important;
+    min-height:32px!important;
+    height:auto!important;
+    flex:0 1 auto!important;
+    padding:6px 9px!important;
+    font-size:12px!important;
+    line-height:1.25!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    box-sizing:border-box!important;
+  }
+
+  /* Convert each generated data row into a contained record card. Labels stay
+     visible, all values wrap, and action buttons occupy a compact final row. */
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-table-shell,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-table-shell .gc-laptop-fit-tablewrap,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap {
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    overflow:hidden!important;
+    padding:0!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table[data-gc-laptop-fit-table] {
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    margin:0!important;
+    table-layout:auto!important;
+    border:0!important;
+    border-spacing:0!important;
+    border-collapse:separate!important;
+    white-space:normal!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > thead,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > colgroup {
+    display:none!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody {
+    display:grid!important;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))!important;
+    align-items:stretch!important;
+    gap:12px!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    padding:1px!important;
+    margin:0!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) {
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    align-content:start!important;
+    align-items:start!important;
+    gap:0!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    margin:0!important;
+    padding:0!important;
+    border:1px solid #CBD5E1!important;
+    border-radius:10px!important;
+    background:#FFFFFF!important;
+    box-shadow:0 2px 7px rgba(15,35,60,.05)!important;
+    overflow:hidden!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td {
+    display:flex!important;
+    flex-direction:column!important;
+    align-items:flex-start!important;
+    justify-content:flex-start!important;
+    width:auto!important;
+    min-width:0!important;
+    max-width:100%!important;
+    min-height:0!important;
+    margin:0!important;
+    padding:8px 10px!important;
+    border:0!important;
+    border-bottom:1px solid #E8EDF3!important;
+    background:transparent!important;
+    font-size:12px!important;
+    line-height:1.35!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    word-break:normal!important;
+    vertical-align:top!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td::before {
+    content:attr(data-label)!important;
+    display:block!important;
+    width:100%!important;
+    margin:0 0 4px!important;
+    color:#64748B!important;
+    font-size:9.5px!important;
+    font-weight:800!important;
+    line-height:1.2!important;
+    letter-spacing:.035em!important;
+    text-transform:uppercase!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="actions"] {
+    grid-column:1/-1!important;
+    display:flex!important;
+    flex-direction:row!important;
+    flex-wrap:wrap!important;
+    align-items:center!important;
+    justify-content:flex-start!important;
+    gap:6px!important;
+    min-width:0!important;
+    max-width:100%!important;
+    padding:8px 10px!important;
+    border-top:1px solid #DCE4ED!important;
+    border-bottom:0!important;
+    background:#F8FAFC!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="actions"]::before {
+    flex:0 0 100%!important;
+    margin:0 0 2px!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="actions"] > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="actions"] .gc-rent-schedule-actions,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="actions"] .gc-rental-row-actions {
+    display:inline-flex!important;
+    flex:0 1 auto!important;
+    flex-direction:row!important;
+    flex-wrap:wrap!important;
+    align-items:center!important;
+    justify-content:flex-start!important;
+    gap:5px!important;
+    width:auto!important;
+    min-width:0!important;
+    max-width:100%!important;
+    margin:0!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="actions"] button {
+    display:inline-flex!important;
+    flex:0 1 auto!important;
+    align-items:center!important;
+    justify-content:center!important;
+    width:auto!important;
+    min-width:0!important;
+    max-width:100%!important;
+    min-height:28px!important;
+    height:auto!important;
+    margin:0!important;
+    padding:4px 7px!important;
+    border-radius:6px!important;
+    font-size:10.5px!important;
+    font-weight:750!important;
+    line-height:1.2!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="date"],
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="amount"] {
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr.gc-empty-row {
+    display:block!important;
+    grid-column:1/-1!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    border:0!important;
+    background:transparent!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr.gc-empty-row > td {
+    display:block!important;
+    width:100%!important;
+    padding:14px!important;
+    border:1px dashed #CBD5E1!important;
+    border-radius:8px!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap tr[hidden],
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap td[hidden] {
+    display:none!important;
+  }
+
+  /* Non-generated / older tables also stay within their containing card. */
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel .tablewrap:not(.gc-laptop-fit-tablewrap),
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card .tablewrap:not(.gc-laptop-fit-tablewrap) {
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    overflow:hidden!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel .tablewrap:not(.gc-laptop-fit-tablewrap) > table,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card .tablewrap:not(.gc-laptop-fit-tablewrap) > table {
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    table-layout:fixed!important;
+    white-space:normal!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel .tablewrap:not(.gc-laptop-fit-tablewrap) th,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel .tablewrap:not(.gc-laptop-fit-tablewrap) td,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card .tablewrap:not(.gc-laptop-fit-tablewrap) th,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card .tablewrap:not(.gc-laptop-fit-tablewrap) td {
+    min-width:0!important;
+    max-width:100%!important;
+    padding:7px 6px!important;
+    font-size:11px!important;
+    line-height:1.3!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    word-break:normal!important;
+    box-sizing:border-box!important;
+  }
+}
+@media screen and (min-width:651px) and (max-width:900px) {
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody {
+    grid-template-columns:minmax(0,1fr)!important;
+  }
+}
+</style>
+
+</body></html>`);
   popup.document.close();
   popup.focus();
   setTimeout(()=>{try{popup.print()}catch(_){}},300);
@@ -6499,6 +7559,433 @@ html[data-gc-device="laptop"] #app button {touch-action:auto}
   html[data-gc-device="laptop"] #app .tablewrap td,
   html[data-gc-device="laptop"] #app .gc-table-shell th,
   html[data-gc-device="laptop"] #app .gc-table-shell td {padding:8px 6px!important}
+}
+</style>
+
+<style id="gc-laptop-contained-cards-v58">
+/* V58: contain every panel/table inside its card and make record actions compact.
+   Scoped only to detected laptop devices; phone/tablet layout is untouched. */
+@media screen and (min-width:651px) {
+  html[data-gc-device="laptop"] #app,
+  html[data-gc-device="laptop"] #app .layout,
+  html[data-gc-device="laptop"] #app .main,
+  html[data-gc-device="laptop"] #app .content,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) {
+    min-width:0!important;
+    max-width:100%!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-table-shell,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-report-analytics,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-related-panel {
+    min-width:0!important;
+    max-width:100%!important;
+    box-sizing:border-box!important;
+  }
+
+  /* Grid and flex descendants must be allowed to shrink instead of overlapping. */
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .grid2 > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .formgrid > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-report-analytics > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-dash-filter > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-quick-grid > * {
+    min-width:0!important;
+    max-width:100%!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel h1,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel h2,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel h3,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card h1,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card h2,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card h3,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .muted,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .description,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .empty,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .hint {
+    max-width:100%!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    word-break:normal!important;
+  }
+
+  /* Correct V57's full-width h3-adjacent button rule: controls stay compact. */
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel > h3 + button,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel > h3 + a,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel > h3 + .button {
+    display:inline-flex!important;
+    align-items:center!important;
+    justify-content:center!important;
+    width:auto!important;
+    min-width:0!important;
+    max-width:100%!important;
+    min-height:32px!important;
+    height:auto!important;
+    flex:0 1 auto!important;
+    padding:6px 10px!important;
+    margin:0 0 12px auto!important;
+    font-size:12px!important;
+    line-height:1.25!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    box-sizing:border-box!important;
+  }
+
+  /* Toolbars and action groups wrap cleanly and never push outside their card. */
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .bar,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .actions,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-panel-heading,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-table-tools,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-bulk-toolbar,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-report-tools,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-related-links,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-rent-schedule-actions,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-rental-row-actions {
+    min-width:0!important;
+    max-width:100%!important;
+    flex-wrap:wrap!important;
+    align-items:center!important;
+    gap:7px!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .bar > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .actions > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-table-tools > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-bulk-toolbar > * {
+    min-width:0!important;
+    max-width:100%!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel button,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card button,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .actions button,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .bar button {
+    max-width:100%!important;
+    min-width:0!important;
+    min-height:32px!important;
+    height:auto!important;
+    flex:0 1 auto!important;
+    padding:6px 9px!important;
+    font-size:12px!important;
+    line-height:1.25!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    box-sizing:border-box!important;
+  }
+
+  /* Convert each generated data row into a contained record card. Labels stay
+     visible, all values wrap, and action buttons occupy a compact final row. */
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-table-shell,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .page > .panel > .tablewrap,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel > .tablewrap {
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    overflow:hidden!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-table-shell .gc-laptop-fit-tablewrap,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap {
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    overflow:hidden!important;
+    padding:0!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table[data-gc-laptop-fit-table] {
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    margin:0!important;
+    table-layout:auto!important;
+    border:0!important;
+    border-spacing:0!important;
+    border-collapse:separate!important;
+    white-space:normal!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > thead,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > colgroup {
+    display:none!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody {
+    display:grid!important;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))!important;
+    align-items:stretch!important;
+    gap:12px!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    padding:1px!important;
+    margin:0!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) {
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    align-content:start!important;
+    align-items:start!important;
+    gap:0!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    margin:0!important;
+    padding:0!important;
+    border:1px solid #CBD5E1!important;
+    border-radius:10px!important;
+    background:#FFFFFF!important;
+    box-shadow:0 2px 7px rgba(15,35,60,.05)!important;
+    overflow:hidden!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td {
+    display:flex!important;
+    flex-direction:column!important;
+    align-items:flex-start!important;
+    justify-content:flex-start!important;
+    width:auto!important;
+    min-width:0!important;
+    max-width:100%!important;
+    min-height:0!important;
+    margin:0!important;
+    padding:8px 10px!important;
+    border:0!important;
+    border-bottom:1px solid #E8EDF3!important;
+    background:transparent!important;
+    font-size:12px!important;
+    line-height:1.35!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    word-break:normal!important;
+    vertical-align:top!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td::before {
+    content:attr(data-label)!important;
+    display:block!important;
+    width:100%!important;
+    margin:0 0 4px!important;
+    color:#64748B!important;
+    font-size:9.5px!important;
+    font-weight:800!important;
+    line-height:1.2!important;
+    letter-spacing:.035em!important;
+    text-transform:uppercase!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="actions"] {
+    grid-column:1/-1!important;
+    display:flex!important;
+    flex-direction:row!important;
+    flex-wrap:wrap!important;
+    align-items:center!important;
+    justify-content:flex-start!important;
+    gap:6px!important;
+    min-width:0!important;
+    max-width:100%!important;
+    padding:8px 10px!important;
+    border-top:1px solid #DCE4ED!important;
+    border-bottom:0!important;
+    background:#F8FAFC!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="actions"]::before {
+    flex:0 0 100%!important;
+    margin:0 0 2px!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="actions"] > *,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="actions"] .gc-rent-schedule-actions,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="actions"] .gc-rental-row-actions {
+    display:inline-flex!important;
+    flex:0 1 auto!important;
+    flex-direction:row!important;
+    flex-wrap:wrap!important;
+    align-items:center!important;
+    justify-content:flex-start!important;
+    gap:5px!important;
+    width:auto!important;
+    min-width:0!important;
+    max-width:100%!important;
+    margin:0!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="actions"] button {
+    display:inline-flex!important;
+    flex:0 1 auto!important;
+    align-items:center!important;
+    justify-content:center!important;
+    width:auto!important;
+    min-width:0!important;
+    max-width:100%!important;
+    min-height:28px!important;
+    height:auto!important;
+    margin:0!important;
+    padding:4px 7px!important;
+    border-radius:6px!important;
+    font-size:10.5px!important;
+    font-weight:750!important;
+    line-height:1.2!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="date"],
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="amount"] {
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr.gc-empty-row {
+    display:block!important;
+    grid-column:1/-1!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    border:0!important;
+    background:transparent!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr.gc-empty-row > td {
+    display:block!important;
+    width:100%!important;
+    padding:14px!important;
+    border:1px dashed #CBD5E1!important;
+    border-radius:8px!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap tr[hidden],
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap td[hidden] {
+    display:none!important;
+  }
+
+  /* Non-generated / older tables also stay within their containing card. */
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel .tablewrap:not(.gc-laptop-fit-tablewrap),
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card .tablewrap:not(.gc-laptop-fit-tablewrap) {
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    overflow:hidden!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel .tablewrap:not(.gc-laptop-fit-tablewrap) > table,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card .tablewrap:not(.gc-laptop-fit-tablewrap) > table {
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    table-layout:fixed!important;
+    white-space:normal!important;
+    box-sizing:border-box!important;
+  }
+
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel .tablewrap:not(.gc-laptop-fit-tablewrap) th,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel .tablewrap:not(.gc-laptop-fit-tablewrap) td,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card .tablewrap:not(.gc-laptop-fit-tablewrap) th,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card .tablewrap:not(.gc-laptop-fit-tablewrap) td {
+    min-width:0!important;
+    max-width:100%!important;
+    padding:7px 6px!important;
+    font-size:11px!important;
+    line-height:1.3!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    word-break:normal!important;
+    box-sizing:border-box!important;
+  }
+}
+@media screen and (min-width:651px) and (max-width:900px) {
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody {
+    grid-template-columns:minmax(0,1fr)!important;
+  }
+}
+</style>
+
+
+<style id="gc-laptop-table-column-spacing-v59">
+/* The badge has display:grid when populated; respect the hidden state explicitly. */
+.gc-notification-badge[hidden] { display:none!important; }
+@media screen and (min-width:651px) {
+  /* Data-rich columns span the whole record card; short fields remain paired. */
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) {
+    grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)!important;
+    column-gap:18px!important;
+    row-gap:2px!important;
+    padding:2px 8px!important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td {
+    min-width:0!important;
+    max-width:100%!important;
+    padding:10px 12px!important;
+    line-height:1.42!important;
+    border-bottom:1px solid #E7EDF4!important;
+    overflow-wrap:anywhere!important;
+    word-break:normal!important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="description"],
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="notes"] {
+    grid-column:1/-1!important;
+    width:100%!important;
+    padding-left:12px!important;
+    padding-right:12px!important;
+    background:#FBFCFE!important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="description"]::before,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="notes"]::before {
+    margin-bottom:6px!important;
+    font-size:10px!important;
+    letter-spacing:.055em!important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="amount"] {
+    font-variant-numeric:tabular-nums!important;
+    white-space:normal!important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td[data-gc-col-role="actions"] {
+    grid-column:1/-1!important;
+    margin-top:2px!important;
+    padding:9px 12px!important;
+    gap:7px!important;
+  }
+  /* Traditional tables used by a few cards receive the same breathing room. */
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel .tablewrap:not(.gc-laptop-fit-tablewrap) th,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .panel .tablewrap:not(.gc-laptop-fit-tablewrap) td,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card .tablewrap:not(.gc-laptop-fit-tablewrap) th,
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .card .tablewrap:not(.gc-laptop-fit-tablewrap) td {
+    padding:9px 12px!important;
+    line-height:1.4!important;
+  }
+}
+@media screen and (min-width:651px) and (max-width:900px) {
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) {
+    grid-template-columns:minmax(0,1fr)!important;
+    column-gap:0!important;
+  }
+  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td {
+    grid-column:1/-1!important;
+  }
 }
 </style>
 
