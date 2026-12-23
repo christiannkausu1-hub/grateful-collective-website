@@ -1,5 +1,5 @@
 /* THE GRATEFUL COLLECTIVE: network-first worker; it never forces a page reload. */
-const GC_CACHE = 'grateful-collective-shell-v19-page-switch-visibility-fix';
+const GC_CACHE = 'grateful-collective-shell-v20-desktop-workspace-redesign';
 const GC_ASSETS = ['./index.html', './manifest.webmanifest', './gc-192.png', './gc-512.png'];
 
 self.addEventListener('install', event => {
