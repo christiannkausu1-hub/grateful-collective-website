@@ -1083,6 +1083,59 @@ html[data-gc-device="laptop"] #app .school-collapsible-body[hidden] {display:non
   html[data-gc-device="laptop"] #app .page:not(.hidden)>.gc-report-analytics {grid-column:1/-1!important}
 }
 </style>
+
+
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+<style id="gc-global-inter-typography-v53">
+/* One consistent type family throughout THE GRATEFUL COLLECTIVE. */
+:root {
+  --gc-font-family: "Inter", "Segoe UI", Roboto, Arial, sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+html, body, body * {
+  font-family: var(--gc-font-family) !important;
+}
+body {
+  font-size: 15px;
+  line-height: 1.55;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+/* Consistent uppercase hierarchy for all titles and section headings. */
+h1, h2, h3, h4, h5, h6,
+.top h1, .head h2, .panel h3, .card h3,
+.navgroup-title, .statlabel, legend, label, th,
+.section-title, .page-title, .panel-title, .card-title {
+  text-transform: uppercase !important;
+  letter-spacing: .045em;
+  line-height: 1.35;
+}
+h1, .top h1 { font-weight: 800; }
+h2, .head h2 { font-weight: 750; }
+h3, h4, h5, h6, .panel h3, .card h3 { font-weight: 700; }
+label, legend, th, .navgroup-title, .statlabel { font-weight: 650; }
+button, input, select, textarea {
+  font-family: var(--gc-font-family) !important;
+}
+button { font-weight: 600; letter-spacing: .01em; }
+input, select, textarea { font-weight: 400; }
+table, th, td { font-variant-numeric: tabular-nums; }
+.statvalue, .amount, .money, .balance, .currency, .numeric, td[data-numeric="true"] {
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -.015em;
+}
+/* Keep data readable; only headings are forced to uppercase. */
+p, td, .muted, .small, .hint, .description, .record-description {
+  text-transform: none;
+}
+</style>
 </head><body>
 <section id="auth"><div class="authbox"><div class="logo"><span class="gc-mark"><img alt="GC — real estate, commerce and community" src="gc-business-logo.png"/></span> THE GRATEFUL <span>COLLECTIVE</span></div><h2 id="authTitle">Sign in to your accounts</h2><p class="muted" id="authHelp">Use your authorized email and password.</p>
 <form id="authForm"><label>Email address</label><input autocomplete="username" id="email" placeholder="you@example.com" required="" type="email"/><label>Password</label><input autocomplete="current-password" id="password" minlength="8" placeholder="At least 8 characters" required="" type="password"/><label style="display:flex;align-items:center;gap:8px;margin:8px 0"><input id="showLoginPassword" style="width:auto;min-height:0" type="checkbox"/> SHOW PASSWORD</label><button class="primary" id="authSubmit">Sign in</button></form>
@@ -1148,7 +1201,7 @@ html[data-gc-device="laptop"] #app .school-collapsible-body[hidden] {display:non
 <section class="page gc-dashboard-desktop-layout" id="page-dashboard"><div class="head"><div><h2>Company financial overview</h2><p>Grateful Collective company accounts across school operations, rentals, shops, payroll and expenses.</p></div></div>
 <div class="gc-dashboard-tools panel"><div class="gc-dash-filter"><div><label for="gcDashPeriod">Dashboard period</label><select id="gcDashPeriod"><option value="all">All recorded time</option><option value="month">This month</option><option value="term">This term (manual date range)</option><option value="year">This year</option><option value="custom">Custom date range</option></select></div><div><label for="gcDashFrom">From</label><input id="gcDashFrom" type="date"/></div><div><label for="gcDashTo">To</label><input id="gcDashTo" type="date"/></div><button class="primary" id="gcDashApply" type="button">Apply dates</button></div><p class="small muted">Financial cards and trend visuals use recorded transactions for the selected period. Outstanding balances are shown separately and are not counted as cash received.</p></div>
 <div class="gc-dashboard-extra cards"><div class="card"><div class="statlabel">LEFT TO PAY</div><div class="statvalue" id="gcDashLeftToPay">K0.00</div><div class="small muted">Unpaid payroll only</div></div><div class="card"><div class="statlabel">OUTSTANDING SCHOOL FEES</div><div class="statvalue" id="gcDashOutstanding">K0.00</div><div class="small muted">Where fee schedules and payments are available</div></div><div class="card"><div class="statlabel">OUTSTANDING RENT</div><div class="statvalue" id="gcDashRentOutstanding">K0.00</div><div class="small muted">Calculated from rental periods and payments</div></div></div>
-<div class="panel gc-quick-actions"><h3>Quick actions</h3><div class="gc-quick-grid"><button data-gc-quick="pupils" type="button">＋ Add pupil</button><button data-gc-quick="payment" type="button">＋ Record payment</button><button data-gc-quick="expense" type="button">＋ Record expense</button><button data-gc-quick="reports" type="button">▤ View reports</button></div></div>
+
 <div class="panel gc-dashboard-chart-panel"><div class="gc-panel-heading"><div><h3>Financial performance</h3><p class="small muted">Monthly recorded income and expenses; use the period filter above to focus the dashboard.</p></div></div><div aria-label="Monthly income and expenses chart" class="gc-dash-chart" id="gcDashChart"></div><div class="gc-chart-legend"><span><i class="gc-legend-income"></i>Positives</span><span><i class="gc-legend-expense"></i>Negatives</span></div></div>
 <div class="panel gc-attention-panel gc-dashboard-attention-panel"><h3>Items needing attention</h3><div class="gc-attention-list" id="gcDashAttention"><p class="muted small">Dashboard alerts will appear here when records are loaded.</p></div></div>
 <div class="cards gc-dashboard-financial-summary"><div class="card"><div class="statlabel">TOTAL POSITIVES</div><div class="statvalue" id="income">K0.00</div><div class="small muted">All company money received</div></div><div class="card"><div class="statlabel">TOTAL NEGATIVES</div><div class="statvalue" id="expenses">K0.00</div><div class="small muted">All company money spent or paid</div></div><div class="card"><div class="statlabel">NET BALANCE</div><div class="statvalue" id="net">K0.00</div><div class="small muted">Total positives minus total negatives</div></div></div>
@@ -1678,7 +1731,7 @@ button:disabled{opacity:.58;cursor:not-allowed}
   renderAttention();
  }
  window.gcRefreshDashboardFinancials=renderDashExtras;
- document.addEventListener('DOMContentLoaded',()=>{if(!$('gcDashPeriod'))return;$('gcDashFrom').value='';$('gcDashTo').value='';$('gcDashPeriod').value='all';$('gcDashPeriod').addEventListener('change',()=>{const custom=['custom','term'].includes($('gcDashPeriod').value);$('gcDashFrom').disabled=$('gcDashTo').disabled=!custom;if(!custom)applyRange()});$('gcDashApply').addEventListener('click',applyRange);$('gcDashFrom').disabled=$('gcDashTo').disabled=true;document.querySelectorAll('[data-gc-quick]').forEach(b=>b.addEventListener('click',()=>{const a=b.dataset.gcQuick;if(a==='pupils')page('pupils');else if(a==='reports')page('reports');else if(a==='expense'){page('school-expenses').then(()=>setTimeout(()=> $('newSchoolExpense')?.click(),0))}else if(a==='payment')page('lunch')}));document.addEventListener('click',e=>{const b=e.target.closest('[data-gc-attend]');if(b)page(b.dataset.gcAttend)});const oldRender=window.render;if(typeof oldRender==='function'){window.render=function(...args){const result=oldRender.apply(this,args);renderDashExtras();return result}}const oldLoad=window.loadRecords;if(typeof oldLoad==='function'){window.loadRecords=async function(...args){const result=await oldLoad.apply(this,args);renderDashExtras();return result}}});
+ document.addEventListener('DOMContentLoaded',()=>{if(!$('gcDashPeriod'))return;$('gcDashFrom').value='';$('gcDashTo').value='';$('gcDashPeriod').value='all';$('gcDashPeriod').addEventListener('change',()=>{const custom=['custom','term'].includes($('gcDashPeriod').value);$('gcDashFrom').disabled=$('gcDashTo').disabled=!custom;if(!custom)applyRange()});$('gcDashApply').addEventListener('click',applyRange);$('gcDashFrom').disabled=$('gcDashTo').disabled=true;document.addEventListener('click',e=>{const b=e.target.closest('[data-gc-attend]');if(b)page(b.dataset.gcAttend)});const oldRender=window.render;if(typeof oldRender==='function'){window.render=function(...args){const result=oldRender.apply(this,args);renderDashExtras();return result}}const oldLoad=window.loadRecords;if(typeof oldLoad==='function'){window.loadRecords=async function(...args){const result=await oldLoad.apply(this,args);renderDashExtras();return result}}});
  // Functions are also called after login/page transitions; safe no-op until data exists.
  const wait=()=>{if($('gcDashChart'))renderDashExtras()};setTimeout(wait,0);
 })();
@@ -1936,7 +1989,25 @@ function gcRenderShopAdvanced(){
  const saleProduct=$('gcSaleProduct'),old=saleProduct.value;saleProduct.innerHTML='<option value="">Choose product</option>'+gcProducts.filter(p=>p.is_active!==false&&p.shop===$('gcSaleShop').value&&Number(p.quantity)>0).map(p=>`<option value="${p.id}">${esc(p.product_name)} (stock ${p.quantity})</option>`).join('');if(gcProducts.some(p=>String(p.id)===old&&p.is_active!==false&&p.shop===$('gcSaleShop').value))saleProduct.value=old;gcSalePriceUpdate();
 }
 function gcSalePriceUpdate(){const p=gcProducts.find(x=>String(x.id)===$('gcSaleProduct')?.value);if(!p){if($('gcSalePreview'))$('gcSalePreview').textContent='Select a product to calculate the receipt total.';return}if(!$('gcSalePrice').dataset.manual)$('gcSalePrice').value=Number(p.selling_price).toFixed(2);const subtotal=Number($('gcSaleQty').value||0)*Number($('gcSalePrice').value||0),discount=Number($('gcSaleDiscount').value||0);$('gcSalePreview').textContent=`Available stock: ${p.quantity} · Subtotal: ${money(subtotal)} · Discount: ${money(discount)} · Total due: ${money(Math.max(0,subtotal-discount))}`;if(!$('gcSalePaid').dataset.manual)$('gcSalePaid').value=$('gcSaleMethod').value==='Credit'?'0':Math.max(0,subtotal-discount).toFixed(2)}
-window.gcPrintReceipt=id=>{const sale=gcShopSales.find(x=>String(x.id)===String(id));if(!sale)return;const win=window.open('','_blank','width=500,height=700');if(!win){appAlert('Allow pop-ups to print the receipt.');return}win.document.open();win.document.write('<!doctype html><html><head><meta charset="utf-8"><title>THE GRATEFUL COLLECTIVE RECEIPT</title><style>body{font:14px Arial;padding:12px;color:#0F172A}h2,h3{text-align:center;text-transform:uppercase}@media print{button{display:none}}</style></head><body>'+gcShopReceipt(sale)+'<button type="button" onclick="window.focus();window.print()">Print receipt</button>\n</body></html>');win.document.close();win.focus()};window.gcCancelSale=async id=>{if(window.gcCancellingSale)return;window.gcCancellingSale=true;try{const sale=gcShopSales.find(x=>String(x.id)===String(id));if(!sale||sale.status!=='COMPLETED')return;if(!await themedConfirm('Cancel this sale, restore its stock and record any refund?'))return;const suggested=['Cash','Bank','Airtel Money','MTN MoMo','Other'].includes(sale.payment_method)?sale.payment_method:'Other';const refundMethod=prompt('Refund channel (Cash, Bank, Airtel Money, MTN MoMo or Other). Leave blank to preserve each original payment channel:',suggested);if(refundMethod===null)return;if(refundMethod!==''&&!['Cash','Bank','Airtel Money','MTN MoMo','Other'].includes(refundMethod)){appAlert('Choose a valid refund channel or leave blank to preserve original channels.');return}const reason=prompt('Reason for cancellation (required):','');if(reason===null)return;if(!reason.trim()){appAlert('Enter a cancellation reason.');return}const {data,error}=await sb.rpc('gc_cancel_shop_sale',{p_sale_id:Number(id),p_refund_date:today,p_refund_method:refundMethod||null,p_reason:reason.trim()});if(error){appAlert('Sale cancellation was not completed: '+error.message+'. No partial cancellation should be committed.');return}try{await gcLoadExtra();await gcLoadShopAdvanced();gcRenderExtra();gcRenderShopAdvanced();toast('Sale cancelled; stock and refund accounting updated')}catch(refreshError){appAlert('Sale cancellation was completed, but the screen could not refresh: '+refreshError.message+'. Do not cancel it again; refresh the page.')}}finally{window.gcCancellingSale=false}};
+window.gcPrintReceipt=id=>{
+ const sale=gcShopSales.find(x=>String(x.id)===String(id));
+ if(!sale)return;
+ const win=window.open('','_blank','width=620,height=760');
+ if(!win){appAlert('Allow pop-ups to print the receipt.');return}
+ win.document.open();
+ win.document.write(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>THE GRATEFUL COLLECTIVE RECEIPT</title><style>
+ body{font:14px Arial,sans-serif;padding:18px;color:#0F172A;max-width:760px;margin:0 auto}
+ h2,h3{text-align:center;text-transform:uppercase}
+ table{width:100%;border-collapse:collapse;table-layout:fixed}
+ th,td{padding:7px;border-bottom:1px solid #dbe3ee;text-align:left;overflow-wrap:anywhere}
+ .print-actions{display:flex;justify-content:center;margin:18px 0}
+ button{padding:9px 16px;border:0;border-radius:7px;background:#003366;color:#fff;font-weight:700;cursor:pointer}
+ @media print{.print-actions{display:none}body{padding:0}}
+ </style></head><body>${gcShopReceipt(sale)}<div class="print-actions"><button type="button" onclick="window.focus();window.print()">PRINT RECEIPT</button></div></body></html>`);
+ win.document.close();
+ win.focus();
+};
+window.gcCancelSale=async id=>{if(window.gcCancellingSale)return;window.gcCancellingSale=true;try{const sale=gcShopSales.find(x=>String(x.id)===String(id));if(!sale||sale.status!=='COMPLETED')return;if(!await themedConfirm('Cancel this sale, restore its stock and record any refund?'))return;const suggested=['Cash','Bank','Airtel Money','MTN MoMo','Other'].includes(sale.payment_method)?sale.payment_method:'Other';const refundMethod=prompt('Refund channel (Cash, Bank, Airtel Money, MTN MoMo or Other). Leave blank to preserve each original payment channel:',suggested);if(refundMethod===null)return;if(refundMethod!==''&&!['Cash','Bank','Airtel Money','MTN MoMo','Other'].includes(refundMethod)){appAlert('Choose a valid refund channel or leave blank to preserve original channels.');return}const reason=prompt('Reason for cancellation (required):','');if(reason===null)return;if(!reason.trim()){appAlert('Enter a cancellation reason.');return}const {data,error}=await sb.rpc('gc_cancel_shop_sale',{p_sale_id:Number(id),p_refund_date:today,p_refund_method:refundMethod||null,p_reason:reason.trim()});if(error){appAlert('Sale cancellation was not completed: '+error.message+'. No partial cancellation should be committed.');return}try{await gcLoadExtra();await gcLoadShopAdvanced();gcRenderExtra();gcRenderShopAdvanced();toast('Sale cancelled; stock and refund accounting updated')}catch(refreshError){appAlert('Sale cancellation was completed, but the screen could not refresh: '+refreshError.message+'. Do not cancel it again; refresh the page.')}}finally{window.gcCancellingSale=false}};
 $('gcStockSearch').addEventListener('input',gcRenderExtra);$('gcStockShopFilter').addEventListener('change',gcRenderExtra);$('gcStockStatusFilter').addEventListener('change',gcRenderExtra);$('gcMovementFrom').addEventListener('change',gcRenderExtra);$('gcMovementTo').addEventListener('change',gcRenderExtra);$('gcMovementFilterReset').onclick=()=>{$('gcMovementFrom').value='';$('gcMovementTo').value='';gcRenderExtra()};$('gcStockExport').onclick=()=>download('grateful-collective-stock.csv',[['Shop','Product','Code','Barcode','Category','Supplier','Quantity','Reorder level','Unit cost','Selling price','Stock value'],...gcProducts.map(p=>[p.shop,p.product_name,p.product_code,p.barcode,p.category,p.supplier_name,p.quantity,p.reorder_level,p.unit_cost,p.selling_price,Number(p.quantity)*Number(p.unit_cost)])]);
 ['gcSaleProduct','gcSaleShop','gcSaleQty','gcSaleDiscount','gcSaleMethod'].forEach(id=>$(id).addEventListener(id==='gcSaleShop'||id==='gcSaleProduct'?'change':'input',()=>{if(id==='gcSaleShop'){ $('gcSaleProduct').value='';$('gcSalePrice').dataset.manual='';gcRenderShopAdvanced()}if(id==='gcSaleProduct')$('gcSalePrice').dataset.manual='';if(id==='gcSaleMethod')$('gcSalePaid').dataset.manual='';gcSalePriceUpdate()}));$('gcSalePrice').addEventListener('input',()=>{$('gcSalePrice').dataset.manual='1';gcSalePriceUpdate()});$('gcSalePaid').addEventListener('input',()=>$('gcSalePaid').dataset.manual='1');$('gcSalesSearch').addEventListener('input',gcRenderShopAdvanced);$('gcSalesShopFilter').addEventListener('change',gcRenderShopAdvanced);
 $('gcSaleForm').addEventListener('submit',async e=>{e.preventDefault();const submit=e.submitter||$('gcSaleForm').querySelector('button[type=submit],button:not([type])');if(submit?.dataset.busy==='1')return;if(submit){submit.dataset.busy='1';submit.disabled=true}try{const p=gcProducts.find(x=>String(x.id)===$('gcSaleProduct').value),qty=Number($('gcSaleQty').value),price=Number($('gcSalePrice').value),discount=Number($('gcSaleDiscount').value||0),subtotal=qty*price,total=Math.max(0,subtotal-discount),paid=Number($('gcSalePaid').value||0),method=$('gcSaleMethod').value,cname=$('gcSaleCustomer').value.trim(),phone=$('gcSalePhone').value.trim();if(!p||p.shop!==$('gcSaleShop').value||qty<=0||price<0||discount<0||discount>subtotal||paid<0||paid>total){appAlert('Check product, quantity, price, discount and amount received.');return}if(method==='Credit'&&(!cname||!phone)){appAlert('For a credit sale, enter the customer name and phone.');return}if(method==='Credit'&&paid!==0){appAlert('For a credit sale, record the initial amount as zero. Record later payments in Credit Payments so each payment channel is tracked.');return}if(method!=='Credit'&&paid!==total){appAlert('For Cash, Bank, Airtel Money, MTN MoMo or Other, the full sale total must be received. Choose Credit for an unpaid sale.');return}const receipt='GC-'+p.shop.replace(/[^A-Z]/g,'').slice(0,3)+'-'+(crypto.randomUUID?crypto.randomUUID().replace(/-/g,'').slice(0,16):Math.random().toString(36).slice(2,18).toUpperCase());const {data:saleId,error}=await sb.rpc('gc_record_shop_sale',{p_product_id:Number(p.id),p_quantity:qty,p_unit_price:price,p_discount:discount,p_amount_paid:paid,p_payment_method:method,p_sale_date:$('gcSaleDate').value,p_customer_name:cname||null,p_customer_phone:phone||null,p_notes:$('gcSaleNotes').value.trim()||null,p_receipt_number:receipt});if(error){appAlert('Sale was not recorded: '+error.message+'. Apply GC_SHOPS_ATOMIC_OPERATIONS.sql in Supabase first.');return}try{await gcLoadExtra();await gcLoadShopAdvanced();gcRenderExtra();gcRenderShopAdvanced()}catch(refreshError){appAlert('Sale was saved successfully, but the screen could not refresh: '+refreshError.message+'. Do not submit the sale again; refresh the page.');return}const saved=gcShopSales.find(x=>String(x.id)===String(saleId));if(saved){$('gcReceiptPreview').innerHTML=gcShopReceipt(saved)+'<div class="actions"><button type="button" class="primary" onclick="gcPrintReceipt('+saved.id+')">Print receipt</button></div>';$('gcReceiptPreview').classList.remove('hidden')}e.target.reset();$('gcSaleDate').value=today;$('gcSaleQty').value='1';$('gcSaleDiscount').value='0';$('gcSalePaid').value='0';$('gcSalePrice').dataset.manual='';$('gcSalePaid').dataset.manual='';gcSalePriceUpdate();toast('Sale recorded; stock and accounting updated')}finally{if(submit){submit.dataset.busy='';submit.disabled=false}}});
@@ -2791,7 +2862,8 @@ h1,h2,h3,h4,#pageTitle,.head h2,.panel h3,.card h3{text-transform:uppercase!impo
    @media print{body{padding:0}}
   </style>`;
   printWindow.document.open();
-  printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${title}</title>${style}</head><body><div class="brand">THE GRATEFUL COLLECTIVE</div><h1>${title}</h1><p>${rows} record(s) shown · Printed ${escapeHTML(new Date().toLocaleString())}</p>${clone.outerHTML}<div class="footer">THE GRATEFUL COLLECTIVE · Confidential business records</div></body></html>`);
+  printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${title}</title>${style}</head><body><div class="brand">THE GRATEFUL COLLECTIVE</div><h1>${title}</h1><p>${rows} record(s) shown · Printed ${escapeHTML(new Date().toLocaleString())}</p>${clone.outerHTML}<div class="footer">THE GRATEFUL COLLECTIVE · Confidential business records</div>
+</body></html>`);
   printWindow.document.close();
   printWindow.focus();
   setTimeout(()=>{try{printWindow.print()}catch(_){}},350);
@@ -3190,7 +3262,18 @@ h1,h2,h3,h4,#pageTitle,.head h2,.panel h3,.card h3{text-transform:uppercase!impo
   const head=columns.map(c=>'<th>'+escapeHTML(c.label)+'</th>').join('');
   const body=matrix.map(values=>'<tr>'+values.map(v=>'<td>'+escapeHTML(v)+'</td>').join('')+'</tr>').join('');
   const title=escapeHTML(pageTitle+' — Selected records');
-  popup.document.open();popup.document.write('<!doctype html><html><head><meta charset="utf-8"><title>'+title+'</title><style>@page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{font:11px Arial,sans-serif;color:#111827;padding:20px}h1{font-size:18px;color:#0F172A}p{color:#64748B;font-size:10px}table{width:100%;border-collapse:collapse;font-size:9px}th,td{padding:7px;border:1px solid #CBD5E1;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#E5E7EB}tr{break-inside:avoid}.brand{font-size:10px;font-weight:900;letter-spacing:2px}</style></head><body><div class="brand">THE GRATEFUL COLLECTIVE</div><h1>'+title+'</h1><p>'+rows.length+' selected record(s) · Printed '+escapeHTML(new Date().toLocaleString())+'</p><table><thead><tr>'+head+'</tr></thead><tbody>'+body+'</tbody></table></body></html>');popup.document.close();popup.focus();setTimeout(()=>{try{popup.print()}catch(_){}},300);
+  popup.document.open();
+  popup.document.write(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>
+   @page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}
+   body{font:11px Arial,sans-serif;color:#111827;padding:20px}
+   h1{font-size:18px;color:#0F172A}p{color:#64748B;font-size:10px}
+   table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9px}
+   th,td{padding:7px;border:1px solid #CBD5E1;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+   th{background:#E5E7EB}tr{break-inside:avoid}.brand{font-size:10px;font-weight:900;letter-spacing:2px}
+  </style></head><body><div class="brand">THE GRATEFUL COLLECTIVE</div><h1>${title}</h1><p>${rows.length} selected record(s) · Printed ${escapeHTML(new Date().toLocaleString())}</p><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></body></html>`);
+  popup.document.close();
+  popup.focus();
+  setTimeout(()=>{try{popup.print()}catch(_){}},300);
  }
  function updateReview(table,mark){
   const rows=selectedRows(table);if(!rows.length)return;const set=reviewSet(table);
@@ -5862,6 +5945,219 @@ html[data-gc-device="laptop"] #app button {touch-action:auto}
  html[data-gc-device="laptop"] #app .page:not(.hidden) .gc-table-shell td[data-gc-col-role="actions"] button {
    padding:5px 6px!important;font-size:10px!important;
  }
+}
+</style>
+<style id="gc-single-quick-actions-dashboard-grid-v47">
+/* Keep one persistent Quick Actions toolbar. Dashboard rows are compacted
+   after removing the redundant dashboard card; responsive pairs never overlap. */
+@media screen and (min-width:1101px) {
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) {grid-template-columns:repeat(12,minmax(0,1fr))!important;align-items:start!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .head {grid-row:1!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-tools {grid-row:2!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-extra {grid-row:3!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-financial-summary {grid-row:4!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-chart-panel {grid-row:5!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-attention-panel {grid-row:6!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-money-panel {grid-row:7!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-reconcile-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-transfer-panel {grid-row:8!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-arrears-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-totals-panel {grid-row:9!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-audit-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-recent-panel {grid-row:10!important}
+}
+@media screen and (min-width:951px) and (max-width:1100px) {
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) {grid-template-columns:repeat(6,minmax(0,1fr))!important;align-items:start!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .head {grid-row:1!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-tools {grid-row:2!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-extra {grid-row:3!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-financial-summary {grid-row:4!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-chart-panel {grid-row:5!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-attention-panel {grid-row:6!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-money-panel {grid-row:7!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-reconcile-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-transfer-panel {grid-row:8!important;grid-column:span 3!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-arrears-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-totals-panel {grid-row:9!important;grid-column:span 3!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-audit-panel {grid-row:10!important;grid-column:span 2!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-recent-panel {grid-row:10!important;grid-column:span 4!important}
+}
+@media screen and (min-width:651px) and (max-width:950px) {
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) {grid-template-columns:repeat(6,minmax(0,1fr))!important;align-items:start!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .head {grid-row:1!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-tools {grid-row:2!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-extra {grid-row:3!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-financial-summary {grid-row:4!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-chart-panel {grid-row:5!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-attention-panel {grid-row:6!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-money-panel {grid-row:7!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-reconcile-panel {grid-row:8!important;grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-transfer-panel {grid-row:9!important;grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-arrears-panel {grid-row:10!important;grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-totals-panel {grid-row:11!important;grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-audit-panel {grid-row:12!important;grid-column:1/-1!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-recent-panel {grid-row:13!important;grid-column:1/-1!important}
+}
+</style>
+
+
+
+
+<style id="gc-laptop-content-flow-v49">
+/* LAPTOP: use one intentional content flow for dense operational sections.
+   Worker register and Teacher NAPSA details must never occupy the same row. */
+@media screen and (min-width:651px) {
+  html[data-gc-device="laptop"] #app #page-payroll:not(.hidden) {
+    display:grid!important;
+    grid-template-columns:repeat(12,minmax(0,1fr))!important;
+    grid-auto-flow:row!important;
+    grid-auto-rows:min-content!important;
+    align-content:start!important;
+    align-items:start!important;
+    row-gap:18px!important;
+  }
+  html[data-gc-device="laptop"] #app #page-payroll:not(.hidden) > .head,
+  html[data-gc-device="laptop"] #app #page-payroll:not(.hidden) > .cards,
+  html[data-gc-device="laptop"] #app #page-payroll:not(.hidden) > .panel {
+    grid-column:1/-1!important;
+    grid-row:auto!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    height:auto!important;
+    min-height:0!important;
+    align-self:start!important;
+  }
+  html[data-gc-device="laptop"] #app #page-payroll:not(.hidden) > .head {order:1!important}
+  html[data-gc-device="laptop"] #app #page-payroll:not(.hidden) > .cards {order:2!important}
+  html[data-gc-device="laptop"] #app #page-payroll:not(.hidden) > .napsa-summary {order:3!important}
+  html[data-gc-device="laptop"] #app #page-payroll:not(.hidden) > .panel:nth-of-type(4) {order:4!important}
+  html[data-gc-device="laptop"] #app #page-payroll:not(.hidden) > .panel:nth-of-type(5) {order:5!important}
+  html[data-gc-device="laptop"] #app #page-payroll:not(.hidden) > .gc-teacher-return-panel {order:6!important;clear:both!important;margin-top:0!important}
+  html[data-gc-device="laptop"] #app #page-payroll:not(.hidden) > .panel:nth-of-type(7) {order:7!important}
+  html[data-gc-device="laptop"] #app #page-payroll:not(.hidden) > .panel:nth-of-type(8) {order:8!important}
+  html[data-gc-device="laptop"] #app #page-payroll:not(.hidden) > .gc-teacher-return-panel,
+  html[data-gc-device="laptop"] #app #page-payroll:not(.hidden) > .panel {
+    position:relative!important;
+    inset:auto!important;
+    transform:none!important;
+  }
+}
+
+/* LAPTOP DASHBOARD: let information-heavy panels occupy their own rows.
+   Compact alert/audit cards follow the detailed tables instead of being
+   stretched alongside them and creating large empty areas. */
+@media screen and (min-width:651px) {
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) {
+    display:grid!important;
+    grid-template-columns:repeat(12,minmax(0,1fr))!important;
+    grid-auto-flow:row!important;
+    grid-auto-rows:min-content!important;
+    align-content:start!important;
+    align-items:start!important;
+    row-gap:18px!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > * {
+    grid-column:1/-1!important;
+    grid-row:auto!important;
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+    height:auto!important;
+    min-height:0!important;
+    align-self:start!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .head {order:1!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-tools {order:2!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-extra {order:3!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-financial-summary {order:4!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-chart-panel {order:5!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-money-panel {order:6!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-reconcile-panel {order:7!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-transfer-panel {order:8!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-totals-panel {order:9!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-recent-panel {order:10!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-audit-panel {order:11!important;max-width:1040px!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-attention-panel {order:12!important;max-width:1040px!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-arrears-panel {order:13!important;max-width:1040px!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-audit-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-attention-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-arrears-panel {
+    justify-self:start!important;
+    align-self:start!important;
+  }
+}
+</style>
+
+<style id="gc-laptop-explicit-grid-overrides-v50">
+@media screen and (min-width:651px) {
+  /* Payroll: override the earlier numbered grid placements explicitly. */
+  html[data-gc-device="laptop"] #app #page-payroll:not(.hidden) > .head,
+  html[data-gc-device="laptop"] #app #page-payroll:not(.hidden) > .cards,
+  html[data-gc-device="laptop"] #app #page-payroll:not(.hidden) > .napsa-summary,
+  html[data-gc-device="laptop"] #app #page-payroll:not(.hidden) > .panel:nth-child(4),
+  html[data-gc-device="laptop"] #app #page-payroll:not(.hidden) > .panel:nth-child(5),
+  html[data-gc-device="laptop"] #app #page-payroll:not(.hidden) > .gc-teacher-return-panel,
+  html[data-gc-device="laptop"] #app #page-payroll:not(.hidden) > .panel:nth-child(7),
+  html[data-gc-device="laptop"] #app #page-payroll:not(.hidden) > .panel:nth-child(8) {
+    grid-column:1/-1!important;
+    grid-row:auto!important;
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+    height:auto!important;
+    min-height:0!important;
+    align-self:start!important;
+  }
+  html[data-gc-device="laptop"] #app #page-payroll:not(.hidden) > .head {order:1!important}
+  html[data-gc-device="laptop"] #app #page-payroll:not(.hidden) > .cards {order:2!important}
+  html[data-gc-device="laptop"] #app #page-payroll:not(.hidden) > .napsa-summary {order:3!important}
+  html[data-gc-device="laptop"] #app #page-payroll:not(.hidden) > .panel:nth-child(4) {order:4!important}
+  html[data-gc-device="laptop"] #app #page-payroll:not(.hidden) > .panel:nth-child(5) {order:5!important}
+  html[data-gc-device="laptop"] #app #page-payroll:not(.hidden) > .gc-teacher-return-panel {order:6!important;margin-top:0!important}
+  html[data-gc-device="laptop"] #app #page-payroll:not(.hidden) > .panel:nth-child(7) {order:7!important}
+  html[data-gc-device="laptop"] #app #page-payroll:not(.hidden) > .panel:nth-child(8) {order:8!important}
+
+  /* Dashboard: clear all earlier explicit row/column positions and let the
+     content determine row height. Detailed panels first; brief alerts last. */
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .head,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-tools,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-extra,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-financial-summary,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-chart-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-attention-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-money-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-reconcile-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-transfer-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-arrears-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-totals-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-audit-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-recent-panel {
+    grid-column:1/-1!important;
+    grid-row:auto!important;
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+    height:auto!important;
+    min-height:0!important;
+    align-self:start!important;
+  }
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .head {order:1!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-tools {order:2!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-extra {order:3!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-financial-summary {order:4!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-chart-panel {order:5!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-money-panel {order:6!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-reconcile-panel {order:7!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-transfer-panel {order:8!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-totals-panel {order:9!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-recent-panel {order:10!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-audit-panel {order:11!important;max-width:1040px!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-attention-panel {order:12!important;max-width:1040px!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-arrears-panel {order:13!important;max-width:1040px!important}
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-audit-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-attention-panel,
+  html[data-gc-device="laptop"] #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > .gc-dashboard-arrears-panel {justify-self:start!important}
 }
 </style>
 </body>
