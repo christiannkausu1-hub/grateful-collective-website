@@ -1898,6 +1898,53 @@ html[data-gc-device="mobile"] #app .gc-bottom-nav {display:grid!important;grid-t
 @media(max-width:800px){.gc-term-column-chart{grid-template-columns:1fr}.gc-term-chart-group{display:grid;grid-template-columns:minmax(120px,1fr) minmax(110px,1fr);gap:4px 12px;align-items:start}.gc-term-chart-title,.gc-term-chart-period{grid-column:1}.gc-term-chart-plot{grid-column:2;grid-row:1/3;height:96px;margin:0 6px}.gc-term-chart-series-values,.gc-term-chart-net,.gc-term-chart-count{grid-column:1/-1}.gc-term-chart-series-values{grid-template-columns:1fr 1fr}.gc-term-net-row{grid-template-columns:82px minmax(45px,1fr) minmax(94px,auto);gap:7px}.gc-term-year-select{width:100%;justify-content:space-between}.gc-term-year-select select{flex:0 0 120px}}
 @media(max-width:430px){.gc-term-chart-group{grid-template-columns:minmax(0,1fr) 104px;padding:10px}.gc-term-chart-series-values{grid-template-columns:1fr}.gc-term-net-chart{padding:9px}.gc-term-net-row{grid-template-columns:66px minmax(36px,1fr) minmax(82px,auto);gap:6px}.gc-term-net-value{font-size:11px}.gc-term-chart-net strong{font-size:12px}}
 </style>
+
+<style id="gc-pupil-register-three-rows-v81">
+/* PUPIL REGISTER: show three pupil records at a time and keep the scroll control visible. */
+html body #app #page-pupils #pupilRows .gc-table-shell.gc-pupil-scroll-shell {
+  display:grid!important;grid-template-columns:minmax(0,1fr) 14px!important;
+  align-items:stretch!important;column-gap:7px!important;row-gap:8px!important;
+  width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;
+}
+html body #app #page-pupils #pupilRows .gc-table-shell.gc-pupil-scroll-shell > .gc-table-tools {grid-column:1/-1!important;min-width:0!important;max-width:100%!important}
+html body #app #page-pupils #pupilRows .gc-table-shell.gc-pupil-scroll-shell > .tablewrap {
+  grid-column:1!important;min-width:0!important;max-width:100%!important;
+  overflow-y:auto!important;overscroll-behavior-y:contain!important;
+  scrollbar-width:none!important;-webkit-overflow-scrolling:touch!important;
+  touch-action:pan-x pan-y!important;scroll-behavior:auto!important;
+}
+html body #app #page-pupils #pupilRows .gc-table-shell.gc-pupil-scroll-shell > .tablewrap::-webkit-scrollbar {
+  display:none!important;width:0!important;height:0!important;
+}
+html body #app #page-pupils #pupilRows .gc-pupil-scroll-rail {
+  grid-column:2!important;align-self:stretch!important;justify-self:stretch!important;
+  position:relative!important;width:14px!important;min-width:14px!important;max-width:14px!important;
+  min-height:100px!important;margin:1px 0!important;padding:0!important;
+  border:1px solid #C7D2DF!important;border-radius:99px!important;
+  background:#E4EBF3!important;cursor:pointer!important;touch-action:none!important;
+  user-select:none!important;-webkit-user-select:none!important;box-sizing:border-box!important;
+}
+html body #app #page-pupils #pupilRows .gc-pupil-scroll-rail[hidden] {display:none!important}
+html body #app #page-pupils #pupilRows .gc-pupil-scroll-thumb {
+  position:absolute!important;left:1px!important;right:1px!important;top:0!important;
+  height:34px!important;min-height:28px!important;border-radius:99px!important;
+  background:#526B84!important;border:1px solid #40576D!important;
+  box-shadow:0 1px 3px rgba(15,23,42,.22)!important;pointer-events:none!important;
+}
+html body #app #page-pupils #pupilRows .gc-pupil-scroll-rail:focus-visible {
+  outline:3px solid #80B7FF!important;outline-offset:2px!important;
+}
+@media screen and (min-width:651px){
+ html[data-gc-device="laptop"] body #app#app #page-pupils#page-pupils #pupilRows#pupilRows .gc-table-shell.gc-pupil-scroll-shell > .tablewrap {
+   overflow-x:hidden!important;overflow-y:auto!important;
+ }
+}
+@media(max-width:650px){
+ html body #app #page-pupils #pupilRows .gc-table-shell.gc-pupil-scroll-shell {grid-template-columns:minmax(0,1fr) 14px!important;column-gap:5px!important}
+ html body #app #page-pupils #pupilRows .gc-table-shell.gc-pupil-scroll-shell > .tablewrap {overflow-x:auto!important;overflow-y:auto!important}
+}
+</style>
+
 </head><body>
 <section id="auth"><div class="authbox"><div class="logo"><span class="gc-mark"><img alt="GC — real estate, commerce and community" src="gc-business-logo.png"/></span> THE GRATEFUL <span>COLLECTIVE</span></div><h2 id="authTitle">Sign in to your accounts</h2>
 <form id="authForm"><label>Email address</label><input autocomplete="username" id="email" placeholder="you@example.com" required="" type="email"/><label>Password</label><input autocomplete="current-password" id="password" minlength="8" placeholder="At least 8 characters" required="" type="password"/><label style="display:flex;align-items:center;gap:8px;margin:8px 0"><input id="showLoginPassword" style="width:auto;min-height:0" type="checkbox"/> SHOW PASSWORD</label><button class="primary" id="authSubmit">Sign in</button></form>
@@ -2603,7 +2650,7 @@ $('gcCapturePupilArrears')?.addEventListener('click',()=>gcSyncPupilTermArrears(
 $('gcPupilArrearsSearch')?.addEventListener('input',renderPupilArrears);
 $('gcPupilArrearsYear')?.addEventListener('change',renderPupilArrears);
 $('gcPupilArrearsTerm')?.addEventListener('change',renderPupilArrears);
-function renderPupils(){if(!$('pupilRows'))return;const q=($('pupilSearch').value||'').toLowerCase();$('pupilCount').textContent=pupils.length;const classNames=['Baby','Middle','Reception','Grade 1','Grade 2','Grade 3','Grade 4','Grade 5','Grade 6','Grade 7'];$('pupilClassCount').textContent=classNames.filter(c=>pupils.some(p=>String(p.class_name||'').trim().toLowerCase()===c.toLowerCase())).length;document.querySelectorAll('[data-class-count]').forEach(el=>{const cls=el.getAttribute('data-class-count');el.textContent=pupils.filter(p=>String(p.class_name||'').trim().toLowerCase()===cls.toLowerCase()).length});const gradeSel=$('classListGrade');if(gradeSel){const old=gradeSel.value;gradeSel.innerHTML='<option value="">Choose grade for class list</option>'+classNames.map(g=>`<option value="${g}">${g}</option>`).join('');gradeSel.value=classNames.includes(old)?old:'';}renderTransfers();renderGradeFees();const rows=[['Pupil name','Class / grade','Amount paid','Fees due','Balance','Pupil type','Requirements received','Phone','DATE / FINANCIAL TERM / YEAR','Action']];pupils.filter(p=>!transactions.some(t=>String(t.category||'').toLowerCase()==='transfer'&&String(t.description||'').trim().toLowerCase()===String(p.full_name||'').trim().toLowerCase()&&String(t.notes||'').trim().toLowerCase()===String(p.class_name||'').trim().toLowerCase())).filter(p=>!q||`${p.full_name||''} ${p.class_name||''} ${p.guardian_phone||''} ${p.admission_number||''} ${p.guardian_name||''}`.toLowerCase().includes(q)).sort((a,b)=>{const mode=$('pupilSort')?.value||'name-asc';const name=String(a.full_name||'').localeCompare(String(b.full_name||''));const feeFor=p=>Number(gradeFees.find(f=>String(f.grade_name||'').toLowerCase()===String(p.class_name||'').toLowerCase())?.fee_amount||0);const bal=p=>Math.max(0,feeFor(p)-Number(p.amount_paid||0));const date=p=>String(p.enrollment_date||p.created_at||'');if(mode==='name-desc')return -name;if(mode==='class-asc')return String(a.class_name||'').localeCompare(String(b.class_name||''))||name;if(mode==='balance-desc')return bal(b)-bal(a)||name;if(mode==='paid-desc')return Number(b.amount_paid||0)-Number(a.amount_paid||0)||name;if(mode==='date-desc')return date(b).localeCompare(date(a));if(mode==='date-asc')return date(a).localeCompare(date(b));return name}).forEach(p=>{const lunch=lunchPayments.filter(r=>String(r.pupil_id)===String(p.id)&&String(r.payment_status||'Paid').toLowerCase()==='paid').reduce((sum,r)=>sum+Number(r.amount||0),0);const tests=testPayments.filter(r=>String(r.pupil_id)===String(p.id)&&String(r.payment_status||'Paid').toLowerCase()==='paid').reduce((sum,r)=>sum+Number(r.amount||0),0);const checks=Array.isArray(p.requirements_checklist)?p.requirements_checklist:[];const fee=Number(gradeFees.find(f=>String(f.grade_name||'').toLowerCase()===String(p.class_name||'').toLowerCase())?.fee_amount||0);const paid=Number(p.amount_paid||0);const balance=Math.max(0,fee-paid);const isNew=['NEW','NEWCOMER'].includes(String(p.pupil_type||'').toUpperCase());const complete=isNew&&newcomerRequirements.every(name=>checks.includes(name));const reqStatus=isNew?(complete?'<span style="color:#137b56;font-weight:900;font-size:18px" title="All requirements received">✓</span>':'<span style="color:#b93838;font-weight:900;font-size:18px" title="Requirements incomplete">✗</span>'):'—';rows.push([esc(p.full_name),esc(p.class_name||''),`<input data-pupil-paid="${p.id}" type="number" min="0" step="0.01" value="${paid}" style="width:100px">`,money(fee),money(balance),`<select data-pupil-type="${p.id}" style="min-width:110px"><option ${!['NEW','NEWCOMER'].includes(p.pupil_type)?'selected':''}>NOT NEW</option><option ${['NEW','NEWCOMER'].includes(p.pupil_type)?'selected':''}>NEW</option></select>`,reqStatus,esc(p.guardian_phone||''),esc(String(p.enrollment_date||p.created_at||'').slice(0,10)+' / '+(p.term||'')+' / '+(p.school_year||'')),`<button class="soft small pupil-edit-button" type="button" title="Edit pupil profile" aria-label="Edit pupil profile" onclick="event.preventDefault();event.stopPropagation();window.editPupil('${p.id}')"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></button> <button class="pupil-delete-x" type="button" title="Delete pupil" aria-label="Delete pupil" onclick="deletePupil('${p.id}')">×</button>`])});$('pupilRows').innerHTML=tbl(rows,'No pupils match your search.');}
+function renderPupils(){if(!$('pupilRows'))return;const q=($('pupilSearch').value||'').toLowerCase();$('pupilCount').textContent=pupils.length;const classNames=['Baby','Middle','Reception','Grade 1','Grade 2','Grade 3','Grade 4','Grade 5','Grade 6','Grade 7'];$('pupilClassCount').textContent=classNames.filter(c=>pupils.some(p=>String(p.class_name||'').trim().toLowerCase()===c.toLowerCase())).length;document.querySelectorAll('[data-class-count]').forEach(el=>{const cls=el.getAttribute('data-class-count');el.textContent=pupils.filter(p=>String(p.class_name||'').trim().toLowerCase()===cls.toLowerCase()).length});const gradeSel=$('classListGrade');if(gradeSel){const old=gradeSel.value;gradeSel.innerHTML='<option value="">Choose grade for class list</option>'+classNames.map(g=>`<option value="${g}">${g}</option>`).join('');gradeSel.value=classNames.includes(old)?old:'';}renderTransfers();renderGradeFees();const rows=[['Pupil name','Class / grade','Amount paid','Fees due','Balance','Pupil type','Requirements received','Phone','DATE / FINANCIAL TERM / YEAR','Action']];pupils.filter(p=>!transactions.some(t=>String(t.category||'').toLowerCase()==='transfer'&&String(t.description||'').trim().toLowerCase()===String(p.full_name||'').trim().toLowerCase()&&String(t.notes||'').trim().toLowerCase()===String(p.class_name||'').trim().toLowerCase())).filter(p=>!q||`${p.full_name||''} ${p.class_name||''} ${p.guardian_phone||''} ${p.admission_number||''} ${p.guardian_name||''}`.toLowerCase().includes(q)).sort((a,b)=>{const mode=$('pupilSort')?.value||'name-asc';const name=String(a.full_name||'').localeCompare(String(b.full_name||''));const feeFor=p=>Number(gradeFees.find(f=>String(f.grade_name||'').toLowerCase()===String(p.class_name||'').toLowerCase())?.fee_amount||0);const bal=p=>Math.max(0,feeFor(p)-Number(p.amount_paid||0));const date=p=>String(p.enrollment_date||p.created_at||'');if(mode==='name-desc')return -name;if(mode==='class-asc')return String(a.class_name||'').localeCompare(String(b.class_name||''))||name;if(mode==='balance-desc')return bal(b)-bal(a)||name;if(mode==='paid-desc')return Number(b.amount_paid||0)-Number(a.amount_paid||0)||name;if(mode==='date-desc')return date(b).localeCompare(date(a));if(mode==='date-asc')return date(a).localeCompare(date(b));return name}).forEach(p=>{const lunch=lunchPayments.filter(r=>String(r.pupil_id)===String(p.id)&&String(r.payment_status||'Paid').toLowerCase()==='paid').reduce((sum,r)=>sum+Number(r.amount||0),0);const tests=testPayments.filter(r=>String(r.pupil_id)===String(p.id)&&String(r.payment_status||'Paid').toLowerCase()==='paid').reduce((sum,r)=>sum+Number(r.amount||0),0);const checks=Array.isArray(p.requirements_checklist)?p.requirements_checklist:[];const fee=Number(gradeFees.find(f=>String(f.grade_name||'').toLowerCase()===String(p.class_name||'').toLowerCase())?.fee_amount||0);const paid=Number(p.amount_paid||0);const balance=Math.max(0,fee-paid);const isNew=['NEW','NEWCOMER'].includes(String(p.pupil_type||'').toUpperCase());const complete=isNew&&newcomerRequirements.every(name=>checks.includes(name));const reqStatus=isNew?(complete?'<span style="color:#137b56;font-weight:900;font-size:18px" title="All requirements received">✓</span>':'<span style="color:#b93838;font-weight:900;font-size:18px" title="Requirements incomplete">✗</span>'):'—';rows.push([esc(p.full_name),esc(p.class_name||''),`<input data-pupil-paid="${p.id}" type="number" min="0" step="0.01" value="${paid}" style="width:100px">`,money(fee),money(balance),`<select data-pupil-type="${p.id}" style="min-width:110px"><option ${!['NEW','NEWCOMER'].includes(p.pupil_type)?'selected':''}>NOT NEW</option><option ${['NEW','NEWCOMER'].includes(p.pupil_type)?'selected':''}>NEW</option></select>`,reqStatus,esc(p.guardian_phone||''),esc(String(p.enrollment_date||p.created_at||'').slice(0,10)+' / '+(p.term||'')+' / '+(p.school_year||'')),`<button class="soft small pupil-edit-button" type="button" title="Edit pupil profile" aria-label="Edit pupil profile" onclick="event.preventDefault();event.stopPropagation();window.editPupil('${p.id}')"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></button> <button class="pupil-delete-x" type="button" title="Delete pupil" aria-label="Delete pupil" onclick="deletePupil('${p.id}')">×</button>`])});$('pupilRows').innerHTML=tbl(rows,'No pupils match your search.');if(window.gcApplyPupilRegisterViewport)window.gcApplyPupilRegisterViewport();}
 $('pupilRows').addEventListener('change',async e=>{const typeId=e.target.dataset.pupilType,reqId=e.target.dataset.pupilReq,paidId=e.target.dataset.pupilPaid;if(paidId){const amount=Number(e.target.value||0);if(amount<0){appAlert('Amount paid cannot be negative.');return}const {error}=await sb.from('pupils').update({amount_paid:amount}).eq('id',paidId).eq('user_id',user.id);if(error){appAlert('Payment amount could not be updated: '+error.message);return}await loadRecords();toast('Pupil payment updated')}else if(typeId){const {error}=await sb.from('pupils').update({pupil_type:e.target.value,requirements_checklist:[]}).eq('id',typeId).eq('user_id',user.id);if(error){appAlert('Pupil type could not be updated: '+error.message);return}await loadRecords();toast('Pupil type updated')}else if(reqId!==undefined){const pupil=pupils.find(p=>String(p.id)===String(reqId));if(!pupil)return;let checks=Array.isArray(pupil.requirements_checklist)?[...pupil.requirements_checklist]:[];const name=newcomerRequirements[Number(e.target.dataset.reqIndex)];checks=e.target.checked?[...new Set([...checks,name])]:checks.filter(x=>x!==name);const {error}=await sb.from('pupils').update({requirements_checklist:checks}).eq('id',reqId).eq('user_id',user.id);if(error){appAlert('Requirement could not be updated: '+error.message);return}pupil.requirements_checklist=checks;toast('Requirement updated')}});
 window.editPupil=function(id){const p=pupils.find(x=>String(x.id)===String(id));if(!p)return;editingPupilId=p.id;const set=(id,v)=>{const el=$(id);if(el)el.value=v??''};set('pupilName',p.full_name);set('pupilClass',p.class_name);set('guardianPhone',p.guardian_phone);set('pupilAmountPaid',p.amount_paid??0);set('pupilPaymentStatus',p.payment_status||'Paid');set('pupilPaymentMethod',p.payment_method||'Cash');set('pupilEnrollmentDate',p.enrollment_date||'');set('pupilTerm',p.term||'');set('pupilYear',p.school_year||new Date().getFullYear());set('pupilType',p.pupil_type||'NOT NEW');set('pupilDob',p.date_of_birth);set('pupilGuardianName',p.guardian_name);set('pupilAddress',p.home_address);set('pupilEmergencyPhone',p.emergency_contact_phone);set('pupilWelfareNotes',p.welfare_notes);document.querySelectorAll('.new-pupil-requirement').forEach(c=>c.checked=(p.requirements_checklist||[]).includes(c.value));$('newPupilRequirementsWrap').hidden=p.pupil_type!=='NEW';$('pupilSaveBtn').textContent='UPDATE PUPIL';const formPanel=$('pupilForm')?.closest('.pupil-form-panel');if(formPanel){formPanel.hidden=false;formPanel.style.display='block'}$('pupilForm')?.scrollIntoView({behavior:'smooth',block:'start'});$('pupilName')?.focus({preventScroll:true});};
 $('pupilForm').addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget,button=$('pupilSaveBtn')||form.querySelector('button[type=submit],button:not([type])');if(button){button.disabled=true;button.dataset.originalText=button.textContent;button.textContent='SAVING…'}try{const row={user_id:user.id,full_name:$('pupilName').value.trim(),class_name:$('pupilClass').value.trim(),guardian_phone:$('guardianPhone').value.trim()||null,admission_number:$('pupilAdmissionNo')?.value.trim()||null,date_of_birth:$('pupilDob').value||null,guardian_name:$('pupilGuardianName').value.trim()||null,guardian_email:$('pupilGuardianEmail')?.value.trim()||null,home_address:$('pupilAddress').value.trim()||null,emergency_contact_name:$('pupilEmergencyName')?.value.trim()||null,emergency_contact_phone:$('pupilEmergencyPhone').value.trim()||null,welfare_notes:$('pupilWelfareNotes').value.trim()||null,amount_paid:Number($('pupilAmountPaid').value||0),payment_status:$('pupilPaymentStatus').value,payment_method:$('pupilPaymentMethod').value,enrollment_date:$('pupilEnrollmentDate').value,term:$('pupilTerm').value,school_year:Number($('pupilYear').value),pupil_type:$('pupilType').value,requirements_checklist:$('pupilType').value==='NEW'?Array.from(document.querySelectorAll('.new-pupil-requirement:checked')).map(el=>el.value):[]};const result=editingPupilId?await sb.from('pupils').update(row).eq('id',editingPupilId).eq('user_id',user.id):await sb.from('pupils').insert(row);const error=result.error;if(error){appAlert('Pupil could not be saved. Your entries have been kept. '+error.message);return}toast(editingPupilId?'Pupil profile updated':'Pupil saved');editingPupilId=null;form.reset();$('pupilSaveBtn').textContent='SAVE PUPIL';document.querySelectorAll('.new-pupil-requirement').forEach(el=>el.checked=false);$('pupilEnrollmentDate').value=today;if($('pupilYear')&&!$('pupilYear').value)$('pupilYear').value=new Date().getFullYear();$('pupilYear').value=new Date().getFullYear();await loadRecords()}catch(err){appAlert('Pupil could not be saved. Your entries have been kept. '+(err?.message||String(err)))}finally{if(button){button.disabled=false;button.textContent=button.dataset.originalText||'Save pupil'}}});
@@ -3573,6 +3620,9 @@ window.gcPrintReceipt=id=>{
 
 
 <!-- Financial term history is installed on the live Reports page below. -->
+
+
+
 </body></html>`);
  win.document.close();
  win.focus();
@@ -10778,6 +10828,10 @@ html[data-gc-device="laptop"] body #app .page [data-gc-mini-layout] > .total-are
     return Array.from(el.children).filter(node=>node.matches('.card,.total-area'));
   }
   function isMiniGroup(el){
+    /* Pupil summary has a deliberate two-small-cards + full-width class
+       breakdown layout. Generic equal-column sizing stretches the small
+       CLASSES card to the height of the class-count panel. */
+    if(el.matches('.pupil-summary-grid'))return false;
     const items=directItems(el);
     if(items.length<2||items.length>8)return false;
     return items.every(item=>item.classList.contains('total-area')||item.querySelector('.statlabel,.statvalue'));
@@ -10859,5 +10913,196 @@ html[data-gc-device="laptop"] body #app .page [data-gc-mini-layout] > .total-are
 })();
 </script>
 
+
+<style id="gc-pupil-summary-compact-content-height-v80">
+/* PUPIL SUMMARY: keep the two short counters compact and place the class
+   breakdown on its own full-width row. Never stretch the CLASSES card to
+   match the taller class-count panel. */
+@media screen and (min-width:651px) {
+  html[data-gc-device="laptop"] body #app#app #page-pupils#page-pupils.page.page > .pupil-summary-grid.pupil-summary-grid {
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    grid-auto-flow:row!important;
+    grid-auto-rows:max-content!important;
+    align-items:start!important;
+    align-content:start!important;
+    justify-items:stretch!important;
+    gap:12px!important;
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+    height:auto!important;
+    min-height:0!important;
+    box-sizing:border-box!important;
+  }
+  html[data-gc-device="laptop"] body #app#app #page-pupils#page-pupils.page.page > .pupil-summary-grid.pupil-summary-grid > .card.card {
+    grid-column:auto!important;
+    grid-row:auto!important;
+    align-self:start!important;
+    justify-self:stretch!important;
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+    height:max-content!important;
+    min-height:0!important;
+    margin:0!important;
+    box-sizing:border-box!important;
+  }
+  html[data-gc-device="laptop"] body #app#app #page-pupils#page-pupils.page.page > .pupil-summary-grid.pupil-summary-grid > .card.card:nth-child(3) {
+    grid-column:1/-1!important;
+    grid-row:2!important;
+    height:max-content!important;
+    min-height:0!important;
+    align-self:start!important;
+  }
+  html[data-gc-device="laptop"] body #app#app #page-pupils#page-pupils #classPupilCounts.class-count-grid {
+    display:grid!important;
+    grid-template-columns:repeat(5,minmax(0,1fr))!important;
+    grid-auto-rows:minmax(58px,max-content)!important;
+    align-items:start!important;
+    align-content:start!important;
+    gap:8px!important;
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+    height:max-content!important;
+    min-height:0!important;
+    margin:10px 0 0!important;
+    box-sizing:border-box!important;
+  }
+  html[data-gc-device="laptop"] body #app#app #page-pupils#page-pupils #classPupilCounts.class-count-grid > .class-count-box {
+    min-width:0!important;
+    max-width:100%!important;
+    width:100%!important;
+    height:max-content!important;
+    min-height:58px!important;
+    align-self:start!important;
+    box-sizing:border-box!important;
+  }
+}
+/* The class list has ten entries: keep it in two complete rows of five
+   on laptops so there is no short third row or unused space beside it. */
+@media screen and (min-width:651px) {
+  html[data-gc-device="laptop"] body #app#app #page-pupils#page-pupils #classPupilCounts.class-count-grid {
+    grid-template-columns:repeat(5,minmax(0,1fr))!important;
+    gap:8px!important;
+  }
+  html[data-gc-device="laptop"] body #app#app #page-pupils#page-pupils #classPupilCounts.class-count-grid > .class-count-box > strong {
+    font-size:clamp(9.5px,.8vw,11px)!important;
+    line-height:1.2!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    word-break:normal!important;
+  }
+}
+</style>
+
+
+<script id="gc-pupil-register-three-rows-v81-js">
+(function(){
+ 'use strict';
+ if(window.gcPupilRegisterThreeRowsV81)return;
+ window.gcPupilRegisterThreeRowsV81=true;
+ const rootSelector='#page-pupils #pupilRows';
+ let scheduled=0,resizeObserver=null;
+ const visibleRows=table=>Array.from(table?.tBodies?.[0]?.rows||[]).filter(row=>
+   !row.hidden&&!row.classList.contains('gc-empty-row')&&getComputedStyle(row).display!=='none'&&
+   !row.matches('.gc-row-detail,.gc-record-detail-row,.gc-table-detail-row,[data-gc-detail-row]')
+ );
+ function installRail(shell,wrap){
+  let rail=shell.querySelector(':scope > .gc-pupil-scroll-rail');
+  if(!rail){
+   rail=document.createElement('div');rail.className='gc-pupil-scroll-rail';
+   rail.setAttribute('role','scrollbar');rail.setAttribute('aria-label','Scroll pupil register vertically');
+   rail.setAttribute('aria-orientation','vertical');rail.setAttribute('aria-valuemin','0');rail.setAttribute('aria-valuemax','100');
+   rail.setAttribute('tabindex','0');rail.innerHTML='<div class="gc-pupil-scroll-thumb"></div>';
+   if(wrap.nextSibling)shell.insertBefore(rail,wrap.nextSibling);else shell.appendChild(rail);
+  }
+  if(rail.dataset.gcReady==='1')return rail;
+  rail.dataset.gcReady='1';
+  const thumb=rail.querySelector('.gc-pupil-scroll-thumb');let drag=null;
+  const metrics=()=>{
+   const track=rail.getBoundingClientRect(),thumbHeight=thumb.getBoundingClientRect().height;
+   return{trackHeight:track.height,thumbHeight,maxScroll:Math.max(0,wrap.scrollHeight-wrap.clientHeight),available:Math.max(1,track.height-thumbHeight)};
+  };
+  const sync=()=>{
+   const total=wrap.scrollHeight,view=wrap.clientHeight,maxScroll=Math.max(0,total-view),trackHeight=rail.clientHeight;
+   if(!trackHeight||!total){rail.hidden=true;return}
+   rail.hidden=maxScroll<=1;
+   const thumbHeight=Math.max(30,Math.min(trackHeight,Math.round(trackHeight*view/total)));
+   const available=Math.max(0,trackHeight-thumbHeight),top=maxScroll?available*wrap.scrollTop/maxScroll:0;
+   thumb.style.height=thumbHeight+'px';thumb.style.top=top+'px';
+   rail.setAttribute('aria-valuenow',String(maxScroll?Math.round(100*wrap.scrollTop/maxScroll):0));
+  };
+  const setFromClientY=(clientY,centerThumb=true)=>{
+   const m=metrics(),rect=rail.getBoundingClientRect();
+   const local=clientY-rect.top-(centerThumb?m.thumbHeight/2:0);
+   wrap.scrollTop=Math.max(0,Math.min(m.maxScroll,(local/m.available)*m.maxScroll));
+  };
+  rail.addEventListener('pointerdown',event=>{
+   if(event.button!==undefined&&event.button!==0)return;
+   event.preventDefault();
+   const onThumb=event.target===thumb||thumb.contains(event.target);
+   if(onThumb){const m=metrics();drag={pointerId:event.pointerId,startY:event.clientY,startTop:wrap.scrollTop,available:m.available,maxScroll:m.maxScroll};}
+   else setFromClientY(event.clientY,true);
+   try{rail.setPointerCapture(event.pointerId)}catch(_){}
+  });
+  rail.addEventListener('pointermove',event=>{
+   if(!drag||drag.pointerId!==event.pointerId)return;
+   event.preventDefault();wrap.scrollTop=Math.max(0,Math.min(drag.maxScroll,drag.startTop+((event.clientY-drag.startY)/Math.max(1,drag.available))*drag.maxScroll));
+  });
+  const stop=event=>{if(drag&&(!event||drag.pointerId===event.pointerId))drag=null};
+  rail.addEventListener('pointerup',stop);rail.addEventListener('pointercancel',stop);rail.addEventListener('lostpointercapture',stop);
+  rail.addEventListener('keydown',event=>{
+   const step=Math.max(40,wrap.clientHeight/3);
+   if(event.key==='ArrowDown')wrap.scrollTop+=step;
+   else if(event.key==='ArrowUp')wrap.scrollTop-=step;
+   else if(event.key==='PageDown')wrap.scrollTop+=wrap.clientHeight;
+   else if(event.key==='PageUp')wrap.scrollTop-=wrap.clientHeight;
+   else if(event.key==='Home')wrap.scrollTop=0;
+   else if(event.key==='End')wrap.scrollTop=wrap.scrollHeight;
+   else return;event.preventDefault();
+  });
+  wrap.addEventListener('scroll',sync,{passive:true});
+  rail._gcSync=sync;sync();
+  return rail;
+ }
+ function apply(){
+  scheduled=0;
+  const root=document.querySelector(rootSelector),wrap=root?.querySelector('.tablewrap'),table=wrap?.querySelector('table'),shell=wrap?.closest('.gc-table-shell');
+  if(!wrap||!table||!shell){if(resizeObserver){resizeObserver.disconnect();resizeObserver=null;}return;}
+  const rows=visibleRows(table);
+  if(rows.length<=3){
+   shell.classList.remove('gc-pupil-scroll-shell');
+   shell.querySelector(':scope > .gc-pupil-scroll-rail')?.remove();
+   wrap.classList.remove('gc-pupil-vertical-scroll');
+   wrap.style.removeProperty('max-height');wrap.style.removeProperty('--gc-pupil-register-viewport-height');
+   wrap.style.overflowY='hidden';wrap.dataset.gcPupilVisibleRows=String(rows.length);
+   if(resizeObserver){resizeObserver.disconnect();resizeObserver=null;}
+   return;
+  }
+  const headerHeight=Math.ceil(table.tHead?.getBoundingClientRect().height||44);
+  const rowsHeight=rows.slice(0,3).reduce((sum,row)=>sum+Math.ceil(row.getBoundingClientRect().height||48),0);
+  const target=Math.max(120,headerHeight+rowsHeight+10),px=target+'px';
+  shell.classList.add('gc-pupil-scroll-shell');wrap.classList.add('gc-pupil-vertical-scroll');
+  wrap.style.setProperty('--gc-pupil-register-viewport-height',px);
+  if(wrap.style.maxHeight!==px)wrap.style.maxHeight=px;
+  wrap.style.overflowY='auto';wrap.dataset.gcPupilVisibleRows=String(rows.length);
+  const rail=installRail(shell,wrap);
+  requestAnimationFrame(()=>rail?._gcSync?.());
+  if(resizeObserver){resizeObserver.disconnect();resizeObserver=null;}
+  if(window.ResizeObserver){resizeObserver=new ResizeObserver(()=>schedule());resizeObserver.observe(table);}
+ }
+ function schedule(){if(scheduled)return;scheduled=requestAnimationFrame(()=>requestAnimationFrame(apply));}
+ window.gcApplyPupilRegisterViewport=schedule;
+ document.addEventListener('input',event=>{if(event.target.closest(rootSelector+' [data-gc-table-filter]'))schedule();},true);
+ document.addEventListener('click',event=>{if(event.target.closest(rootSelector+' [data-gc-sort-col]'))setTimeout(schedule,0);},true);
+ window.addEventListener('resize',schedule,{passive:true});
+ window.addEventListener('orientationchange',()=>setTimeout(schedule,80),{passive:true});
+ const root=document.querySelector(rootSelector);
+ if(root&&window.MutationObserver){const observer=new MutationObserver(records=>{if(records.some(record=>record.type==='childList'))schedule();});observer.observe(root,{childList:true,subtree:true});}
+ schedule();
+})();
+</script>
 </body>
 </html>
