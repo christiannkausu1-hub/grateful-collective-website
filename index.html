@@ -11634,5 +11634,196 @@ window.gcDownloadCsv=function(filename,rows){
  setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 </script>
+
+<style id="gc-v90-professional-spacing">
+/* V90 — consistent, intentional spacing across all sections. */
+:root{
+  --gc-space-1:4px;
+  --gc-space-2:8px;
+  --gc-space-3:12px;
+  --gc-space-4:16px;
+  --gc-space-5:20px;
+  --gc-panel-radius:12px;
+}
+
+/* Give every workspace page the same comfortable outer rhythm. */
+#app .content{
+  padding:clamp(18px,1.7vw,24px) clamp(16px,1.8vw,26px) clamp(24px,2.1vw,32px)!important;
+}
+#app .page:not(.hidden){
+  row-gap:clamp(13px,1.1vw,16px)!important;
+  column-gap:clamp(13px,1.1vw,16px)!important;
+}
+/* Page headings already sit in a grid row; remove the old extra bottom margin
+   so it is not added on top of the page's row gap. */
+#app .page:not(.hidden) > .head{
+  margin:0!important;
+  padding:0 0 10px!important;
+  gap:12px!important;
+}
+#app .page:not(.hidden) > .panel{
+  padding:clamp(15px,1.25vw,18px) clamp(16px,1.45vw,21px)!important;
+  border-radius:var(--gc-panel-radius)!important;
+}
+#app .page:not(.hidden) > .cards{
+  column-gap:12px!important;
+  row-gap:12px!important;
+}
+#app .page:not(.hidden) > .cards > .card{
+  padding:14px 16px!important;
+  border-radius:11px!important;
+}
+
+/* Keep headings, explanatory copy and fields visually grouped. */
+#app .page .panel h3,
+#app .page .card h3{
+  margin:0 0 11px!important;
+  line-height:1.3!important;
+}
+#app .page .panel h4,
+#app .page .panel form h4{
+  margin:14px 0 8px!important;
+  line-height:1.3!important;
+}
+#app .page .panel p{margin:6px 0 10px;line-height:1.45}
+#app .page .panel .formgrid{
+  column-gap:16px!important;
+  row-gap:4px!important;
+}
+#app .page .panel form label{
+  margin:10px 0 5px!important;
+  line-height:1.35!important;
+}
+#app .page .panel form .actions{
+  gap:8px!important;
+  margin-top:14px!important;
+  padding-top:12px!important;
+}
+#app .page .panel .bar{gap:9px!important;margin-bottom:10px!important}
+#app .page .gc-table-tools{gap:9px!important;margin-bottom:10px!important}
+#app .page .gc-table-shell{margin-top:8px}
+
+/* The newcomer checklist had inherited the full-width input/form grid rules,
+   causing words to break into narrow vertical fragments. */
+#newPupilRequirementsWrap{
+  margin:12px 0!important;
+  padding:12px 14px!important;
+  border-radius:10px!important;
+}
+#newPupilRequirementsWrap h4{margin:0 0 8px!important}
+#newPupilRequirementsWrap .formgrid{
+  display:grid!important;
+  grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  gap:8px!important;
+  margin-top:8px!important;
+}
+#newPupilRequirementsWrap .formgrid>label{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  gap:9px!important;
+  min-width:0!important;
+  min-height:38px!important;
+  margin:0!important;
+  padding:7px 9px!important;
+  border:1px solid #D8E1EC!important;
+  border-radius:8px!important;
+  background:#FFFFFF!important;
+  color:#334155!important;
+  font-size:13px!important;
+  font-weight:600!important;
+  line-height:1.3!important;
+  white-space:normal!important;
+  overflow-wrap:normal!important;
+  word-break:normal!important;
+  hyphens:none!important;
+}
+#newPupilRequirementsWrap .formgrid>label>input[type="checkbox"]{
+  flex:0 0 18px!important;
+  width:18px!important;
+  height:18px!important;
+  min-width:18px!important;
+  min-height:18px!important;
+  margin:0!important;
+  padding:0!important;
+}
+
+/* Medium-size laptop and tablet: slightly tighter gutters, same rhythm. */
+@media screen and (min-width:651px) and (max-width:1149px){
+  #app .content{padding:16px 18px 28px!important}
+  #app .page:not(.hidden){row-gap:13px!important;column-gap:13px!important}
+  #app .page:not(.hidden)>.panel{padding:15px 16px!important}
+  #app .page:not(.hidden)>.cards>.card{padding:12px 14px!important}
+  #newPupilRequirementsWrap .formgrid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+
+/* Phone spacing remains compact and touch-friendly; no laptop dimensions leak in. */
+@media screen and (max-width:650px){
+  #app .content{padding:12px 12px 84px!important}
+  #app .page:not(.hidden)>.head{padding:0 0 8px!important;margin:0 0 10px!important}
+  #app .page:not(.hidden)>.panel{padding:12px!important;margin-bottom:12px!important}
+  #app .page:not(.hidden)>.cards{gap:8px!important;margin-bottom:12px!important}
+  #app .page:not(.hidden)>.cards>.card{padding:11px 12px!important}
+  #app .page .panel h3,#app .page .card h3{margin-bottom:9px!important}
+  #app .page .panel form label{margin:8px 0 4px!important}
+  #app .page .panel .formgrid{column-gap:10px!important;row-gap:2px!important}
+  #app .page .panel form .actions{margin-top:11px!important;padding-top:10px!important}
+  #newPupilRequirementsWrap{padding:11px!important;margin:10px 0!important}
+  #newPupilRequirementsWrap .formgrid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}
+  #newPupilRequirementsWrap .formgrid>label{min-height:40px!important;padding:7px!important;font-size:12px!important}
+}
+@media screen and (max-width:360px){
+  #newPupilRequirementsWrap .formgrid{grid-template-columns:minmax(0,1fr)!important}
+}
+
+/* Higher-specificity final pass: supersede inherited section spacing safely. */
+@media screen and (min-width:651px){
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden){
+    gap:15px!important;row-gap:15px!important;column-gap:15px!important;
+  }
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden)>.head.head{
+    margin:0!important;padding:0 0 10px!important;gap:12px!important;
+  }
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden)>.panel.panel{
+    padding:18px 20px!important;border-radius:12px!important;
+  }
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden)>.cards.cards>.card.card{
+    padding:13px 15px!important;
+  }
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .panel.panel form .formgrid{
+    column-gap:16px!important;row-gap:5px!important;
+  }
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .panel.panel form label{
+    margin:9px 0 5px!important;line-height:1.35!important;
+  }
+}
+@media screen and (min-width:651px) and (max-width:1149px){
+  html[data-gc-device="laptop"] body #app#app .content{padding:17px 19px 28px!important}
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden)>.panel.panel{padding:15px 16px!important}
+}
+@media screen and (max-width:650px){
+  html[data-gc-device="mobile"] body #app#app .page.page:not(.hidden)>.head.head{
+    margin:0 0 10px!important;padding:0 0 8px!important;
+  }
+  html[data-gc-device="mobile"] body #app#app .page.page:not(.hidden)>.panel.panel{
+    padding:12px!important;margin:0 0 12px!important;
+  }
+  html[data-gc-device="mobile"] body #app#app #page-pupils#page-pupils #newPupilRequirementsWrap .formgrid{
+    display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important;
+  }
+  html[data-gc-device="mobile"] body #app#app #page-pupils#page-pupils #newPupilRequirementsWrap .formgrid>label{
+    display:flex!important;align-items:center!important;justify-content:flex-start!important;
+    min-width:0!important;min-height:40px!important;margin:0!important;padding:7px!important;
+    gap:8px!important;white-space:normal!important;word-break:normal!important;overflow-wrap:normal!important;
+  }
+  html[data-gc-device="mobile"] body #app#app #page-pupils#page-pupils #newPupilRequirementsWrap .formgrid>label>input[type="checkbox"]{
+    flex:0 0 18px!important;width:18px!important;height:18px!important;min-width:18px!important;min-height:18px!important;margin:0!important;
+  }
+}
+@media screen and (max-width:360px){
+  html[data-gc-device="mobile"] body #app#app #page-pupils#page-pupils #newPupilRequirementsWrap .formgrid{grid-template-columns:minmax(0,1fr)!important}
+}
+</style>
+
 </body>
 </html>
