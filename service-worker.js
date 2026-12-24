@@ -1,5 +1,5 @@
 /* THE GRATEFUL COLLECTIVE: network-first worker; it never forces a page reload. */
-const GC_CACHE = 'grateful-collective-even-mini-cards-v77';
+const GC_CACHE = 'grateful-collective-sidebar-aware-mini-cards-v79';
 const GC_ASSETS = ['./index.html', './manifest.webmanifest', './gc-192.png', './gc-512.png'];
 
 self.addEventListener('install', event => {
