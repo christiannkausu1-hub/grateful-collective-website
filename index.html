@@ -610,7 +610,7 @@ input,select,textarea{color:#102f50;border-color:#9fbce0}input::placeholder,text
 @media(prefers-reduced-motion:reduce){.gc-quick-toolbar,.gc-quick-tool-button{scroll-behavior:auto;transition:none!important}}
 @media print{.gc-quick-toolbar,.gc-quick-payment-menu{display:none!important}}
 </style>
-<script id="gc-device-mode-detection-v56">(function(){
+<script id="gc-device-mode-detection-v64">(function(){
   'use strict';
   const root=document.documentElement;
   const mq=q=>window.matchMedia?window.matchMedia(q):null;
@@ -624,18 +624,15 @@ input,select,textarea{color:#102f50;border-color:#9fbce0}input::placeholder,text
     const sw=Math.max(0,Math.round(window.screen?.width||0),Math.round(window.screen?.availWidth||0));
     const sh=Math.max(0,Math.round(window.screen?.height||0),Math.round(window.screen?.availHeight||0));
     const screenLong=Math.max(sw,sh),screenShort=Math.min(sw||Infinity,sh||Infinity);
+    const screenAspect=screenShort>0?screenLong/screenShort:0;
     const coarsePointer=!!coarse?.matches;
     const finePointer=!!fine?.matches||!!anyFine?.matches;
     const touchPoints=Number(navigator.maxTouchPoints||0);
     const hasTouch=coarsePointer||touchPoints>0;
     const platform=String(navigator.userAgentData?.platform||navigator.platform||'');
     const ua=String(navigator.userAgent||'');
-    /* Prefer browser/device signals for phones. Screen dimensions alone are
-       not reliable on high-density phones, foldables, desktop-mode browsers,
-       or devices that report physical rather than CSS-pixel dimensions. */
     const clientHintsMobile=navigator.userAgentData?.mobile===true;
-    const phoneUserAgent=/iphone|ipod|windows phone|iemobile/i.test(ua)||
-      (/android/i.test(ua)&&/\bmobile\b/i.test(ua));
+    const phoneUserAgent=/iphone|ipod|windows phone|iemobile/i.test(ua)||(/android/i.test(ua)&&/\bmobile\b/i.test(ua));
     const windowsOS=/windows|win32|win64/i.test(platform)||/windows nt/i.test(ua);
     const chromeOS=/cros/i.test(ua)||/chrome\s*os/i.test(platform);
     const linuxDesktop=/linux/i.test(platform)&&!/(android|arm)/i.test(platform)&&!/(android)/i.test(ua);
@@ -644,24 +641,23 @@ input,select,textarea{color:#102f50;border-color:#9fbce0}input::placeholder,text
     const macDesktop=/mac/i.test(platform)&&touchPoints<=1&&!/(iphone|ipad|ipod)/i.test(ua);
     const desktopPlatform=windowsOS||chromeOS||linuxDesktop||macDesktop;
     const hasScreen=sw>0&&sh>0;
-    /* Keep the physical-screen heuristic as a fallback, but do not make it
-       the primary phone test. Android tablets remain tablets when their UA
-       does not identify them as mobile phones. */
     const phoneHardware=hasScreen&&screenShort<=560&&screenLong<=1050;
-    const touchPhone=hasTouch&&!desktopPlatform&&phoneHardware;
+    /* Desktop-site mode can replace Android's mobile UA with Linux desktop UA.
+       Detect the tall, narrow touch display itself instead of trusting UA alone.
+       This catches both CSS-pixel screens (~390px wide) and high-DPI screens. */
+    const compactPortraitHandset=hasScreen&&screenShort<=850&&screenLong<=2600&&screenAspect>=1.72&&
+      (hasTouch||screenShort<=760||phoneUserAgent||clientHintsMobile);
+    const highDensityPortraitHandset=hasScreen&&hasTouch&&screenShort<=1150&&screenLong<=3200&&screenAspect>=1.90;
+    const androidTouchHandset=/android/i.test(platform+' '+ua)&&hasScreen&&screenShort<=1200&&screenLong<=3200&&screenAspect>=1.72&&hasTouch;
     const mobileFallback=!hasScreen&&width<=650&&!desktopPlatform&&(hasTouch||height<=950);
-    const mobile=clientHintsMobile||phoneUserAgent||touchPhone||mobileFallback;
-    /* Physical display plus input/platform is the primary laptop signal.
-       It remains stable while zooming or resizing the browser. A Windows
-       touchscreen laptop and a large Chromebook are still desktop devices. */
+    const mobile=clientHintsMobile||phoneUserAgent||phoneHardware||compactPortraitHandset||highDensityPortraitHandset||androidTouchHandset||mobileFallback;
     const largeComputerDisplay=hasScreen&&screenLong>=1200&&screenShort>=650;
     const laptopDisplay=!mobile&&!clientHintsMobile&&!phoneUserAgent&&!appleTablet&&(
       (desktopPlatform&&(!hasScreen||largeComputerDisplay||screenLong>=1000||width>=1050))||
       (!mobileOS&&!hasTouch&&finePointer&&(screenLong>=1050||width>=1100))
     );
     const mode=mobile?'mobile':(laptopDisplay?'laptop':'tablet');
-    const input=(coarsePointer&&finePointer)||(touchPoints>0&&finePointer)
-      ?'hybrid':(hasTouch?'touch':'pointer');
+    const input=(coarsePointer&&finePointer)||(touchPoints>0&&finePointer)?'hybrid':(hasTouch?'touch':'pointer');
     const orientation=width>height?'landscape':'portrait';
     const screenKey=String(hasScreen?`${sw}x${sh}`:width);
     const previousMode=root.dataset.gcDevice||'';
@@ -680,28 +676,20 @@ input,select,textarea{color:#102f50;border-color:#9fbce0}input::placeholder,text
       document.body.dataset.gcScreenWidth=String(sw||width);
     }
     window.gcDeviceContext={mode,input,orientation,width,height,screenWidth:sw||width,screenHeight:sh,
-      screenLong:hasScreen?screenLong:width,screenShort:hasScreen?screenShort:Math.min(width,height),
+      screenLong:hasScreen?screenLong:width,screenShort:hasScreen?screenShort:Math.min(width,height),screenAspect,
       platformClass:desktopPlatform?'computer':(hasTouch?'touch-device':'other'),
       isMobile:mode==='mobile',isTablet:mode==='tablet',isLaptop:mode==='laptop'};
     if(previousMode!==mode||previousInput!==input||previousScreen!==screenKey){
       window.dispatchEvent(new CustomEvent('gc:device-mode-change',{detail:window.gcDeviceContext}));
     }
   }
-  function schedule(){
-    if(queued)return;
-    queued=true;
-    const run=()=>{queued=false;classify()};
-    if(window.requestAnimationFrame)window.requestAnimationFrame(run);else window.setTimeout(run,50);
-  }
+  function schedule(){if(queued)return;queued=true;const run=()=>{queued=false;classify()};if(window.requestAnimationFrame)window.requestAnimationFrame(run);else window.setTimeout(run,50)}
   classify();
   window.addEventListener('resize',schedule,{passive:true});
   window.addEventListener('orientationchange',schedule,{passive:true});
   window.addEventListener('pageshow',schedule,{passive:true});
   if(window.visualViewport)window.visualViewport.addEventListener('resize',schedule,{passive:true});
-  for(const media of [coarse,fine,anyFine]){
-    if(media?.addEventListener)media.addEventListener('change',schedule);
-    else if(media?.addListener)media.addListener(schedule);
-  }
+  for(const media of [coarse,fine,anyFine]){if(media?.addEventListener)media.addEventListener('change',schedule);else if(media?.addListener)media.addListener(schedule)}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',classify,{once:true});
   window.gcGetDeviceContext=()=>({...window.gcDeviceContext});
 })();</script>
@@ -1307,6 +1295,189 @@ p, td, .muted, .small, .hint, .description, .record-description {
   html[data-gc-device="laptop"] #app .page > .head.gc-page-actions-only > .gc-report-head-actions {
     margin:0!important;max-width:100%!important;min-width:0!important;
   }
+}
+</style>
+
+
+<style id="gc-mobile-device-layout-audit-v64">
+/* PHONE MODE IS DEVICE-BASED, not tied only to CSS viewport width.
+   This also covers Android Chrome's Desktop site mode (wide layout viewport). */
+html[data-gc-device="mobile"] body,
+html[data-gc-device="mobile"] #app,
+html[data-gc-device="mobile"] #app .layout,
+html[data-gc-device="mobile"] #app .main {
+  width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;
+}
+html[data-gc-device="mobile"] body {overflow-x:hidden!important}
+html[data-gc-device="mobile"] #app .layout,
+html[data-gc-device="mobile"] #app .layout.section-only,
+html[data-gc-device="mobile"] #app .layout.nav-only {
+  display:block!important;grid-template-columns:minmax(0,1fr)!important;grid-auto-flow:row!important;
+  min-height:100dvh!important;width:100%!important;max-width:100%!important;overflow-x:clip!important;
+}
+html[data-gc-device="mobile"] #app .layout.section-only>.side {
+  display:none!important;position:fixed!important;inset:0 auto 0 0!important;width:min(88vw,340px)!important;
+  height:100dvh!important;min-height:100dvh!important;max-height:100dvh!important;visibility:hidden!important;
+  opacity:0!important;transform:translateX(-110%)!important;pointer-events:none!important;
+}
+html[data-gc-device="mobile"] #app .layout.nav-only>.side {
+  display:flex!important;position:relative!important;inset:auto!important;width:100%!important;max-width:100%!important;
+  height:auto!important;min-height:100dvh!important;max-height:none!important;visibility:visible!important;
+  opacity:1!important;transform:none!important;pointer-events:auto!important;overflow:visible!important;
+  box-sizing:border-box!important;
+}
+html[data-gc-device="mobile"] #app .layout.section-only>.main,
+html[data-gc-device="mobile"] #app .layout.nav-only>.main {
+  min-width:0!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important;
+}
+html[data-gc-device="mobile"] #app .layout.nav-only>.main {display:none!important;visibility:hidden!important}
+html[data-gc-device="mobile"] #app .layout.section-only>.main {display:block!important;visibility:visible!important}
+html[data-gc-device="mobile"] #app #sideToggle {display:inline-flex!important;touch-action:manipulation!important;pointer-events:auto!important}
+html[data-gc-device="mobile"] #app #gcBottomNav {display:grid!important}
+html[data-gc-device="mobile"] #app #gcBottomNav[hidden] {display:none!important}
+html[data-gc-device="mobile"] #app .top {
+  display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:8px!important;
+  width:100%!important;min-width:0!important;padding:10px 12px!important;box-sizing:border-box!important;
+}
+html[data-gc-device="mobile"] #app .top>* {min-width:0!important;max-width:100%!important}
+html[data-gc-device="mobile"] #app .gc-top-left,
+html[data-gc-device="mobile"] #app .gc-top-right {min-width:0!important;max-width:100%!important;flex-wrap:wrap!important}
+html[data-gc-device="mobile"] #app .gc-top-context {display:none!important}
+html[data-gc-device="mobile"] #app .gc-quick-toolbar {
+  position:static!important;top:auto!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;
+  width:100%!important;max-width:100%!important;min-width:0!important;padding:9px 12px!important;gap:8px!important;
+  box-sizing:border-box!important;overflow:visible!important;
+}
+html[data-gc-device="mobile"] #app .gc-quick-toolbar-actions {
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important;
+  width:100%!important;max-width:100%!important;min-width:0!important;
+}
+html[data-gc-device="mobile"] #app .gc-quick-tool-button {width:100%!important;min-width:0!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important}
+html[data-gc-device="mobile"] #app .content {
+  display:block!important;width:100%!important;max-width:none!important;min-width:0!important;margin:0!important;
+  padding:12px 12px calc(86px + env(safe-area-inset-bottom))!important;box-sizing:border-box!important;
+}
+html[data-gc-device="mobile"] #app .page:not(.hidden) {
+  display:block!important;grid-template-columns:minmax(0,1fr)!important;grid-auto-flow:row!important;gap:0!important;
+  width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important;padding:0!important;
+  box-sizing:border-box!important;overflow:visible!important;
+}
+html[data-gc-device="mobile"] #app .page:not(.hidden)>:not(.hidden) {
+  max-width:100%!important;min-width:0!important;box-sizing:border-box!important;
+}
+html[data-gc-device="mobile"] #app .page:not(.hidden)>.head,
+html[data-gc-device="mobile"] #app .page:not(.hidden)>.school-brand,
+html[data-gc-device="mobile"] #app .page:not(.hidden)>.cards,
+html[data-gc-device="mobile"] #app .page:not(.hidden)>.panel,
+html[data-gc-device="mobile"] #app .page:not(.hidden)>.gc-report-analytics,
+html[data-gc-device="mobile"] #app .page:not(.hidden)>.gc-related-panel,
+html[data-gc-device="mobile"] #app .page:not(.hidden)>.gc-dashboard-tools,
+html[data-gc-device="mobile"] #app .page:not(.hidden)>.gc-quick-actions {
+  display:block!important;grid-column:1/-1!important;grid-row:auto!important;float:none!important;
+  width:100%!important;max-width:100%!important;min-width:0!important;margin:0 0 12px!important;
+  box-sizing:border-box!important;
+}
+html[data-gc-device="mobile"] #app .page:not(.hidden)>.head {
+  display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;
+  gap:9px!important;padding:0 0 10px!important;border-bottom:1px solid #d4e2f3!important;
+}
+html[data-gc-device="mobile"] #app .page:not(.hidden)>.cards,
+html[data-gc-device="mobile"] #app .page:not(.hidden) .cards {
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important;
+  align-items:stretch!important;width:100%!important;min-width:0!important;
+}
+html[data-gc-device="mobile"] #app .page:not(.hidden)>.cards>.card,
+html[data-gc-device="mobile"] #app .page:not(.hidden) .cards>.card {min-width:0!important;max-width:100%!important;overflow-wrap:anywhere!important}
+html[data-gc-device="mobile"] #app .page:not(.hidden)>.panel,
+html[data-gc-device="mobile"] #app .page:not(.hidden) .panel,
+html[data-gc-device="mobile"] #app .page:not(.hidden) .card,
+html[data-gc-device="mobile"] #app .page:not(.hidden) .gc-report-analytics {
+  width:100%!important;max-width:100%!important;min-width:0!important;margin-left:0!important;margin-right:0!important;
+  box-sizing:border-box!important;overflow-wrap:anywhere!important;
+}
+html[data-gc-device="mobile"] #app .page:not(.hidden) .grid2,
+html[data-gc-device="mobile"] #app .page:not(.hidden) .napsa-grid,
+html[data-gc-device="mobile"] #app .page:not(.hidden) .formgrid,
+html[data-gc-device="mobile"] #app .page:not(.hidden) .gc-report-analytics,
+html[data-gc-device="mobile"] #app .page:not(.hidden) .gc-report-breakdown,
+html[data-gc-device="mobile"] #app .page:not(.hidden) .gc-report-panels {
+  display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:10px!important;width:100%!important;min-width:0!important;
+}
+html[data-gc-device="mobile"] #app .page:not(.hidden) input,
+html[data-gc-device="mobile"] #app .page:not(.hidden) select,
+html[data-gc-device="mobile"] #app .page:not(.hidden) textarea,
+html[data-gc-device="mobile"] #app .page:not(.hidden) button {
+  max-width:100%!important;box-sizing:border-box!important;min-width:0!important;
+}
+html[data-gc-device="mobile"] #app .page:not(.hidden) input,
+html[data-gc-device="mobile"] #app .page:not(.hidden) select,
+html[data-gc-device="mobile"] #app .page:not(.hidden) textarea {width:100%!important}
+html[data-gc-device="mobile"] #app .page:not(.hidden) .actions,
+html[data-gc-device="mobile"] #app .page:not(.hidden) .bar {display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px!important;min-width:0!important;width:100%!important}
+html[data-gc-device="mobile"] #app .page:not(.hidden) .actions button {width:100%!important}
+html[data-gc-device="mobile"] #app .page:not(.hidden) .gc-table-shell {
+  display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;overflow:visible!important;box-sizing:border-box!important;
+}
+html[data-gc-device="mobile"] #app .page:not(.hidden) .tablewrap {
+  display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important;padding:0!important;
+  overflow:visible!important;box-sizing:border-box!important;
+}
+html[data-gc-device="mobile"] #app .page:not(.hidden) .tablewrap table {
+  display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;table-layout:fixed!important;
+  white-space:normal!important;border-collapse:separate!important;box-sizing:border-box!important;
+}
+html[data-gc-device="mobile"] #app .page:not(.hidden) .tablewrap table>thead {
+  position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;
+  clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important;
+}
+html[data-gc-device="mobile"] #app .page:not(.hidden) .tablewrap table>tbody {
+  display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px!important;width:100%!important;min-width:0!important;
+}
+html[data-gc-device="mobile"] #app .page:not(.hidden) .tablewrap table>tbody>tr {
+  display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:0!important;width:100%!important;min-width:0!important;
+  padding:7px 11px!important;border:1px solid #d6e1ee!important;border-radius:10px!important;background:#fff!important;
+  box-sizing:border-box!important;overflow-wrap:anywhere!important;
+}
+html[data-gc-device="mobile"] #app .page:not(.hidden) .tablewrap table>tbody>tr>td {
+  display:grid!important;grid-template-columns:minmax(88px,.78fr) minmax(0,1.42fr)!important;gap:8px!important;
+  align-items:start!important;width:100%!important;min-width:0!important;padding:7px 0!important;
+  border:0!important;border-bottom:1px solid #edf2f8!important;white-space:normal!important;overflow-wrap:anywhere!important;
+  box-sizing:border-box!important;font-size:13px!important;line-height:1.4!important;
+}
+html[data-gc-device="mobile"] #app .page:not(.hidden) .tablewrap table>tbody>tr>td:last-child {border-bottom:0!important}
+html[data-gc-device="mobile"] #app .page:not(.hidden) .tablewrap table>tbody>tr>td::before {
+  content:attr(data-label)!important;display:block!important;min-width:0!important;color:#486581!important;
+  font-size:10px!important;font-weight:850!important;letter-spacing:.025em!important;line-height:1.4!important;
+  text-transform:uppercase!important;white-space:normal!important;overflow-wrap:anywhere!important;
+}
+html[data-gc-device="mobile"] #app .page:not(.hidden) .tablewrap table>tbody>tr.gc-empty-row>td {
+  display:block!important;padding:12px 6px!important;text-align:center!important;border:0!important;
+}
+html[data-gc-device="mobile"] #app .page:not(.hidden) .tablewrap table>tbody>tr.gc-empty-row>td::before {content:none!important;display:none!important}
+html[data-gc-device="mobile"] #app .page:not(.hidden)>.gc-related-panel {
+  display:block!important;grid-column:1/-1!important;grid-row:auto!important;clear:both!important;
+  width:100%!important;max-width:100%!important;min-width:0!important;padding:12px!important;
+  box-sizing:border-box!important;overflow:visible!important;
+}
+html[data-gc-device="mobile"] #app .page:not(.hidden)>.gc-related-panel h3 {
+  display:block!important;width:100%!important;white-space:normal!important;word-break:normal!important;
+  overflow-wrap:anywhere!important;writing-mode:horizontal-tb!important;font-size:12px!important;line-height:1.35!important;
+}
+html[data-gc-device="mobile"] #app .page:not(.hidden)>.gc-related-panel .gc-related-links {
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important;
+  width:100%!important;max-width:100%!important;min-width:0!important;
+}
+html[data-gc-device="mobile"] #app .page:not(.hidden)>.gc-related-panel .gc-related-links button {
+  display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;
+  min-width:0!important;max-width:100%!important;min-height:42px!important;padding:8px!important;
+  white-space:normal!important;word-break:normal!important;overflow-wrap:anywhere!important;
+  writing-mode:horizontal-tb!important;line-height:1.25!important;text-align:center!important;
+}
+html[data-gc-device="mobile"] #app .gc-bottom-nav {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+@media(max-width:430px){
+  html[data-gc-device="mobile"] #app .page:not(.hidden)>.cards,
+  html[data-gc-device="mobile"] #app .page:not(.hidden) .cards {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  html[data-gc-device="mobile"] #app .page:not(.hidden)>.gc-related-panel .gc-related-links {grid-template-columns:repeat(2,minmax(0,1fr))!important}
 }
 </style>
 
@@ -2633,6 +2804,9 @@ window.gcPrintReceipt=id=>{
   }
 }
 </style>
+
+
+
 
 
 </body></html>`);
@@ -8445,5 +8619,109 @@ html[data-gc-device="laptop"] #app button {touch-action:auto}
   html[data-gc-device="laptop"] #app #page-payroll:not(.hidden) #workerRows .gc-laptop-fit-tablewrap > table > tbody > tr:not(.gc-empty-row) > td {font-size:14.2px!important;padding:8px 5px!important}
 }
 </style>
+
+<style id="gc-phone-sidebar-final-guard-v63">
+/* PHONE-ONLY FINAL GUARD: a handset must never inherit the permanent laptop
+   sidebar, even when Android's desktop-site mode reports a wide viewport. */
+html[data-gc-device="mobile"] #app .layout,
+html[data-gc-device="mobile"] #app .layout.section-only,
+html[data-gc-device="mobile"] #app .layout.nav-only {
+  display:block!important;grid-template-columns:minmax(0,1fr)!important;
+  width:100%!important;min-height:100dvh!important;
+}
+html[data-gc-device="mobile"] #app .layout.section-only>.side {
+  display:none!important;position:fixed!important;left:-120%!important;top:0!important;
+  width:min(88vw,340px)!important;height:100dvh!important;min-height:100dvh!important;
+  max-height:100dvh!important;visibility:hidden!important;opacity:0!important;
+  transform:translateX(-110%)!important;pointer-events:none!important;
+}
+html[data-gc-device="mobile"] #app .layout.nav-only>.side {
+  display:flex!important;position:relative!important;left:auto!important;top:auto!important;
+  width:100%!important;height:auto!important;min-height:100dvh!important;max-height:none!important;
+  visibility:visible!important;opacity:1!important;transform:none!important;
+  pointer-events:auto!important;overflow:visible!important;z-index:1!important;
+}
+html[data-gc-device="mobile"] #app .layout.section-only>.main {display:block!important;width:100%!important;min-width:0!important}
+html[data-gc-device="mobile"] #app .layout.nav-only>.main {display:none!important;visibility:hidden!important}
+html[data-gc-device="mobile"] #app #sideToggle {display:inline-flex!important;touch-action:manipulation!important}
+html[data-gc-device="mobile"] #app #gcBottomNav {display:grid!important}
+html[data-gc-device="mobile"] #app #gcBottomNav[hidden] {display:none!important}
+</style>
+<script id="gc-phone-sidebar-close-guard-v63">
+(function(){
+  'use strict';
+  const root=document.documentElement;
+  const layout=document.querySelector('#app .layout');
+  const side=document.getElementById('side');
+  const toggle=document.getElementById('sideToggle');
+  if(!layout||!side)return;
+  const isPhone=()=>root.dataset.gcDevice==='mobile'||!!window.gcDeviceContext?.isMobile;
+  function syncPhoneNavigation(){
+    if(!isPhone())return;
+    layout.classList.remove('sidebar-compact','sidebar-collapsed');
+    const menuOpen=layout.classList.contains('nav-only');
+    layout.classList.toggle('section-only',!menuOpen);
+    layout.classList.toggle('nav-only',menuOpen);
+    side.classList.toggle('open',menuOpen);
+    side.setAttribute('aria-hidden',String(!menuOpen));
+    if(toggle){toggle.setAttribute('aria-expanded',String(menuOpen));toggle.title=menuOpen?'Close navigation':'Open navigation';}
+    const quick=document.querySelector('[data-quick-page="menu"]');
+    if(quick)quick.setAttribute('aria-expanded',String(menuOpen));
+    const backdrop=document.getElementById('mobileNavBackdrop');
+    if(backdrop){backdrop.classList.remove('open');backdrop.setAttribute('aria-hidden','true');}
+    if(typeof updateMobileNavigation==='function')updateMobileNavigation();
+  }
+  function closeAfterSectionPick(event){
+    if(!isPhone())return;
+    const button=event.target?.closest?.('#side [data-page]');
+    if(!button)return;
+    Promise.resolve().then(()=>{
+      if(typeof closeMobileMenu==='function')closeMobileMenu();
+      else {layout.classList.remove('nav-only');layout.classList.add('section-only');side.classList.remove('open');side.setAttribute('aria-hidden','true');}
+      syncPhoneNavigation();
+    });
+  }
+  if(toggle){
+    toggle.onclick=function(event){
+      if(!isPhone()){
+        layout.classList.remove('nav-only','sidebar-collapsed');
+        layout.classList.add('section-only');
+        const compact=layout.classList.toggle('sidebar-compact');
+        toggle.setAttribute('aria-expanded',String(!compact));
+        toggle.title=compact?'Expand navigation':'Collapse navigation';
+        return;
+      }
+      event?.preventDefault?.();
+      if(typeof toggleMobileMenu==='function')toggleMobileMenu();
+      else {
+        const open=!layout.classList.contains('nav-only');
+        layout.classList.toggle('nav-only',open);
+        layout.classList.toggle('section-only',!open);
+        side.classList.toggle('open',open);
+        side.setAttribute('aria-hidden',String(!open));
+      }
+      syncPhoneNavigation();
+    };
+  }
+  side.addEventListener('click',closeAfterSectionPick);
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&isPhone()&&layout.classList.contains('nav-only')){
+      if(typeof closeMobileMenu==='function')closeMobileMenu();
+      else {layout.classList.remove('nav-only');layout.classList.add('section-only');side.classList.remove('open');side.setAttribute('aria-hidden','true');}
+      syncPhoneNavigation();
+    }
+  });
+  window.addEventListener('gc:device-mode-change',()=>{
+    if(isPhone()){
+      if(typeof setupMobileNavigation==='function'&&userRole)setupMobileNavigation();
+      syncPhoneNavigation();
+    }
+  });
+  window.addEventListener('pageshow',syncPhoneNavigation);
+  window.addEventListener('orientationchange',()=>setTimeout(syncPhoneNavigation,80),{passive:true});
+  window.addEventListener('resize',()=>{if(isPhone())syncPhoneNavigation()},{passive:true});
+  syncPhoneNavigation();
+})();
+</script>
 </body>
 </html>
