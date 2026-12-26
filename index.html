@@ -4039,6 +4039,70 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
 }
 </style>
 
+
+<style id="gc-v104-trade-payables-native-scroll">
+/* V104: Trade Payables tables use a native scrollbar attached to the actual
+   table viewport. This avoids a separate draggable rail competing with the
+   page and nested supplier/invoice panels. Mobile/tablet rules are untouched. */
+@media screen and (min-width:651px) {
+  html[data-gc-device="laptop"] body #app#app #page-payables.page:not(.hidden) .gc-table-shell,
+  html[data-gc-device="laptop"] body #app#app #page-payables.page:not(.hidden) .gc-table-shell.gc-v101-scroll-host {
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    grid-template-columns:none!important;
+    column-gap:0!important;
+    row-gap:0!important;
+    overflow:visible!important;
+    box-sizing:border-box!important;
+  }
+  html[data-gc-device="laptop"] body #app#app #page-payables.page:not(.hidden) .gc-table-shell > .tablewrap {
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    height:auto!important;
+    min-height:0!important;
+    max-height:min(58vh,430px)!important;
+    overflow-x:hidden!important;
+    overflow-y:auto!important;
+    scrollbar-width:thin!important;
+    scrollbar-color:#526B84 #E4EBF3!important;
+    scrollbar-gutter:stable!important;
+    overscroll-behavior-y:contain!important;
+    -webkit-overflow-scrolling:touch!important;
+    position:relative!important;
+    box-sizing:border-box!important;
+  }
+  html[data-gc-device="laptop"] body #app#app #page-payables.page:not(.hidden) .gc-table-shell > .tablewrap::-webkit-scrollbar {
+    display:block!important;
+    width:12px!important;
+    height:9px!important;
+  }
+  html[data-gc-device="laptop"] body #app#app #page-payables.page:not(.hidden) .gc-table-shell > .tablewrap::-webkit-scrollbar-track {
+    background:#E4EBF3!important;
+    border-radius:99px!important;
+  }
+  html[data-gc-device="laptop"] body #app#app #page-payables.page:not(.hidden) .gc-table-shell > .tablewrap::-webkit-scrollbar-thumb {
+    background:#526B84!important;
+    border:2px solid #E4EBF3!important;
+    border-radius:99px!important;
+  }
+  html[data-gc-device="laptop"] body #app#app #page-payables.page:not(.hidden) .gc-table-shell > .gc-v101-scroll-rail,
+  html[data-gc-device="laptop"] body #app#app #page-payables.page:not(.hidden) .gc-v101-scroll-rail {
+    display:none!important;
+    visibility:hidden!important;
+    pointer-events:none!important;
+  }
+  html[data-gc-device="laptop"] body #app#app #page-payables.page:not(.hidden) .gc-table-shell > .tablewrap > table > thead th {
+    position:sticky!important;
+    top:0!important;
+    z-index:9!important;
+  }
+}
+</style>
+
 </body></html>`);
  win.document.close();
  win.focus();
@@ -12969,83 +13033,107 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
 }
 </style>
 
-<script id="gc-v101-universal-visible-table-scroll-js">
+<style id="gc-v105-smooth-native-table-scrolling">
+/* V105: native scrollbars control the actual table viewport. This replaces the
+   detached, JS-drawn V101 rail so wheel, trackpad, keyboard and thumb dragging
+   all operate on one scroll surface. */
+@media screen and (min-width:651px) {
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-table-shell,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-table-shell.gc-v101-scroll-host,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-v101-term-host {
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    grid-template-columns:none!important;
+    grid-template-rows:none!important;
+    column-gap:0!important;
+    row-gap:0!important;
+    overflow:visible!important;
+    box-sizing:border-box!important;
+  }
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-table-shell .tablewrap,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .tablewrap,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-term-table-scroll {
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    height:auto!important;
+    min-height:0!important;
+    max-height:min(58vh,440px)!important;
+    overflow-x:hidden!important;
+    overflow-y:auto!important;
+    scrollbar-width:thin!important;
+    scrollbar-color:#526B84 #E4EBF3!important;
+    scrollbar-gutter:stable!important;
+    scroll-behavior:auto!important;
+    overscroll-behavior-y:contain!important;
+    -webkit-overflow-scrolling:touch!important;
+    box-sizing:border-box!important;
+    position:relative!important;
+  }
+  /* Structural wrappers containing a nested shell must not become a second
+     scroll viewport. The inner tablewrap remains the only scrolling surface. */
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .tablewrap:has(.gc-table-shell) {
+    height:auto!important;
+    min-height:0!important;
+    max-height:none!important;
+    overflow:visible!important;
+    scrollbar-width:none!important;
+  }
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-table-shell .tablewrap::-webkit-scrollbar,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .tablewrap::-webkit-scrollbar,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-term-table-scroll::-webkit-scrollbar {
+    display:block!important;
+    width:12px!important;
+    height:9px!important;
+  }
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-table-shell .tablewrap::-webkit-scrollbar-track,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .tablewrap::-webkit-scrollbar-track,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-term-table-scroll::-webkit-scrollbar-track {
+    background:#E4EBF3!important;
+    border-radius:99px!important;
+  }
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-table-shell .tablewrap::-webkit-scrollbar-thumb,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .tablewrap::-webkit-scrollbar-thumb,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-term-table-scroll::-webkit-scrollbar-thumb {
+    background:#526B84!important;
+    border:2px solid #E4EBF3!important;
+    border-radius:99px!important;
+  }
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-v101-scroll-rail {
+    display:none!important;
+    visibility:hidden!important;
+    pointer-events:none!important;
+  }
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .tablewrap > table > thead th,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-term-table-scroll > table > thead th {
+    position:sticky!important;
+    top:0!important;
+    z-index:9!important;
+  }
+}
+</style>
+
+<script id="gc-v105-native-table-scroll-cleanup">
 (()=>{
  'use strict';
- if(window.gcV101UniversalTableScrollInstalled)return;
- window.gcV101UniversalTableScrollInstalled=true;
- let queued=false,observer=null;
- const isLaptop=()=>window.innerWidth>=651 && document.documentElement.dataset.gcDevice!=='mobile' && document.documentElement.dataset.gcDevice!=='tablet';
- const isPupilWrap=wrap=>!!wrap.closest('#page-pupils #pupilRows');
- const overflowed=wrap=>wrap&&wrap.clientHeight>0&&wrap.scrollHeight>wrap.clientHeight+2;
- const makeRail=(host,wrap)=>{
-   let rail=host.querySelector(':scope > .gc-v101-scroll-rail');
-   if(!rail){rail=document.createElement('div');rail.className='gc-v101-scroll-rail';rail.setAttribute('role','scrollbar');rail.setAttribute('aria-orientation','vertical');rail.setAttribute('aria-valuemin','0');rail.setAttribute('aria-valuemax','100');rail.setAttribute('aria-valuenow','0');rail.setAttribute('tabindex','0');rail.setAttribute('aria-label','Scroll table vertically');rail.innerHTML='<div class="gc-v101-scroll-thumb"></div>';host.appendChild(rail);}
-   if(rail.dataset.gcV101Bound!=='1'){
-     rail.dataset.gcV101Bound='1';let drag=null;const thumb=rail.querySelector('.gc-v101-scroll-thumb');
-     const metrics=()=>{const track=rail.getBoundingClientRect(),max=Math.max(0,wrap.scrollHeight-wrap.clientHeight),h=Math.max(30,Math.min(track.height,track.height*(wrap.clientHeight/Math.max(wrap.scrollHeight,wrap.clientHeight))));return {track, max, h, available:Math.max(1,track.height-h)}};
-     const sync=()=>{if(!rail.isConnected)return;const m=metrics(),top=m.max?m.available*wrap.scrollTop/m.max:0,hpx=m.h+'px',tpx=top+'px';if(thumb.style.height!==hpx)thumb.style.height=hpx;if(thumb.style.top!==tpx)thumb.style.top=tpx;const value=String(m.max?Math.round(100*wrap.scrollTop/m.max):0);if(rail.getAttribute('aria-valuenow')!==value)rail.setAttribute('aria-valuenow',value);};
-     const jump=y=>{const m=metrics(),position=y-m.track.top-m.h/2;wrap.scrollTop=Math.max(0,Math.min(m.max,position/m.available*m.max));};
-     rail.addEventListener('pointerdown',e=>{if(e.button!==undefined&&e.button!==0)return;e.preventDefault();const m=metrics();if(e.target===thumb||thumb.contains(e.target))drag={id:e.pointerId,y:e.clientY,top:wrap.scrollTop,m};else jump(e.clientY);try{rail.setPointerCapture(e.pointerId)}catch(_){}});
-     rail.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;e.preventDefault();wrap.scrollTop=Math.max(0,Math.min(drag.m.max,drag.top+(e.clientY-drag.y)/drag.m.available*drag.m.max));});
-     const stop=e=>{if(!e||!drag||drag.id===e.pointerId)drag=null};rail.addEventListener('pointerup',stop);rail.addEventListener('pointercancel',stop);rail.addEventListener('lostpointercapture',stop);
-     rail.addEventListener('keydown',e=>{const step=Math.max(45,wrap.clientHeight/3);if(e.key==='ArrowDown')wrap.scrollTop+=step;else if(e.key==='ArrowUp')wrap.scrollTop-=step;else if(e.key==='PageDown')wrap.scrollTop+=wrap.clientHeight;else if(e.key==='PageUp')wrap.scrollTop-=wrap.clientHeight;else if(e.key==='Home')wrap.scrollTop=0;else if(e.key==='End')wrap.scrollTop=wrap.scrollHeight;else return;e.preventDefault();});
-     wrap.addEventListener('scroll',sync,{passive:true});rail._gcV101Sync=sync;
-     if(window.ResizeObserver){const ro=new ResizeObserver(sync);ro.observe(wrap);ro.observe(rail);rail._gcV101ResizeObserver=ro;}
-   }
-   return rail;
+ // Remove any legacy V101 decorative rails/wrappers left by an in-session update.
+ // Normal page loads start clean; this is intentionally not a scroll listener.
+ const clean=()=>{
+  document.querySelectorAll('.gc-v101-scroll-rail').forEach(node=>node.remove());
+  document.querySelectorAll('.gc-table-shell.gc-v101-scroll-host').forEach(node=>node.classList.remove('gc-v101-scroll-host'));
+  document.querySelectorAll('.gc-v101-term-host').forEach(host=>{
+   const wrap=host.querySelector(':scope > .tablewrap, :scope > .gc-term-table-scroll');
+   if(host.dataset.gcV101Host==='1' && wrap && host.parentNode){
+    host.parentNode.insertBefore(wrap,host);
+    host.remove();
+   }else host.classList.remove('gc-v101-term-host');
+  });
  };
- const removeRail=host=>{const rail=host?.querySelector(':scope > .gc-v101-scroll-rail');if(rail?._gcV101ResizeObserver)rail._gcV101ResizeObserver.disconnect();rail?.remove();};
- const prepareTermHost=wrap=>{
-   let host=wrap.parentElement?.dataset.gcV101Host==='1'?wrap.parentElement:null;
-   if(!host){host=document.createElement('div');host.dataset.gcV101Host='1';wrap.parentNode.insertBefore(host,wrap);host.appendChild(wrap);}
-   return host;
- };
- const setScrollHost=async(wrap,host,isShell)=>{
-   if(!wrap||!host)return;
-   /* allow browser layout to apply the height cap before reading scrollHeight */
-   await new Promise(resolve=>requestAnimationFrame(resolve));
-   if(!wrap.isConnected||!host.isConnected)return;
-   if(overflowed(wrap)){
-     if(isShell)host.classList.add('gc-v101-scroll-host');
-     else host.classList.add('gc-v101-term-host');
-     makeRail(host,wrap);
-     const rail=host.querySelector(':scope > .gc-v101-scroll-rail');rail?._gcV101Sync?.();
-   }else{
-     removeRail(host);
-     if(isShell)host.classList.remove('gc-v101-scroll-host');
-     else host.classList.remove('gc-v101-term-host');
-   }
- };
- async function apply(){
-   queued=false;if(!isLaptop())return;
-   const active=document.querySelector('#app .page:not(.hidden)');if(!active)return;
-   const jobs=[];
-   active.querySelectorAll('.gc-table-shell > .tablewrap').forEach(wrap=>{
-     if(isPupilWrap(wrap))return;
-     const shell=wrap.closest('.gc-table-shell');if(!shell)return;
-     jobs.push(setScrollHost(wrap,shell,true));
-   });
-   active.querySelectorAll('.gc-term-table-scroll').forEach(wrap=>{
-     if(wrap.closest('.gc-table-shell'))return;
-     const host=prepareTermHost(wrap);jobs.push(setScrollHost(wrap,host,false));
-   });
-   active.querySelectorAll('.tablewrap').forEach(wrap=>{
-     if(isPupilWrap(wrap)||wrap.closest('.gc-table-shell')||wrap.querySelector('.gc-table-shell'))return;
-     if(!wrap.querySelector('table'))return;
-     const host=prepareTermHost(wrap);jobs.push(setScrollHost(wrap,host,false));
-   });
-   await Promise.all(jobs);
- }
- function schedule(){if(queued)return;queued=true;requestAnimationFrame(()=>requestAnimationFrame(apply));}
- const app=document.getElementById('app');
- if(app&&window.MutationObserver){observer=new MutationObserver(schedule);observer.observe(app,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','class','style']});}
- window.addEventListener('resize',schedule,{passive:true});
- window.addEventListener('orientationchange',schedule,{passive:true});
- document.addEventListener('click',e=>{if(e.target.closest('.nav button,[data-page],#sideToggle'))setTimeout(schedule,80)},true);
- document.addEventListener('input',e=>{if(e.target.closest('[data-gc-table-filter]'))setTimeout(schedule,30)},true);
- document.addEventListener('click',e=>{if(e.target.closest('[data-gc-sort-col]'))setTimeout(schedule,30)},true);
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',schedule,{once:true});else schedule();
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',clean,{once:true});
+ else clean();
 })();
 </script>
 
