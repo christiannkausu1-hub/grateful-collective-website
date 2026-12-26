@@ -1970,7 +1970,10 @@ html body #app #page-pupils #pupilRows .gc-pupil-scroll-rail:focus-visible {
 <style id="gc-rental-register-all-clients-v86">
 #page-rentals .gc-rental-register-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 10px;min-width:0}
 #page-rentals .gc-rental-register-head h3{margin:0}
+#page-rentals .gc-rental-register-tools{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;min-width:0}
 #page-rentals .gc-rental-register-count{display:inline-flex;align-items:center;justify-content:center;min-height:28px;padding:4px 10px;border:1px solid #CBD5E1;border-radius:999px;background:#F8FAFC;color:#334155;font-size:12px;font-weight:800;white-space:nowrap}
+#page-rentals .gc-rental-register-refresh{min-height:30px;padding:5px 10px;font-size:12px;white-space:nowrap}
+#page-rentals .gc-rental-register-refresh:disabled{opacity:.65;cursor:wait}
 #page-rentals #tenantRows{min-width:0;max-width:100%;height:auto;max-height:none;overflow:visible}
 #page-rentals #tenantRows .gc-table-shell{width:100%;min-width:0;max-width:100%}
 #page-rentals #tenantRows .gc-table-shell .tablewrap{width:100%;min-width:0;max-width:100%;max-height:none;overflow-x:auto;overflow-y:visible}
@@ -2060,7 +2063,7 @@ html body #app #page-pupils #pupilRows .gc-pupil-scroll-rail:focus-visible {
 <div class="cards gc-dashboard-financial-summary"><div class="card"><div class="statlabel">TOTAL POSITIVES</div><div class="statvalue" id="income">K0.00</div><div class="small muted">All company money received</div></div><div class="card"><div class="statlabel">TOTAL NEGATIVES</div><div class="statvalue" id="expenses">K0.00</div><div class="small muted">All company money spent or paid</div></div><div class="card"><div class="statlabel">NET BALANCE</div><div class="statvalue" id="net">K0.00</div><div class="small muted">Total positives minus total negatives</div></div></div>
 <div class="panel gc-dashboard-money-panel" style="margin-bottom:15px"><h3>Where the money is</h3><div class="cards money-channel-grid" style="margin-bottom:0"><div class="card"><div class="statlabel">BANK</div><div class="statvalue" id="channelBank">K0.00</div></div><div class="card"><div class="statlabel">CASH</div><div class="statvalue" id="channelCash">K0.00</div></div><div class="card"><div class="statlabel">AIRTEL MONEY</div><div class="statvalue" id="channelAirtel">K0.00</div></div><div class="card"><div class="statlabel">MTN MOMO</div><div class="statvalue" id="channelMtn">K0.00</div></div></div></div><div class="panel gc-dashboard-reconcile-panel" style="margin-bottom:15px"><h3>Recorded vs actual balances</h3><div class="tablewrap" id="gcReconcileRows"></div><form id="gcReconcileForm"><div class="formgrid"><div><label>Channel</label><select id="gcReconChannel"><option>Bank</option><option>Cash</option><option>Airtel Money</option><option>MTN MoMo</option></select></div><div><label>Opening balance date (start of day)</label><input id="gcReconDate" required="" type="date"/></div><div><label>Opening balance at start of date (ZMW)</label><input id="gcReconOpening" required="" step=".01" type="number" value="0"/></div><div><label>Actual balance (ZMW)</label><input id="gcReconActual" required="" step=".01" type="number"/></div><div class="full"><label>Notes</label><input id="gcReconNotes"/></div></div><div class="actions"><button class="primary">Save reconciliation</button></div></form></div><div class="panel gc-dashboard-transfer-panel" style="margin-bottom:15px"><h3>Record a transfer</h3><form id="gcTransferForm"><div class="formgrid"><div><label>Date</label><input id="gcTransferDate" required="" type="date"/></div><div><label>Amount (ZMW)</label><input id="gcTransferAmount" min=".01" required="" step=".01" type="number"/></div><div><label>From</label><select id="gcTransferFrom"><option>Bank</option><option>Cash</option><option>Airtel Money</option><option>MTN MoMo</option></select></div><div><label>To</label><select id="gcTransferTo"><option>Cash</option><option>Bank</option><option>Airtel Money</option><option>MTN MoMo</option></select></div><div class="full"><label>Reference / notes</label><input id="gcTransferNotes"/></div></div><div class="actions"><button class="primary">Save transfer</button></div></form><div class="tablewrap" id="gcTransferRows"></div></div><div class="panel gc-dashboard-arrears-panel" style="margin-bottom:15px"><h3>Arrears alerts</h3><div id="gcArrearsRows"></div></div><div class="panel gc-dashboard-totals-panel" style="margin-bottom:15px"><h3>Totals</h3><div class="totals-grid" id="areas"></div></div><div class="panel gc-dashboard-audit-panel" style="margin-bottom:15px"><h3>Audit trail</h3><div class="bar"><button class="soft" id="gcRefreshAudit" type="button">Refresh audit trail</button><button class="soft" id="gcBackup" type="button">Export secure backup (JSON)</button><button class="soft" id="gcRestoreButton" type="button">Restore JSON backup</button><input accept="application/json,.json" hidden="" id="gcRestoreFile" type="file"/></div><div class="tablewrap" id="gcAuditRows"></div></div><div class="panel gc-dashboard-recent-panel"><h3>RECENT TRANSACTIONS</h3><div class="tablewrap" id="recent"></div></div></section>
 <section class="page hidden" id="page-transactions"><div class="head gc-page-actions-only"><button class="primary" id="newTx">+ New transaction</button></div><div class="panel"><div class="bar"><input id="search" placeholder="Search description or category"/><select id="filter" style="max-width:170px"><option value="Expense">Expenses only</option></select></div><div class="tablewrap" id="allTx"></div></div></section>
-<section class="page hidden" id="page-rentals"><div class="head gc-page-actions-only"><button class="primary" onclick="document.getElementById('rentSchedule').scrollIntoView({behavior:'smooth'})">Go to rent schedule</button></div><div class="panel" style="margin-bottom:15px"><h3>Add rental unit</h3><form id="tenantForm"><div class="formgrid"><div><label>Property / building</label><input id="building" required=""/></div><div><label>Tenant name</label><input id="tenant" required=""/></div><div><label>Monthly rent (ZMW)</label><input id="rent" min="0" required="" step=".01" type="number"/></div><div><label>Rental start date (monthly anniversary)</label><input id="rentStart" required="" type="date"/></div></div><div class="actions"><button class="primary">Save rental unit</button></div></form></div><div class="panel gc-rental-register-panel" style="margin-bottom:15px"><div class="gc-rental-register-head"><h3>Rental register</h3><span class="gc-rental-register-count" id="tenantCount" aria-live="polite">0 clients</span></div><div class="tablewrap" id="tenantRows"></div></div><div class="panel" style="margin-bottom:15px"><h3>Rent due &amp; arrears</h3><div class="tablewrap" id="rentSchedule"></div></div><div class="panel"><h3>Recent rent payments</h3><div class="tablewrap" id="rentPaymentRows"></div></div></section>
+<section class="page hidden" id="page-rentals"><div class="head gc-page-actions-only"><button class="primary" onclick="document.getElementById('rentSchedule').scrollIntoView({behavior:'smooth'})">Go to rent schedule</button></div><div class="panel" style="margin-bottom:15px"><h3>Add rental unit</h3><form id="tenantForm"><div class="formgrid"><div><label>Property / building</label><input id="building" required=""/></div><div><label>Tenant name</label><input id="tenant" required=""/></div><div><label>Monthly rent (ZMW)</label><input id="rent" min="0" required="" step=".01" type="number"/></div><div><label>Rental start date (monthly anniversary)</label><input id="rentStart" required="" type="date"/></div></div><div class="actions"><button class="primary">Save rental unit</button></div></form></div><div class="panel gc-rental-register-panel" style="margin-bottom:15px"><div class="gc-rental-register-head"><h3>Rental register</h3><div class="gc-rental-register-tools"><span class="gc-rental-register-count" id="tenantCount" aria-live="polite">0 clients</span><button class="soft gc-rental-register-refresh" id="gcRentalRegisterRefresh" type="button" onclick="gcRefreshRentalRegister()">REFRESH REGISTER</button></div></div><div class="tablewrap" id="tenantRows"></div></div><div class="panel" style="margin-bottom:15px"><h3>Rent due &amp; arrears</h3><div class="tablewrap" id="rentSchedule"></div></div><div class="panel"><h3>Recent rent payments</h3><div class="tablewrap" id="rentPaymentRows"></div></div></section>
 <section class="page hidden" id="page-shops"><div class="head gc-page-actions-only"><button class="primary" data-area="Shop">+ Add shop transaction</button></div><div class="cards" id="shopCards"><div class="card"><div class="statlabel">GROCERY STORE</div><div class="statvalue" id="tuckTotal">K0.00</div><div class="small muted">Net value</div></div><div class="card"><div class="statlabel">SALOON</div><div class="statvalue" id="saloonTotal">K0.00</div><div class="small muted">Net value</div></div><div class="card"><div class="statlabel">GROCERY</div><div class="statvalue" id="groceryTotal">K0.00</div><div class="small muted">Net value</div></div><div class="card"><div class="statlabel">TOTAL</div><div class="statvalue" id="shopsNet">K0.00</div><div class="small muted" id="shopsBreakdown">GROCERY STORE K0.00 · SALOON K0.00 · GROCERY K0.00</div></div></div><div class="panel" style="margin-bottom:15px"><h3>Stock register</h3><form id="gcProductForm"><div class="formgrid"><div><label>Shop</label><select id="gcProductShop"><option value="TUCK SHOP">GROCERY STORE</option><option>SALOON</option><option>GROCERY</option></select></div><div><label>Product / service</label><input id="gcProductName" maxlength="160" required=""/></div><div><label>Product code / SKU</label><input id="gcProductCode" maxlength="80" placeholder="Optional unique code"/></div><div><label>Barcode</label><input id="gcProductBarcode" maxlength="120" placeholder="Optional barcode"/></div><div><label>Category</label><input id="gcProductCategory" maxlength="100" placeholder="e.g. Drinks, Hair products"/></div><div><label>Supplier</label><input id="gcProductSupplier" maxlength="160" placeholder="Supplier name"/></div><div><label>Opening stock date</label><input id="gcProductOpeningDate" required="" type="date"/></div><div><label>Opening quantity</label><input id="gcProductQty" min="0" required="" step=".001" type="number" value="0"/></div><div><label>Unit cost (ZMW)</label><input id="gcProductCost" min="0" required="" step=".01" type="number" value="0"/></div><div><label>Selling price (ZMW)</label><input id="gcProductPrice" min="0" required="" step=".01" type="number" value="0"/></div><div><label>Low-stock alert at</label><input id="gcProductReorder" min="0" required="" step=".001" type="number" value="5"/></div></div><div class="actions"><button class="primary">Add stock item</button></div></form><div class="bar" style="margin-top:12px"><input id="gcStockSearch" placeholder="Search product, code, barcode, category or supplier"/><select id="gcStockShopFilter"><option value="">All three shops</option><option value="TUCK SHOP">GROCERY STORE</option><option>SALOON</option><option>GROCERY</option></select><select id="gcStockStatusFilter"><option value="">All stock levels</option><option value="low">Low stock</option><option value="out">Out of stock</option></select><button class="soft" id="gcStockExport" type="button">Export stock CSV</button></div><div class="tablewrap" id="gcStockRows"></div><div class="panel" style="margin-top:14px"><h3>Low-stock &amp; out-of-stock alerts</h3><div class="tablewrap" id="gcLowStockRows"></div></div></div><div class="panel" style="margin-bottom:15px"><h3>Record a sale &amp; print receipt</h3><form id="gcSaleForm"><div class="formgrid"><div><label>Shop</label><select id="gcSaleShop"><option value="TUCK SHOP">GROCERY STORE</option><option>SALOON</option><option>GROCERY</option></select></div><div><label>Product / service</label><select id="gcSaleProduct" required=""></select></div><div><label>Sale date</label><input id="gcSaleDate" required="" type="date"/></div><div><label>Quantity</label><input id="gcSaleQty" min="0.001" required="" step=".001" type="number" value="1"/></div><div><label>Unit selling price (ZMW)</label><input id="gcSalePrice" min="0" required="" step=".01" type="number"/></div><div><label>Discount (ZMW)</label><input id="gcSaleDiscount" min="0" required="" step=".01" type="number" value="0"/></div><div><label>Customer name (optional)</label><input id="gcSaleCustomer" maxlength="160"/></div><div><label>Customer phone (optional)</label><input id="gcSalePhone" maxlength="50"/></div><div><label>Payment method</label><select id="gcSaleMethod"><option>Cash</option><option>Bank</option><option>Airtel Money</option><option>MTN MoMo</option><option>Credit</option><option>Other</option></select></div><div><label>Amount received (ZMW)</label><input id="gcSalePaid" min="0" required="" step=".01" type="number" value="0"/></div><div class="full"><label>Notes / reference</label><input id="gcSaleNotes" maxlength="300"/></div></div><p class="hint" id="gcSalePreview"></p><div class="actions"><button class="primary">Complete sale &amp; generate receipt</button></div></form><div class="panel hidden" id="gcReceiptPreview" style="margin-top:12px"></div><div class="bar"><input id="gcSalesSearch" placeholder="Search receipt, shop, customer or date"/><select id="gcSalesShopFilter"><option value="">All shops</option><option value="TUCK SHOP">GROCERY STORE</option><option>SALOON</option><option>GROCERY</option></select><button class="soft" id="gcSalesExport" type="button">Export sales CSV</button></div><div class="tablewrap" id="gcSalesRows"></div></div><div class="panel" style="margin-bottom:15px"><h3>Customers &amp; credit balances</h3><form id="gcCustomerForm"><div class="formgrid"><div><label>Customer name</label><input id="gcCustomerName" maxlength="160" required=""/></div><div><label>Phone</label><input id="gcCustomerPhone" maxlength="50"/></div><div class="full"><label>Notes</label><input id="gcCustomerNotes" maxlength="300"/></div></div><div class="actions"><button class="primary">Save customer</button></div></form><div class="tablewrap" id="gcCustomerRows"></div><h4>Record a credit payment</h4><form id="gcCreditPaymentForm"><div class="formgrid"><div><label>Credit sale</label><select id="gcCreditSale" required=""></select></div><div><label>Payment date</label><input id="gcCreditDate" required="" type="date"/></div><div><label>Amount received (ZMW)</label><input id="gcCreditAmount" min=".01" required="" step=".01" type="number"/></div><div><label>Payment method</label><select id="gcCreditMethod"><option>Cash</option><option>Bank</option><option>Airtel Money</option><option>MTN MoMo</option><option>Other</option></select></div><div class="full"><label>Notes</label><input id="gcCreditNotes" maxlength="300"/></div></div><div class="actions"><button class="primary">Record credit payment</button></div></form><div class="tablewrap" id="gcCreditRows"></div></div><div class="panel" style="margin-bottom:15px"><h3>Stock purchases, losses &amp; adjustments</h3><div class="tablewrap" id="gcLossRows"></div></div><div class="panel" style="margin-bottom:15px"><h3>Record stock movement / sale</h3><form id="gcMovementForm"><div class="formgrid"><div><label>Product</label><select id="gcMovementProduct" required=""></select></div><div><label>Movement</label><select id="gcMovementType"><option value="RESTOCK">Restock</option><option value="DAMAGE">Damage</option><option value="EXPIRED">Expired</option></select></div><div><label>Date</label><input id="gcMovementDate" required="" type="date"/></div><div><label>Quantity</label><input id="gcMovementQty" min="0" required="" step=".001" type="number" value="1"/></div><div><label>Unit price / cost (ZMW)</label><input id="gcMovementPrice" min="0" required="" step=".01" type="number"/></div><div><label>Calculated movement value (ZMW)</label><input id="gcMovementAmount" min="0" readonly="" step=".01" type="number" value="0"/></div><div class="full"><label>Notes</label><input id="gcMovementDesc"/></div></div><div class="actions"><button class="primary">Save movement</button></div></form><div class="bar"><label>Movement from <input id="gcMovementFrom" type="date"/></label><label>To <input id="gcMovementTo" type="date"/></label><button class="soft" id="gcMovementFilterReset" type="button">Clear dates</button></div><div class="tablewrap" id="gcMovementRows"></div></div><div class="panel"><h3>Shop transactions</h3><div class="tablewrap" id="shopTx"></div></div></section>
 <section class="page hidden" id="page-payables"><div class="head gc-page-actions-only"><button class="soft" id="exportPayables">Export payables CSV</button></div><div class="cards"><div class="card"><div class="statlabel">TOTAL INVOICED</div><div class="statvalue" id="payTotal">K0.00</div></div><div class="card"><div class="statlabel">OUTSTANDING</div><div class="statvalue" id="payOutstanding">K0.00</div></div><div class="card"><div class="statlabel">OVERDUE BALANCE</div><div class="statvalue" id="payOverdue">K0.00</div></div><div class="card"><div class="statlabel">UNPAID INVOICES</div><div class="statvalue" id="payCount">0</div></div></div><div class="cards"><div class="card"><div class="statlabel">DUE IN 7 DAYS</div><div class="statvalue" id="payDueSoon">K0.00</div></div><div class="card"><div class="statlabel">PAID THIS MONTH</div><div class="statvalue" id="payPaidMonth">K0.00</div></div></div><div class="panel" style="margin-bottom:15px"><h3>Add supplier</h3><form id="supplierForm"><div class="formgrid"><div><label>Supplier / business name</label><input id="supplierName" maxlength="160" required=""/></div><div><label>Contact person</label><input id="supplierContact" maxlength="160"/></div><div><label>Phone</label><input id="supplierPhone" maxlength="50" type="tel"/></div><div><label>Opening balance owed (ZMW)</label><input id="supplierOpening" min="0" step=".01" type="number" value="0"/></div></div><div class="actions"><button class="primary" type="submit">Save supplier</button></div></form></div><div class="panel" style="margin-bottom:15px"><h3>Record supplier invoice</h3><form id="payableForm"><div class="formgrid"><div><label>Supplier</label><select id="invoiceSupplier" required=""></select></div><div><label>Business area</label><select id="invoiceArea"><option>Administration</option><option>School</option><option value="TUCK SHOP">GROCERY STORE</option><option>SALOON</option><option>GROCERY</option><option>Rentals</option><option>Other</option></select></div><div><label>Invoice date</label><input id="invoiceDate" required="" type="date"/></div><div><label>Due date</label><input id="invoiceDue" required="" type="date"/></div><div><label>Subtotal (ZMW)</label><input id="invoiceSubtotal" min="0" required="" step=".01" type="number"/></div><div><label>Discount (ZMW)</label><input id="invoiceDiscount" min="0" required="" step=".01" type="number" value="0"/></div><div><label>Tax (ZMW)</label><input id="invoiceTax" min="0" required="" step=".01" type="number" value="0"/></div><div><label>Total invoice amount (ZMW)</label><input id="invoiceAmount" min=".01" readonly="" required="" step=".01" type="number"/></div><div><label>Payment terms</label><select id="repaymentType"><option value="daily">A certain amount every day</option><option value="lump_sum">Lump sum on a certain day</option></select></div><div><label id="repaymentAmountLabel">Amount to pay each day (ZMW)</label><input id="repaymentAmount" min="0.01" required="" step=".01" type="number"/></div><div><label id="repaymentDateLabel">First payment date</label><input id="repaymentDate" required="" type="date"/></div><div class="full"><label>Description / goods or services</label><input id="invoiceDescription" required=""/></div></div><p class="hint" id="repaymentPreview"></p><div class="actions"><button class="primary" type="submit">Save invoice</button></div></form></div><div class="panel" style="margin-bottom:15px"><h3>Supplier register</h3><div class="tablewrap" id="supplierRows"></div></div><div class="panel"><h3>Invoices &amp; balances</h3><div class="bar"><input id="payableSearch" placeholder="Search supplier or invoice"/><select id="payableAreaFilter"><option value="">All business areas</option><option>Administration</option><option>School</option><option value="TUCK SHOP">GROCERY STORE</option><option>SALOON</option><option>GROCERY</option><option>Rentals</option><option>Other</option></select><select id="payableStatusFilter"><option value="">All statuses</option><option value="Unpaid">Unpaid</option><option value="Part-paid">Part-paid</option><option value="Overdue">Overdue</option><option value="Paid">Paid</option></select><button class="soft" id="exportPayablesAging" type="button">Export ageing CSV</button></div><div class="tablewrap" id="payableRows"></div><div class="panel" style="margin-top:14px"><h3>Outstanding invoice ageing</h3><div class="tablewrap" id="payableAgingRows"></div></div></div></section>
 <section class="page hidden" id="page-pupils"><div class="school-brand"><img alt="School logo for Grateful Collective school operations" src="school-logo.jpg"/><div><h2 style="margin:0">C.B. GRATEFUL ACADEMY</h2><div class="small muted">PUPILS &amp; SCHOOL RECORDS · SCHOOL TERMS: JAN–MAR | MAY–JUL | SEP–NOV</div></div></div><div class="head gc-page-actions-only"><div class="actions"><button class="soft" id="exportPupils">Export pupils CSV</button></div></div><div class="cards pupil-summary-grid"><div class="card"><div class="statlabel">REGISTERED PUPILS</div><div class="statvalue" id="pupilCount">0</div></div><div class="card"><div class="statlabel">CLASSES</div><div class="statvalue" id="pupilClassCount">0</div></div><div class="card"><div class="statlabel">NUMBER OF PUPILS IN EACH CLASS</div><div class="class-count-grid" id="classPupilCounts"><div class="class-count-box"><strong>Baby</strong><span data-class-count="Baby">0</span></div><div class="class-count-box"><strong>Middle</strong><span data-class-count="Middle">0</span></div><div class="class-count-box"><strong>Reception</strong><span data-class-count="Reception">0</span></div><div class="class-count-box"><strong>Grade 1</strong><span data-class-count="Grade 1">0</span></div><div class="class-count-box"><strong>Grade 2</strong><span data-class-count="Grade 2">0</span></div><div class="class-count-box"><strong>Grade 3</strong><span data-class-count="Grade 3">0</span></div><div class="class-count-box"><strong>Grade 4</strong><span data-class-count="Grade 4">0</span></div><div class="class-count-box"><strong>Grade 5</strong><span data-class-count="Grade 5">0</span></div><div class="class-count-box"><strong>Grade 6</strong><span data-class-count="Grade 6">0</span></div><div class="class-count-box"><strong>Grade 7</strong><span data-class-count="Grade 7">0</span></div></div></div></div><div class="panel" style="margin-bottom:15px"><h3>FEES BY GRADE</h3><form id="gradeFeeForm"><div class="formgrid"><div><label>GRADE</label><select id="feeGrade" required=""><option value="">Choose class</option><option value="Baby">Baby</option><option value="Middle">Middle</option><option value="Reception">Reception</option><option value="Grade 1">Grade 1</option><option value="Grade 2">Grade 2</option><option value="Grade 3">Grade 3</option><option value="Grade 4">Grade 4</option><option value="Grade 5">Grade 5</option><option value="Grade 6">Grade 6</option><option value="Grade 7">Grade 7</option></select></div><div><label>FULL SCHOOL FEES (ZMW)</label><input id="feeAmount" min="0" required="" step="0.01" type="number"/></div></div><div class="actions"><button class="primary">SAVE GRADE FEES</button></div></form><div class="tablewrap" id="gradeFeeRows"></div></div><div class="panel pupil-form-panel" style="margin-bottom:15px"><div class="pupil-form-heading"><h3>ADD PUPIL</h3><button class="primary" form="pupilForm" id="pupilSaveBtn" type="submit">SAVE PUPIL</button></div><form id="pupilForm"><div class="formgrid"><div><label>Pupil full name</label><input id="pupilName" maxlength="160" required=""/></div><div><label>Class / grade</label><select id="pupilClass" required=""><option value="">Choose class</option><option value="Baby">Baby</option><option value="Middle">Middle</option><option value="Reception">Reception</option><option value="Grade 1">Grade 1</option><option value="Grade 2">Grade 2</option><option value="Grade 3">Grade 3</option><option value="Grade 4">Grade 4</option><option value="Grade 5">Grade 5</option><option value="Grade 6">Grade 6</option><option value="Grade 7">Grade 7</option></select></div><div><label>Parent / guardian phone (optional)</label><input id="guardianPhone" maxlength="40" type="tel"/></div><div><label>Amount paid by pupil (ZMW)</label><input id="pupilAmountPaid" min="0" required="" step="0.01" type="number" value="0"/></div><div><label>METHOD OF PAYMENT</label><select id="pupilPaymentMethod" required=""><option>Cash</option><option>Bank</option><option>Airtel Money</option><option>MTN MoMo</option><option>Other</option></select></div><div><label>Payment status</label><select id="pupilPaymentStatus"><option value="Paid">PAID</option><option value="Part-paid">PART PAID</option></select></div><div><label>DATE</label><input id="pupilEnrollmentDate" required="" type="date"/></div><div class="pupil-term-type"><label>SCHOOL TERM</label><select id="pupilTerm" required=""><option value="">Choose school term</option><option value="TERM 1">SCHOOL TERM 1 · JAN–MAR</option><option value="TERM 2">SCHOOL TERM 2 · MAY–JUL</option><option value="TERM 3">SCHOOL TERM 3 · SEP–NOV</option></select></div><div class="pupil-term-type"><label>YEAR</label><input id="pupilYear" max="2100" min="2000" required="" step="1" type="number"/></div><div class="pupil-term-type"><label>PUPIL TYPE</label><select id="pupilType" required=""><option value="NOT NEW">NOT NEW</option><option value="NEW">NEW</option></select></div></div><div class="full" id="newPupilRequirementsWrap"><h4>NEWCOMER REQUIREMENTS</h4><div class="formgrid"><label style="display:flex;align-items:center;gap:8px;font-weight:500"><input class="new-pupil-requirement" style="width:auto;min-height:0" type="checkbox" value="School fees in full"/>School fees in full</label><label style="display:flex;align-items:center;gap:8px;font-weight:500"><input class="new-pupil-requirement" style="width:auto;min-height:0" type="checkbox" value="Ream of paper"/>Ream of paper</label><label style="display:flex;align-items:center;gap:8px;font-weight:500"><input class="new-pupil-requirement" style="width:auto;min-height:0" type="checkbox" value="Uniform"/>Uniform</label><label style="display:flex;align-items:center;gap:8px;font-weight:500"><input class="new-pupil-requirement" style="width:auto;min-height:0" type="checkbox" value="Form"/>Form</label><label style="display:flex;align-items:center;gap:8px;font-weight:500"><input class="new-pupil-requirement" style="width:auto;min-height:0" type="checkbox" value="Two big tissue"/>Two big tissue</label><label style="display:flex;align-items:center;gap:8px;font-weight:500"><input class="new-pupil-requirement" style="width:auto;min-height:0" type="checkbox" value="Soap"/>Soap</label></div></div><div class="full"><h4>Complete pupil profile (optional details)</h4></div><div><label>Date of birth</label><input id="pupilDob" type="date"/></div><div><label>Guardian full name</label><input id="pupilGuardianName" maxlength="160"/></div><div><label>Home address</label><input id="pupilAddress" maxlength="300"/></div><div><label>Emergency contact phone</label><input id="pupilEmergencyPhone" maxlength="40" type="tel"/></div><div><label>Medical / welfare notes (optional, restricted)</label><input id="pupilWelfareNotes" maxlength="500"/></div></form></div><div class="panel gc-school-tools" style="margin-bottom:15px"><h3>Attendance register</h3><div class="formgrid"><div><label>Attendance date</label><input id="gcAttendanceDate" type="date"/></div><div><label>Class</label><select id="gcAttendanceClass"><option value="">All classes</option><option>Baby</option><option>Middle</option><option>Reception</option><option>Grade 1</option><option>Grade 2</option><option>Grade 3</option><option>Grade 4</option><option>Grade 5</option><option>Grade 6</option><option>Grade 7</option></select></div></div><div class="actions"><button class="soft" id="gcLoadAttendance" type="button">Load register</button><button class="primary" id="gcSaveAttendance" type="button">Save attendance</button></div><div class="tablewrap" id="gcAttendanceRows"></div></div><div class="panel pupil-register-panel"><div class="pupil-register-heading"><h3>PUPIL REGISTER</h3><button class="primary" data-no-card-toggle="" id="classListImage" type="button">PRODUCE CLASS LIST</button></div><div class="bar"><input id="pupilSearch" placeholder="Search pupil, class or phone"/><label for="pupilSort" style="margin:0;min-width:45px">SORT</label><select aria-label="Sort pupil register" id="pupilSort"><option value="name-asc">Name A–Z</option><option value="name-desc">Name Z–A</option><option value="class-asc">Class</option><option value="balance-desc">Highest balance</option><option value="paid-desc">Amount paid</option><option value="date-desc">Newest first</option><option value="date-asc">Oldest first</option></select><label style="margin:0;min-width:60px">GRADE</label><select id="classListGrade"><option value="">Choose grade</option><option value="Baby">Baby</option><option value="Middle">Middle</option><option value="Reception">Reception</option><option value="Grade 1">Grade 1</option><option value="Grade 2">Grade 2</option><option value="Grade 3">Grade 3</option><option value="Grade 4">Grade 4</option><option value="Grade 5">Grade 5</option><option value="Grade 6">Grade 6</option><option value="Grade 7">Grade 7</option></select></div><div class="tablewrap" id="pupilRows"></div></div><div class="panel transfer-panel" style="margin-bottom:15px"><h3>TRANSFERS</h3><form id="transferForm"><div class="formgrid"><div><label>PUPIL NAME</label><input id="transferPupil" maxlength="160" required=""/></div><div><label>CLASS / GRADE</label><select id="transferClass" required=""><option value="">Choose class</option><option value="Baby">Baby</option><option value="Middle">Middle</option><option value="Reception">Reception</option><option value="Grade 1">Grade 1</option><option value="Grade 2">Grade 2</option><option value="Grade 3">Grade 3</option><option value="Grade 4">Grade 4</option><option value="Grade 5">Grade 5</option><option value="Grade 6">Grade 6</option><option value="Grade 7">Grade 7</option></select></div><div><label>TRANSFER AMOUNT (ZMW)</label><input id="transferAmount" min="0.01" required="" step="0.01" type="number"/></div><div><label>DATE RECEIVED</label><input id="transferDate" required="" type="date"/></div><div><label>METHOD OF PAYMENT</label><select id="transferMethod" required=""><option>Cash</option><option>Bank</option><option>Airtel Money</option><option>MTN MoMo</option><option>Other</option></select></div></div><div class="actions"><button class="primary" style="padding:7px 12px;font-size:12px;min-height:32px">SAVE TRANSFER</button></div></form><div class="tablewrap" id="transferRows"></div></div><div class="panel gc-pupil-arrears-panel" id="gcPupilArrearsPanel"><div class="gc-pupil-arrears-heading"><div><h3>PUPIL ARREARS</h3><div class="gc-pupil-arrears-caption">RETAINED UNTIL YOU DELETE</div></div><button class="soft" id="gcCapturePupilArrears" type="button">CAPTURE CLOSED SCHOOL TERM ARREARS</button></div><div class="gc-pupil-arrears-filters"><input id="gcPupilArrearsSearch" placeholder="Search pupil or class" type="search"/><select aria-label="Filter pupil arrears by year" id="gcPupilArrearsYear"><option value="">ALL YEARS</option></select><select aria-label="Filter pupil arrears by school term" id="gcPupilArrearsTerm"><option value="">ALL SCHOOL TERMS &amp; LEGACY RECORDS</option><option value="SCHOOL TERM 1">SCHOOL TERM 1 · JAN–MAR</option><option value="SCHOOL TERM 2">SCHOOL TERM 2 · MAY–JUL</option><option value="SCHOOL TERM 3">SCHOOL TERM 3 · SEP–NOV</option><option value="TERM 1">LEGACY FINANCIAL TERM 1 · JAN–APR</option><option value="TERM 2">LEGACY FINANCIAL TERM 2 · MAY–AUG</option><option value="TERM 3">LEGACY FINANCIAL TERM 3 · SEP–DEC</option></select></div><div aria-live="polite" class="gc-pupil-arrears-status" id="gcPupilArrearsStatus" role="status"></div><div class="tablewrap" id="gcPupilArrearsRows"></div></div></section>
@@ -2157,6 +2160,15 @@ const $=id=>document.getElementById(id),today=new Date(Date.now()-new Date().get
 function money(n){return new Intl.NumberFormat('en-ZM',{style:'currency',currency:'ZMW',minimumFractionDigits:0,maximumFractionDigits:0}).format(Number(n)||0)}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function gcAreaLabel(value){return String(value??'').replace(/\bTUCK SHOP\b/gi,'GROCERY STORE')}
+/* Invoice compatibility: older Supabase trade_payables tables may not yet have
+   the newer split-amount and repayment columns. Keep the complete invoice form
+   data in the existing notes column as a recoverable fallback. */
+const GC_INVOICE_META_MARKER='[[GC_INVOICE_META_V1]]';
+const GC_INVOICE_META_KEYS=['business_area','subtotal','discount_amount','tax_amount','credit_terms_days','repayment_type','repayment_amount','repayment_date'];
+function gcInvoiceMetadataNotes(meta){return GC_INVOICE_META_MARKER+JSON.stringify(meta||{})}
+function gcReadInvoiceMetadata(record){const notes=String(record?.notes||'');const at=notes.lastIndexOf(GC_INVOICE_META_MARKER);if(at<0)return{};try{const value=JSON.parse(notes.slice(at+GC_INVOICE_META_MARKER.length));return value&&typeof value==='object'&&!Array.isArray(value)?value:{}}catch{return{}}}
+function gcHydrateInvoice(record){const result={...record},meta=gcReadInvoiceMetadata(record);for(const key of GC_INVOICE_META_KEYS){if((result[key]===undefined||result[key]===null||result[key]==='')&&meta[key]!==undefined)result[key]=meta[key]}return result}
+function gcInvoiceMissingColumn(error){const message=String(error?.message||error?.details||error?.hint||'');return /PGRST204|column .* does not exist|could not find the .* column .*schema cache|schema cache.*column/i.test(message)}
 function gcDisplayHtml(value){const html=String(value??'');return html.replace(/(^|>)([^<>]*)(?=<|$)/g,(_,prefix,text)=>prefix+gcAreaLabel(text))}
 function toast(s){$('toast').textContent=s;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',2500)}
 function total(rows,type,area){return rows.filter(t=>(!type||t.type===type)&&(!area||t.area===area)).reduce((a,t)=>a+Number(t.amount||0),0)}
@@ -2200,6 +2212,47 @@ function renderRentalTables(){
   })],'No rent payments recorded yet.');
  }catch(e){console.error('Rental tables render error:',e)}
 }
+/* Independent administrator refresh for the full rental register.
+   Uses only the signed-in user's normal Supabase permissions and a stable ID order.
+   A failed/incomplete fetch never replaces the last complete list with partial data. */
+window.gcRefreshRentalRegister=async function(){
+ const button=$('gcRentalRegisterRefresh');
+ if(!sb||!user||userRole!=='administrator'){
+  appAlert('The rental register can only be refreshed by a signed-in administrator.');return;
+ }
+ if(button){button.disabled=true;button.textContent='LOADING…';}
+ try{
+  const pageSize=500,maxRows=25000;let offset=0,expected=null;const all=[];const ids=new Set();
+  while(offset<maxRows){
+   const result=await sb.from('rental_units').select('*',{count:'exact'})
+    .order('id',{ascending:true}).range(offset,offset+pageSize-1);
+   if(result.error)throw new Error(result.error.message||'Supabase could not read the rental register.');
+   if(expected===null&&result.count!==null&&result.count!==undefined&&Number.isFinite(Number(result.count)))expected=Number(result.count);
+   if(expected!==null&&expected>maxRows)throw new Error(`The rental register contains ${expected} records, above the current safe loading limit. No partial list was displayed.`);
+   const page=Array.isArray(result.data)?result.data:[];
+   if(!page.length)break;
+   for(const row of page){
+    const key=row?.id===undefined||row?.id===null?null:String(row.id);
+    if(key!==null&&!ids.has(key)){ids.add(key);all.push(row);}
+    else if(key===null)all.push(row);
+   }
+   offset+=page.length;
+   if(expected!==null&&all.length>=expected)break;
+   if(expected===null&&page.length<pageSize)break;
+  }
+  if(expected!==null&&all.length!==expected)throw new Error(`Supabase reported ${expected} rental records, but only ${all.length} were loaded. The existing register was kept unchanged.`);
+  all.sort((a,b)=>String(a.tenant_name||'').localeCompare(String(b.tenant_name||''),undefined,{sensitivity:'base'})||String(a.id||'').localeCompare(String(b.id||'')));
+  tenants=all;window.gcRentalUnitsTotalCount=expected===null?all.length:expected;
+  renderRentalTables();
+  if(typeof render==='function')render();
+  toast(`Rental register refreshed: ${all.length} client${all.length===1?'':'s'}.`);
+ }catch(error){
+  console.error('Full rental register refresh failed:',error);
+  appAlert('The rental register could not load the complete client list. No rental records were deleted or changed. '+(error?.message||String(error)));
+ }finally{
+  if(button){button.disabled=false;button.textContent='REFRESH REGISTER';}
+ }
+};
 let gcTableCounter=0;
 function gcLaptopGroupedTable(rows){
  if(!Array.isArray(rows)||!rows.length)return {rows,kind:''};
@@ -2463,14 +2516,14 @@ async function loadRecords(){
    await gcSyncPupilTermArrears(false);renderPupils();renderPupilArrears();renderLunch();renderTests();if(typeof window.gcRefreshPhase3Notifications==='function')window.gcRefreshPhase3Notifications();return;
  }
  if(userRole!=='administrator')return;
- const [a,b,c,d,e,f,g,h,i,j,k,l]=await Promise.all([getAll('transactions','date'),getAll('rental_units','tenant_name',true),getAll('rental_payments','payment_date'),getAll('suppliers','name',true),getAll('trade_payables','due_date'),getAll('trade_payable_payments','payment_date'),getAll('workers','full_name',true),getAll('payroll_records','pay_period'),getAll('pupils','full_name',true),getAll('lunch_payments','payment_date'),getAll('school_tests','test_date'),getAll('test_payments','payment_date')]);
+ const [a,b,c,d,e,f,g,h,i,j,k,l]=await Promise.all([getAll('transactions','date'),getAll('rental_units','id',true),getAll('rental_payments','payment_date'),getAll('suppliers','name',true),getAll('trade_payables','due_date'),getAll('trade_payable_payments','payment_date'),getAll('workers','full_name',true),getAll('payroll_records','pay_period'),getAll('pupils','full_name',true),getAll('lunch_payments','payment_date'),getAll('school_tests','test_date'),getAll('test_payments','payment_date')]);
  const results=[['transactions',a],['rental units',b],['rental payments',c],['suppliers',d],['trade payables',e],['trade payable payments',f],['workers',g],['payroll records',h],['pupils',i],['lunch payments',j],['school tests',k],['test payments',l]];
  const failed=results.filter(([,r])=>r.error);window.gcSupplierLoadError=d.error?.message||'';
  // Keep the last known-good module data when a refresh fails; never disguise a query error as an empty register.
  for(const [name,r] of failed) console.error('Could not refresh '+name+'; retaining previous data:',r.error);
  const assignIfOk=(target,result)=>{if(!result.error&&Array.isArray(result.data))return result.data;return target};
  const gf=await get('school_grade_fees','grade_name',true);if(!gf.error&&Array.isArray(gf.data))gradeFees=gf.data;else console.error('Could not refresh school grade fees; retaining previous data:',gf.error);
- transactions=assignIfOk(transactions,a);tenants=assignIfOk(tenants,b);window.gcRentalUnitsTotalCount=(!b.error&&b.count!==null&&b.count!==undefined&&Number.isFinite(Number(b.count)))?Number(b.count):(Array.isArray(tenants)?tenants.length:null);rentPayments=assignIfOk(rentPayments,c);suppliers=assignIfOk(suppliers,d);payables=assignIfOk(payables,e);payablePayments=assignIfOk(payablePayments,f);workers=assignIfOk(workers,g);payrollRecords=assignIfOk(payrollRecords,h);pupils=assignIfOk(pupils,i);lunchPayments=assignIfOk(lunchPayments,j);schoolTests=assignIfOk(schoolTests,k);testPayments=assignIfOk(testPayments,l);
+ transactions=assignIfOk(transactions,a);tenants=assignIfOk(tenants,b);window.gcRentalUnitsTotalCount=(b.count!==null&&b.count!==undefined&&Number.isFinite(Number(b.count)))?Number(b.count):(Array.isArray(tenants)?tenants.length:null);rentPayments=assignIfOk(rentPayments,c);suppliers=assignIfOk(suppliers,d);payables=assignIfOk(payables,e).map(gcHydrateInvoice);payablePayments=assignIfOk(payablePayments,f);workers=assignIfOk(workers,g);payrollRecords=assignIfOk(payrollRecords,h);pupils=assignIfOk(pupils,i);lunchPayments=assignIfOk(lunchPayments,j);schoolTests=assignIfOk(schoolTests,k);testPayments=assignIfOk(testPayments,l);
  if(failed.length||gf.error){const names=failed.map(([name])=>name);if(gf.error)names.push('school grade fees');window.gcLastRefreshErrors=names;}else window.gcLastRefreshErrors=[];if(window.gcLastRefreshErrors.length)console.warn('Some records could not be refreshed; last successfully loaded data remains visible:',window.gcLastRefreshErrors.join(', '));
  renderRentalTables();
  // Keep supplier register independent from other dashboard renderers.
@@ -2669,10 +2722,10 @@ function calcInvoiceTotal(){const sub=Number($('invoiceSubtotal').value||0),disc
 const updateRepaymentPreview=()=>{const total=Number($('invoiceAmount').value||0),part=Number($('repaymentAmount').value||0),date=$('repaymentDate').value,daily=$('repaymentType').value==='daily';if(!(total>0)||!(part>0)||!date){$('repaymentPreview').textContent='';return}if(part>total){$('repaymentPreview').textContent='The payment amount cannot exceed the total invoice amount.';return}if(daily){const totalCents=invoiceMoneyCents(total),partCents=invoiceMoneyCents(part),days=Math.ceil(totalCents/partCents),lastCents=totalCents-partCents*(days-1);$('repaymentPreview').textContent=`Payment plan: ${money(part)} each day for ${days} day(s), starting ${date}; final payment ${money(lastCents/100)}.`;}else{$('repaymentPreview').textContent=`Payment plan: one lump-sum payment of ${money(part)} on ${date}${part<total?`; remaining balance after this payment: ${money(total-part)}.`:'.'}`;}};
 $('payableForm').addEventListener('submit',async e=>{
  e.preventDefault();const form=e.currentTarget;if(form.dataset.saving==='true')return;
- const subtotal=Number($('invoiceSubtotal').value),discount=Number($('invoiceDiscount').value),tax=Number($('invoiceTax').value),inv=$('invoiceDate').value,due=$('invoiceDue').value,supplierId=$('invoiceSupplier').value,repaymentType=$('repaymentType').value,repaymentAmount=Number($('repaymentAmount').value),repaymentDate=$('repaymentDate').value,description=$('invoiceDescription').value.trim();
+ const subtotal=Number($('invoiceSubtotal').value),discount=Number($('invoiceDiscount').value),tax=Number($('invoiceTax').value),inv=$('invoiceDate').value,due=$('invoiceDue').value,supplierId=$('invoiceSupplier').value,repaymentType=$('repaymentType').value,repaymentAmount=Number($('repaymentAmount').value),repaymentDate=$('repaymentDate').value,description=$('invoiceDescription').value.trim(),businessArea=$('invoiceArea').value;
  const supplier=suppliers.find(x=>String(x.id)===String(supplierId)&&x.is_active!==false);
  const validDate=value=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value))&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
- if(!sb||!user){appAlert('Your session has expired. Sign in again before saving this invoice.');return}
+ if(!sb||!user?.id){appAlert('Your session has expired. Sign in again before saving this invoice.');return}
  if(!supplier){appAlert('Choose an active supplier from the supplier list before saving the invoice.');return}
  if(![subtotal,discount,tax,repaymentAmount].every(Number.isFinite)||subtotal<0||discount<0||tax<0){appAlert('Enter valid non-negative amounts for subtotal, discount and tax.');return}
  const subtotalCents=invoiceMoneyCents(subtotal),discountCents=invoiceMoneyCents(discount),taxCents=invoiceMoneyCents(tax),totalCents=subtotalCents-discountCents+taxCents,amount=totalCents/100,repaymentCents=invoiceMoneyCents(repaymentAmount);
@@ -2682,12 +2735,18 @@ $('payableForm').addEventListener('submit',async e=>{
  if(!validDate(repaymentDate)||repaymentDate<inv){appAlert('Enter a valid payment date that is on or after the invoice date.');return}
  if(!['daily','lump_sum'].includes(repaymentType)||repaymentCents<=0||repaymentCents>totalCents){appAlert('Enter a payment amount greater than zero and no greater than the total invoice amount.');return}
  if(!description){appAlert('Enter a description of the goods or services on this invoice.');return}
- const now=Date.now(),invoiceNo='AUTO-'+inv.replace(/-/g,'')+'-'+now.toString(36).toUpperCase()+'-'+Math.random().toString(36).slice(2,7).toUpperCase();
- const row={user_id:user.id,supplier_id:supplierId,invoice_number:invoiceNo,invoice_date:inv,due_date:due,amount,business_area:$('invoiceArea').value,subtotal:subtotalCents/100,discount_amount:discountCents/100,tax_amount:taxCents/100,credit_terms_days:Math.max(0,Math.floor((Date.parse(due)-Date.parse(inv))/86400000)),repayment_type:repaymentType,repayment_amount:repaymentCents/100,repayment_date:repaymentDate,description};
- const saveButton=form.querySelector('button[type="submit"]');form.dataset.saving='true';if(saveButton){saveButton.disabled=true;saveButton.textContent='Saving invoice…'}
+ const invoiceNo='AUTO-'+inv.replace(/-/g,'')+'-'+Date.now().toString(36).toUpperCase()+'-'+Math.random().toString(36).slice(2,7).toUpperCase();
+ const meta={business_area:businessArea,subtotal:subtotalCents/100,discount_amount:discountCents/100,tax_amount:taxCents/100,credit_terms_days:Math.max(0,Math.floor((Date.parse(due)-Date.parse(inv))/86400000)),repayment_type:repaymentType,repayment_amount:repaymentCents/100,repayment_date:repaymentDate};
+ const row={user_id:user.id,supplier_id:supplierId,invoice_number:invoiceNo,invoice_date:inv,due_date:due,amount,business_area:businessArea,subtotal:meta.subtotal,discount_amount:meta.discount_amount,tax_amount:meta.tax_amount,credit_terms_days:meta.credit_terms_days,repayment_type:repaymentType,repayment_amount:meta.repayment_amount,repayment_date:repaymentDate,description,notes:gcInvoiceMetadataNotes(meta)};
+ const baseRow={user_id:user.id,supplier_id:supplierId,invoice_number:invoiceNo,invoice_date:inv,due_date:due,amount,description,notes:gcInvoiceMetadataNotes(meta)};
+ const saveButton=form.querySelector('button[type=submit]');form.dataset.saving='true';if(saveButton){saveButton.disabled=true;saveButton.textContent='Saving invoice…'}
  try{
-  const result=await sb.from('trade_payables').insert(row).select('id,invoice_number').maybeSingle();
-  if(result.error)throw result.error;if(!result.data){throw new Error('The database did not confirm the saved invoice. Check the invoice register before trying again to avoid creating a duplicate.')}
+  let result=await sb.from('trade_payables').insert(row).select('id,invoice_number').maybeSingle();
+  if(result.error&&gcInvoiceMissingColumn(result.error)){
+   result=await sb.from('trade_payables').insert(baseRow).select('id,invoice_number').maybeSingle();
+   if(result.error)throw result.error;
+  }else if(result.error)throw result.error;
+  if(!result.data){throw new Error('The database did not return confirmation for this invoice. Check the invoice register before trying again to avoid creating a duplicate.')}
   form.reset();$('invoiceDate').value=today;$('invoiceDue').value=today;$('invoiceSubtotal').value='0';$('invoiceDiscount').value='0';$('invoiceTax').value='0';$('repaymentAmount').value='';$('repaymentDate').value=today;updateRepaymentLabels();calcInvoiceTotal();updateRepaymentPreview();
   let refreshFailed=false;try{await loadRecords();refreshFailed=(window.gcLastRefreshErrors||[]).includes('trade payables')}catch(refreshError){refreshFailed=true;console.error('Invoice saved, but invoice register refresh failed:',refreshError)}
   if(refreshFailed)appAlert('Invoice '+(result.data.invoice_number||invoiceNo)+' was saved, but the invoice register could not refresh. Use Refresh or reload the page before recording it again.');else toast('Supplier invoice saved');
@@ -12660,6 +12719,335 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
   z-index:8!important;
 }
 </style>
+
+
+
+<style id="gc-v101-laptop-table-scroll-and-overlap-fix">
+/* V101: one contained vertical scrolling area per long laptop register.
+   This has deliberately stronger specificity than the old V41/V42/V74/V75
+   rules that hid scrollbars or restored overflow-y:visible. */
+@media screen and (min-width:651px) {
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-table-shell .tablewrap,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .tablewrap,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-term-table-scroll {
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    height:auto!important;
+    max-height:min(56vh,430px)!important;
+    min-height:0!important;
+    overflow-y:auto!important;
+    overflow-x:hidden!important;
+    scrollbar-width:none!important;
+    scrollbar-gutter:stable!important;
+    overscroll-behavior:contain!important;
+    -webkit-overflow-scrolling:touch!important;
+    box-sizing:border-box!important;
+    position:relative!important;
+  }
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .tablewrap:has(> .gc-table-shell),
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .tablewrap:has(.gc-table-shell) {
+    height:auto!important;max-height:none!important;overflow:visible!important;scrollbar-width:none!important;
+  }
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-table-shell,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-v101-term-host {
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    box-sizing:border-box!important;
+    overflow:visible!important;
+  }
+
+  /* Keep each table within its card. Cells and all controls are allowed to wrap
+     instead of painting over adjacent columns or outside the panel. */
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .tablewrap > table,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-term-table-scroll > table {
+    display:table!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    table-layout:fixed!important;
+    border-collapse:separate!important;
+    border-spacing:0!important;
+    white-space:normal!important;
+    box-sizing:border-box!important;
+  }
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .tablewrap > table > thead,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .tablewrap > table > tbody,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-term-table-scroll > table > thead,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-term-table-scroll > table > tbody {
+    display:table-header-group!important;
+    width:auto!important;
+    min-width:0!important;
+  }
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .tablewrap > table > tbody,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-term-table-scroll > table > tbody {
+    display:table-row-group!important;
+  }
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .tablewrap > table > thead > tr,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .tablewrap > table > tbody > tr,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-term-table-scroll > table > thead > tr,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-term-table-scroll > table > tbody > tr {
+    display:table-row!important;
+    width:auto!important;
+    min-width:0!important;
+    max-width:none!important;
+    margin:0!important;
+    transform:none!important;
+    box-sizing:border-box!important;
+  }
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .tablewrap > table th,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .tablewrap > table td,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-term-table-scroll > table th,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-term-table-scroll > table td {
+    display:table-cell!important;
+    min-width:0!important;
+    max-width:none!important;
+    width:auto!important;
+    padding:7px 6px!important;
+    vertical-align:top!important;
+    white-space:normal!important;
+    overflow:visible!important;
+    overflow-wrap:anywhere!important;
+    word-break:break-word!important;
+    hyphens:auto!important;
+    line-height:1.35!important;
+    box-sizing:border-box!important;
+  }
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .tablewrap > table th,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-term-table-scroll > table th {
+    position:sticky!important;
+    top:0!important;
+    z-index:9!important;
+    background:#EAF2FA!important;
+    color:#17324D!important;
+    font-size:10.5px!important;
+    letter-spacing:0!important;
+    white-space:normal!important;
+  }
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .tablewrap > table th .gc-sort-btn,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-term-table-scroll > table th .gc-sort-btn {
+    display:flex!important;
+    align-items:flex-start!important;
+    justify-content:flex-start!important;
+    gap:3px!important;
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+    height:auto!important;
+    min-height:0!important;
+    padding:2px 0!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    word-break:break-word!important;
+    line-height:1.2!important;
+    font-size:10px!important;
+    box-sizing:border-box!important;
+  }
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .tablewrap > table td *,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-term-table-scroll > table td * {
+    min-width:0!important;
+    max-width:100%!important;
+    box-sizing:border-box!important;
+  }
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .tablewrap > table td button,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-term-table-scroll > table td button {
+    display:inline-flex!important;
+    align-items:center!important;
+    justify-content:center!important;
+    width:auto!important;
+    max-width:100%!important;
+    min-width:0!important;
+    height:auto!important;
+    min-height:26px!important;
+    margin:2px 3px 2px 0!important;
+    padding:4px 6px!important;
+    font-size:10px!important;
+    line-height:1.2!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    word-break:break-word!important;
+    flex:0 1 auto!important;
+  }
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .tablewrap > table td input,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .tablewrap > table td select,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .tablewrap > table td textarea,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-term-table-scroll > table td input,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-term-table-scroll > table td select,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-term-table-scroll > table td textarea {
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    height:auto!important;
+    min-height:28px!important;
+    padding:4px 5px!important;
+    font-size:10.5px!important;
+  }
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .tablewrap > table td[data-gc-col-role="actions"] > div,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-term-table-scroll > table td[data-gc-col-role="actions"] > div,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .tablewrap > table td .gc-rent-schedule-actions,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .tablewrap > table td .gc-rental-row-actions {
+    display:flex!important;
+    flex-direction:row!important;
+    flex-wrap:wrap!important;
+    align-items:flex-start!important;
+    gap:3px!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    white-space:normal!important;
+  }
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .tablewrap > table td pre,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-term-table-scroll > table td pre {
+    max-width:100%!important;
+    max-height:110px!important;
+    overflow:auto!important;
+    white-space:pre-wrap!important;
+    overflow-wrap:anywhere!important;
+    word-break:break-word!important;
+  }
+
+  /* A permanent visible scrollbar track sits beside the table viewport. */
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-table-shell.gc-v101-scroll-host,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-v101-term-host {
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr) 12px!important;
+    align-items:stretch!important;
+    column-gap:6px!important;
+    row-gap:7px!important;
+  }
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-table-shell.gc-v101-scroll-host > .gc-table-tools {
+    grid-column:1 / -1!important;
+    min-width:0!important;
+    max-width:100%!important;
+  }
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-table-shell.gc-v101-scroll-host > .tablewrap,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-v101-term-host > .gc-term-table-scroll,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-v101-term-host > .tablewrap {
+    grid-column:1!important;
+    min-width:0!important;
+  }
+  .gc-v101-scroll-rail {
+    grid-column:2!important;
+    align-self:stretch!important;
+    position:relative!important;
+    display:block!important;
+    width:12px!important;
+    min-width:12px!important;
+    min-height:100px!important;
+    margin:1px 0!important;
+    border:1px solid #CBD5E1!important;
+    border-radius:99px!important;
+    background:#E4EBF3!important;
+    cursor:pointer!important;
+    touch-action:none!important;
+    user-select:none!important;
+    box-sizing:border-box!important;
+    z-index:5!important;
+  }
+  .gc-v101-scroll-thumb {
+    position:absolute!important;
+    left:2px!important;
+    top:0!important;
+    width:6px!important;
+    min-height:30px!important;
+    border-radius:99px!important;
+    background:#526B84!important;
+    box-shadow:0 1px 2px #1f293733!important;
+    pointer-events:none!important;
+  }
+}
+/* A browser may classify a laptop late; keep a native scrollbar before that. */
+@media screen and (min-width:651px) {
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .tablewrap,
+  html[data-gc-device="laptop"] body #app#app .page.page:not(.hidden) .gc-term-table-scroll {
+    scrollbar-width:thin!important;
+    scrollbar-color:#526B84 #E4EBF3!important;
+  }
+}
+</style>
+
+<script id="gc-v101-universal-visible-table-scroll-js">
+(()=>{
+ 'use strict';
+ if(window.gcV101UniversalTableScrollInstalled)return;
+ window.gcV101UniversalTableScrollInstalled=true;
+ let queued=false,observer=null;
+ const isLaptop=()=>window.innerWidth>=651 && document.documentElement.dataset.gcDevice!=='mobile' && document.documentElement.dataset.gcDevice!=='tablet';
+ const isPupilWrap=wrap=>!!wrap.closest('#page-pupils #pupilRows');
+ const overflowed=wrap=>wrap&&wrap.clientHeight>0&&wrap.scrollHeight>wrap.clientHeight+2;
+ const makeRail=(host,wrap)=>{
+   let rail=host.querySelector(':scope > .gc-v101-scroll-rail');
+   if(!rail){rail=document.createElement('div');rail.className='gc-v101-scroll-rail';rail.setAttribute('role','scrollbar');rail.setAttribute('aria-orientation','vertical');rail.setAttribute('aria-valuemin','0');rail.setAttribute('aria-valuemax','100');rail.setAttribute('aria-valuenow','0');rail.setAttribute('tabindex','0');rail.setAttribute('aria-label','Scroll table vertically');rail.innerHTML='<div class="gc-v101-scroll-thumb"></div>';host.appendChild(rail);}
+   if(rail.dataset.gcV101Bound!=='1'){
+     rail.dataset.gcV101Bound='1';let drag=null;const thumb=rail.querySelector('.gc-v101-scroll-thumb');
+     const metrics=()=>{const track=rail.getBoundingClientRect(),max=Math.max(0,wrap.scrollHeight-wrap.clientHeight),h=Math.max(30,Math.min(track.height,track.height*(wrap.clientHeight/Math.max(wrap.scrollHeight,wrap.clientHeight))));return {track, max, h, available:Math.max(1,track.height-h)}};
+     const sync=()=>{if(!rail.isConnected)return;const m=metrics(),top=m.max?m.available*wrap.scrollTop/m.max:0,hpx=m.h+'px',tpx=top+'px';if(thumb.style.height!==hpx)thumb.style.height=hpx;if(thumb.style.top!==tpx)thumb.style.top=tpx;const value=String(m.max?Math.round(100*wrap.scrollTop/m.max):0);if(rail.getAttribute('aria-valuenow')!==value)rail.setAttribute('aria-valuenow',value);};
+     const jump=y=>{const m=metrics(),position=y-m.track.top-m.h/2;wrap.scrollTop=Math.max(0,Math.min(m.max,position/m.available*m.max));};
+     rail.addEventListener('pointerdown',e=>{if(e.button!==undefined&&e.button!==0)return;e.preventDefault();const m=metrics();if(e.target===thumb||thumb.contains(e.target))drag={id:e.pointerId,y:e.clientY,top:wrap.scrollTop,m};else jump(e.clientY);try{rail.setPointerCapture(e.pointerId)}catch(_){}});
+     rail.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;e.preventDefault();wrap.scrollTop=Math.max(0,Math.min(drag.m.max,drag.top+(e.clientY-drag.y)/drag.m.available*drag.m.max));});
+     const stop=e=>{if(!e||!drag||drag.id===e.pointerId)drag=null};rail.addEventListener('pointerup',stop);rail.addEventListener('pointercancel',stop);rail.addEventListener('lostpointercapture',stop);
+     rail.addEventListener('keydown',e=>{const step=Math.max(45,wrap.clientHeight/3);if(e.key==='ArrowDown')wrap.scrollTop+=step;else if(e.key==='ArrowUp')wrap.scrollTop-=step;else if(e.key==='PageDown')wrap.scrollTop+=wrap.clientHeight;else if(e.key==='PageUp')wrap.scrollTop-=wrap.clientHeight;else if(e.key==='Home')wrap.scrollTop=0;else if(e.key==='End')wrap.scrollTop=wrap.scrollHeight;else return;e.preventDefault();});
+     wrap.addEventListener('scroll',sync,{passive:true});rail._gcV101Sync=sync;
+     if(window.ResizeObserver){const ro=new ResizeObserver(sync);ro.observe(wrap);ro.observe(rail);rail._gcV101ResizeObserver=ro;}
+   }
+   return rail;
+ };
+ const removeRail=host=>{const rail=host?.querySelector(':scope > .gc-v101-scroll-rail');if(rail?._gcV101ResizeObserver)rail._gcV101ResizeObserver.disconnect();rail?.remove();};
+ const prepareTermHost=wrap=>{
+   let host=wrap.parentElement?.dataset.gcV101Host==='1'?wrap.parentElement:null;
+   if(!host){host=document.createElement('div');host.dataset.gcV101Host='1';wrap.parentNode.insertBefore(host,wrap);host.appendChild(wrap);}
+   return host;
+ };
+ const setScrollHost=async(wrap,host,isShell)=>{
+   if(!wrap||!host)return;
+   /* allow browser layout to apply the height cap before reading scrollHeight */
+   await new Promise(resolve=>requestAnimationFrame(resolve));
+   if(!wrap.isConnected||!host.isConnected)return;
+   if(overflowed(wrap)){
+     if(isShell)host.classList.add('gc-v101-scroll-host');
+     else host.classList.add('gc-v101-term-host');
+     makeRail(host,wrap);
+     const rail=host.querySelector(':scope > .gc-v101-scroll-rail');rail?._gcV101Sync?.();
+   }else{
+     removeRail(host);
+     if(isShell)host.classList.remove('gc-v101-scroll-host');
+     else host.classList.remove('gc-v101-term-host');
+   }
+ };
+ async function apply(){
+   queued=false;if(!isLaptop())return;
+   const active=document.querySelector('#app .page:not(.hidden)');if(!active)return;
+   const jobs=[];
+   active.querySelectorAll('.gc-table-shell > .tablewrap').forEach(wrap=>{
+     if(isPupilWrap(wrap))return;
+     const shell=wrap.closest('.gc-table-shell');if(!shell)return;
+     jobs.push(setScrollHost(wrap,shell,true));
+   });
+   active.querySelectorAll('.gc-term-table-scroll').forEach(wrap=>{
+     if(wrap.closest('.gc-table-shell'))return;
+     const host=prepareTermHost(wrap);jobs.push(setScrollHost(wrap,host,false));
+   });
+   active.querySelectorAll('.tablewrap').forEach(wrap=>{
+     if(isPupilWrap(wrap)||wrap.closest('.gc-table-shell')||wrap.querySelector('.gc-table-shell'))return;
+     if(!wrap.querySelector('table'))return;
+     const host=prepareTermHost(wrap);jobs.push(setScrollHost(wrap,host,false));
+   });
+   await Promise.all(jobs);
+ }
+ function schedule(){if(queued)return;queued=true;requestAnimationFrame(()=>requestAnimationFrame(apply));}
+ const app=document.getElementById('app');
+ if(app&&window.MutationObserver){observer=new MutationObserver(schedule);observer.observe(app,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','class','style']});}
+ window.addEventListener('resize',schedule,{passive:true});
+ window.addEventListener('orientationchange',schedule,{passive:true});
+ document.addEventListener('click',e=>{if(e.target.closest('.nav button,[data-page],#sideToggle'))setTimeout(schedule,80)},true);
+ document.addEventListener('input',e=>{if(e.target.closest('[data-gc-table-filter]'))setTimeout(schedule,30)},true);
+ document.addEventListener('click',e=>{if(e.target.closest('[data-gc-sort-col]'))setTimeout(schedule,30)},true);
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',schedule,{once:true});else schedule();
+})();
+</script>
 
 </body>
 </html>
