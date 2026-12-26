@@ -2792,49 +2792,90 @@ function updateRepaymentLabels(){const daily=$('repaymentType').value==='daily';
 function calcInvoiceTotal(){const sub=Number($('invoiceSubtotal').value||0),disc=Number($('invoiceDiscount').value||0),tax=Number($('invoiceTax').value||0);const valid=[sub,disc,tax].every(Number.isFinite)&&sub>=0&&disc>=0&&tax>=0;const totalCents=valid?Math.max(0,invoiceMoneyCents(sub)-invoiceMoneyCents(disc)+invoiceMoneyCents(tax)):0;$('invoiceAmount').value=(totalCents/100).toFixed(2);if(typeof updateRepaymentPreview==='function')updateRepaymentPreview()}
 const updateRepaymentPreview=()=>{const total=Number($('invoiceAmount').value||0),part=Number($('repaymentAmount').value||0),date=$('repaymentDate').value,daily=$('repaymentType').value==='daily';if(!(total>0)||!(part>0)||!date){$('repaymentPreview').textContent='';return}if(part>total){$('repaymentPreview').textContent='The payment amount cannot exceed the total invoice amount.';return}if(daily){const totalCents=invoiceMoneyCents(total),partCents=invoiceMoneyCents(part),days=Math.ceil(totalCents/partCents),lastCents=totalCents-partCents*(days-1);$('repaymentPreview').textContent=`Payment plan: ${money(part)} each day for ${days} day(s), starting ${date}; final payment ${money(lastCents/100)}.`;}else{$('repaymentPreview').textContent=`Payment plan: one lump-sum payment of ${money(part)} on ${date}${part<total?`; remaining balance after this payment: ${money(total-part)}.`:'.'}`;}};
 let editingPayableId=null;
-function resetInvoiceEditor(){const form=$('payableForm');editingPayableId=null;const notice=$('invoiceEditNotice');if(notice)notice.remove();form.reset();form.dataset.saving='false';$('invoiceDate').value=today;$('invoiceDue').value=today;$('invoiceSubtotal').value='0';$('invoiceDiscount').value='0';$('invoiceTax').value='0';$('repaymentAmount').value='';$('repaymentDate').value=today;$('invoiceSupplier').disabled=false;const save=form.querySelector('button[type=submit]');if(save){save.textContent='Save invoice';save.disabled=false}const cancel=$('cancelInvoiceEdit');if(cancel)cancel.style.display='none';updateRepaymentLabels();calcInvoiceTotal();updateRepaymentPreview()}
+function resetInvoiceEditor(){const form=$('payableForm');editingPayableId=null;form.dataset.editingId='';const notice=$('invoiceEditNotice');if(notice)notice.remove();form.reset();form.dataset.saving='false';$('invoiceDate').value=today;$('invoiceDue').value=today;$('invoiceSubtotal').value='0';$('invoiceDiscount').value='0';$('invoiceTax').value='0';$('repaymentAmount').value='';$('repaymentDate').value=today;$('invoiceSupplier').disabled=false;const save=form.querySelector('button[type=submit]');if(save){save.textContent='Save invoice';save.disabled=false}const cancel=$('cancelInvoiceEdit');if(cancel)cancel.style.display='none';updateRepaymentLabels();calcInvoiceTotal();updateRepaymentPreview()}
 $('cancelInvoiceEdit').onclick=()=>{resetInvoiceEditor();toast('Invoice edit cancelled')};
-window.editPayableInvoice=function(id){const p=payables.find(x=>String(x.id)===String(id));if(!p){appAlert('Invoice not found. Refresh the invoice register and try again.');return}const hydrated=gcHydrateInvoice(p),paid=payablePaid(p),supplier=suppliers.find(x=>String(x.id)===String(p.supplier_id));if(!supplier){appAlert('The supplier linked to this invoice is unavailable. Restore or refresh the supplier record before editing this invoice.');return}const form=$('payableForm');if(form.dataset.saving==='true')return;editingPayableId=String(p.id);$('invoiceSupplier').value=String(p.supplier_id);if($('invoiceSupplier').value!==String(p.supplier_id)){const option=document.createElement('option');option.value=String(p.supplier_id);option.textContent=supplierDisplayName(supplier);$('invoiceSupplier').appendChild(option);$('invoiceSupplier').value=String(p.supplier_id)}$('invoiceArea').value=hydrated.business_area||'Administration';$('invoiceDate').value=p.invoice_date||today;$('invoiceDue').value=p.due_date||today;const sub=Number(hydrated.subtotal??p.amount??0),discount=Number(hydrated.discount_amount??0),tax=Number(hydrated.tax_amount??0);$('invoiceSubtotal').value=sub.toFixed(2);$('invoiceDiscount').value=discount.toFixed(2);$('invoiceTax').value=tax.toFixed(2);calcInvoiceTotal();if(invoiceMoneyCents($('invoiceAmount').value)!==invoiceMoneyCents(p.amount))$('invoiceAmount').value=Number(p.amount||0).toFixed(2);$('repaymentType').value=['daily','lump_sum'].includes(hydrated.repayment_type)?hydrated.repayment_type:'lump_sum';$('repaymentAmount').value=Number(hydrated.repayment_amount??p.amount??0).toFixed(2);$('repaymentDate').value=hydrated.repayment_date||p.due_date||today;$('invoiceDescription').value=p.description||'';updateRepaymentLabels();updateRepaymentPreview();$('invoiceSupplier').disabled=paid>0;const save=form.querySelector('button[type=submit]');if(save)save.textContent='Update invoice';$('cancelInvoiceEdit').style.display='inline-flex';const existingNotice=$('invoiceEditNotice');if(existingNotice)existingNotice.remove();const notice=document.createElement('p');notice.id='invoiceEditNotice';notice.className='hint';notice.textContent=paid>0?`Editing ${p.invoice_number||'invoice'}. Supplier is locked because ${money(paid)} in payments are already linked. The new invoice total cannot be lower than payments already recorded.`:`Editing ${p.invoice_number||'invoice'}. The invoice balance will recalculate from the revised total minus payments already recorded.`;form.insertBefore(notice,form.querySelector('.actions'));form.scrollIntoView({behavior:'smooth',block:'center'});};
+window.editPayableInvoice=function(id){const p=payables.find(x=>String(x.id)===String(id));if(!p){appAlert('Invoice not found. Refresh the invoice register and try again.');return}const hydrated=gcHydrateInvoice(p),paid=payablePaid(p),supplier=suppliers.find(x=>String(x.id)===String(p.supplier_id));if(!supplier){appAlert('The supplier linked to this invoice is unavailable. Restore or refresh the supplier record before editing this invoice.');return}const form=$('payableForm');if(form.dataset.saving==='true')return;editingPayableId=String(p.id);form.dataset.editingId=String(p.id);$('invoiceSupplier').disabled=false;$('invoiceSupplier').value=String(p.supplier_id);if($('invoiceSupplier').value!==String(p.supplier_id)){const option=document.createElement('option');option.value=String(p.supplier_id);option.textContent=supplierDisplayName(supplier);$('invoiceSupplier').appendChild(option);$('invoiceSupplier').value=String(p.supplier_id)}$('invoiceArea').value=hydrated.business_area||'Administration';$('invoiceDate').value=p.invoice_date||today;$('invoiceDue').value=p.due_date||today;const sub=Number(hydrated.subtotal??p.amount??0),discount=Number(hydrated.discount_amount??0),tax=Number(hydrated.tax_amount??0);$('invoiceSubtotal').value=sub.toFixed(2);$('invoiceDiscount').value=discount.toFixed(2);$('invoiceTax').value=tax.toFixed(2);calcInvoiceTotal();$('invoiceAmount').value=Number(p.amount||0).toFixed(2);$('repaymentType').value=['daily','lump_sum'].includes(hydrated.repayment_type)?hydrated.repayment_type:'lump_sum';$('repaymentAmount').value=Number(hydrated.repayment_amount??p.amount??0).toFixed(2);$('repaymentDate').value=hydrated.repayment_date||p.due_date||today;$('invoiceDescription').value=p.description||'';updateRepaymentLabels();updateRepaymentPreview();$('invoiceSupplier').disabled=paid>0;const save=form.querySelector('button[type=submit]');if(save){save.textContent='Update invoice';save.disabled=false}form.dataset.saving='false';$('cancelInvoiceEdit').style.display='inline-flex';const existingNotice=$('invoiceEditNotice');if(existingNotice)existingNotice.remove();const notice=document.createElement('p');notice.id='invoiceEditNotice';notice.className='hint';notice.textContent=paid>0?`Editing ${p.invoice_number||'invoice'}. Supplier is locked because ${money(paid)} in payments are already linked. The new invoice total cannot be lower than payments already recorded.`:`Editing ${p.invoice_number||'invoice'}. The invoice balance will recalculate from the revised total minus payments already recorded.`;form.insertBefore(notice,form.querySelector('.actions'));form.scrollIntoView({behavior:'smooth',block:'center'});};
 $('payableForm').addEventListener('submit',async e=>{
- e.preventDefault();const form=e.currentTarget;if(form.dataset.saving==='true')return;
- const editingId=editingPayableId,existing=editingId?payables.find(x=>String(x.id)===String(editingId)):null;
- const subtotal=Number($('invoiceSubtotal').value),discount=Number($('invoiceDiscount').value),tax=Number($('invoiceTax').value),inv=$('invoiceDate').value,due=$('invoiceDue').value,supplierId=$('invoiceSupplier').value,repaymentType=$('repaymentType').value,repaymentAmount=Number($('repaymentAmount').value),repaymentDate=$('repaymentDate').value,description=$('invoiceDescription').value.trim(),businessArea=$('invoiceArea').value;
+ e.preventDefault();
+ const form=e.currentTarget;
+ if(form.dataset.saving==='true')return;
+ const editingId=String(form.dataset.editingId||editingPayableId||'')||null;
+ const existing=editingId?payables.find(x=>String(x.id)===editingId):null;
+ let subtotal=Number($('invoiceSubtotal').value),discount=Number($('invoiceDiscount').value),tax=Number($('invoiceTax').value);
+ const inv=$('invoiceDate').value;
+ let due=$('invoiceDue').value;
+ const supplierId=$('invoiceSupplier').value;
+ const repaymentType=$('repaymentType').value;
+ let repaymentAmount=Number($('repaymentAmount').value);
+ let repaymentDate=$('repaymentDate').value;
+ const description=$('invoiceDescription').value.trim();
+ const businessArea=$('invoiceArea').value;
  const supplier=suppliers.find(x=>String(x.id)===String(supplierId));
  const validDate=value=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value))&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
  if(!sb||!user?.id){appAlert('Your session has expired. Sign in again before saving this invoice.');return}
- if(!existing&&editingId){appAlert('The invoice being edited is no longer in the register. Refresh and try again.');return}
+ if(editingId&&!existing){appAlert('The invoice being edited is no longer in the register. Refresh and try again.');return}
  if(!supplier||(!editingId&&supplier.is_active===false)){appAlert('Choose a valid supplier from the supplier list before saving the invoice.');return}
  if(![subtotal,discount,tax,repaymentAmount].every(Number.isFinite)||subtotal<0||discount<0||tax<0){appAlert('Enter valid non-negative amounts for subtotal, discount and tax.');return}
- const subtotalCents=invoiceMoneyCents(subtotal),discountCents=invoiceMoneyCents(discount),taxCents=invoiceMoneyCents(tax),totalCents=subtotalCents-discountCents+taxCents,amount=totalCents/100,repaymentCents=invoiceMoneyCents(repaymentAmount);
+ const subtotalCents=invoiceMoneyCents(subtotal),discountCents=invoiceMoneyCents(discount),taxCents=invoiceMoneyCents(tax),totalCents=subtotalCents-discountCents+taxCents;
  if(discountCents>subtotalCents){appAlert('The discount cannot be greater than the invoice subtotal.');return}
- if(!(amount>0)){appAlert('The total invoice amount must be greater than zero.');return}
+ if(totalCents<=0){appAlert('The total invoice amount must be greater than zero.');return}
  if(!validDate(inv)||!validDate(due)||due<inv){appAlert('Enter a valid invoice date and a due date that is on or after the invoice date.');return}
- if(!validDate(repaymentDate)||repaymentDate<inv){appAlert('Enter a valid payment date that is on or after the invoice date.');return}
- if(!['daily','lump_sum'].includes(repaymentType)||repaymentCents<=0||repaymentCents>totalCents){appAlert('Enter a payment amount greater than zero and no greater than the total invoice amount.');return}
+ if(!validDate(repaymentDate)){appAlert('Enter a valid planned payment date.');return}
+ // When the invoice date is moved forward, keep the existing planned payment date valid.
+ if(editingId&&repaymentDate<inv){const prior=gcHydrateInvoice(existing).repayment_date||existing.due_date||'';if(repaymentDate===prior&&inv>(existing.invoice_date||'')){repaymentDate=inv;$('repaymentDate').value=inv}else{appAlert('The planned payment date cannot be earlier than the invoice date.');return}}
+ let repaymentCents=invoiceMoneyCents(repaymentAmount);
+ // A prior full-invoice repayment plan should not prevent a legitimate invoice reduction.
+ // Clamp the scheduled instalment to the revised invoice total; actual payments remain unchanged.
+ if(editingId&&repaymentCents>totalCents){repaymentCents=totalCents;repaymentAmount=totalCents/100;$('repaymentAmount').value=repaymentAmount.toFixed(2)}
+ if(!['daily','lump_sum'].includes(repaymentType)||repaymentCents<=0||repaymentCents>totalCents){appAlert('Enter a planned payment amount greater than zero and no greater than the total invoice amount.');return}
  if(!description){appAlert('Enter a description of the goods or services on this invoice.');return}
+ const amount=totalCents/100;
  const invoiceNo=editingId?existing.invoice_number:('AUTO-'+inv.replace(/-/g,'')+'-'+Date.now().toString(36).toUpperCase()+'-'+Math.random().toString(36).slice(2,7).toUpperCase());
  const meta={business_area:businessArea,subtotal:subtotalCents/100,discount_amount:discountCents/100,tax_amount:taxCents/100,credit_terms_days:Math.max(0,Math.floor((Date.parse(due)-Date.parse(inv))/86400000)),repayment_type:repaymentType,repayment_amount:repaymentCents/100,repayment_date:repaymentDate};
  const row={user_id:user.id,supplier_id:supplierId,invoice_number:invoiceNo,invoice_date:inv,due_date:due,amount,business_area:businessArea,subtotal:meta.subtotal,discount_amount:meta.discount_amount,tax_amount:meta.tax_amount,credit_terms_days:meta.credit_terms_days,repayment_type:repaymentType,repayment_amount:meta.repayment_amount,repayment_date:repaymentDate,description,notes:gcInvoiceMetadataNotes(meta)};
  const baseRow={user_id:user.id,supplier_id:supplierId,invoice_number:invoiceNo,invoice_date:inv,due_date:due,amount,description,notes:gcInvoiceMetadataNotes(meta)};
- const saveButton=form.querySelector('button[type=submit]');form.dataset.saving='true';if(saveButton){saveButton.disabled=true;saveButton.textContent=editingId?'Updating invoice…':'Saving invoice…'}
+ const saveButton=form.querySelector('button[type=submit]');
+ form.dataset.saving='true';if(saveButton){saveButton.disabled=true;saveButton.textContent=editingId?'Updating invoice…':'Saving invoice…'}
  try{
-  let result;
+  let result,confirmed;
   if(editingId){
-   const {data:latestInvoice,error:invoiceError}=await sb.from('trade_payables').select('id,amount,supplier_id,invoice_number').eq('id',editingId).eq('user_id',user.id).maybeSingle();if(invoiceError)throw invoiceError;if(!latestInvoice)throw new Error('This invoice no longer exists or is not accessible to this account.');
-   const {data:latestPayments,error:paymentsError}=await sb.from('trade_payable_payments').select('amount').eq('user_id',user.id).eq('payable_id',editingId);if(paymentsError)throw paymentsError;
-   const paidCents=(latestPayments||[]).reduce((sum,r)=>sum+invoiceMoneyCents(r.amount||0),0);if(totalCents<paidCents)throw new Error('The revised invoice total cannot be less than the '+money(paidCents/100)+' already paid. Increase the total or reconcile the recorded payments first.');
+   const {data:latestInvoice,error:invoiceError}=await sb.from('trade_payables').select('id,amount,supplier_id,invoice_number').eq('id',editingId).eq('user_id',user.id).maybeSingle();
+   if(invoiceError)throw invoiceError;
+   if(!latestInvoice)throw new Error('This invoice could not be found in the current account. Refresh the register and try again.');
+   const {data:latestPayments,error:paymentsError}=await sb.from('trade_payable_payments').select('amount').eq('user_id',user.id).eq('payable_id',editingId);
+   if(paymentsError)throw paymentsError;
+   const paidCents=(latestPayments||[]).reduce((sum,r)=>sum+invoiceMoneyCents(r.amount||0),0);
+   if(totalCents<paidCents)throw new Error('The revised invoice total cannot be less than the '+money(paidCents/100)+' already paid. The payment history has been kept unchanged.');
    if(paidCents>0&&String(latestInvoice.supplier_id)!==String(supplierId))throw new Error('The supplier cannot be changed after payments have been recorded against this invoice.');
-   result=await sb.from('trade_payables').update(row).eq('id',editingId).eq('user_id',user.id).select('id,invoice_number').maybeSingle();
-   if(result.error&&gcInvoiceMissingColumn(result.error)){result=await sb.from('trade_payables').update(baseRow).eq('id',editingId).eq('user_id',user.id).select('id,invoice_number').maybeSingle()}
+   result=await sb.from('trade_payables').update(row).eq('id',editingId).eq('user_id',user.id);
+   if(result.error&&gcInvoiceMissingColumn(result.error))result=await sb.from('trade_payables').update(baseRow).eq('id',editingId).eq('user_id',user.id);
+   if(result.error)throw result.error;
+   // Confirm by reading the saved row. This avoids relying on an UPDATE ... RETURNING
+   // response, which can be suppressed by Supabase row-level security settings.
+   const check=await sb.from('trade_payables').select('id,invoice_number,amount,supplier_id,invoice_date,due_date,description').eq('id',editingId).eq('user_id',user.id).maybeSingle();
+   if(check.error)throw check.error;
+   confirmed=check.data;
+   const matches=confirmed&&String(confirmed.supplier_id)===String(supplierId)&&invoiceMoneyCents(confirmed.amount)===totalCents&&String(confirmed.invoice_date||'')===inv&&String(confirmed.due_date||'')===due&&String(confirmed.description||'')===description;
+   if(!matches)throw new Error('Supabase did not confirm the invoice update. The database may be blocking UPDATE through its row-level security policy. No payment records were changed. Run GC_TRADE_PAYABLES_INVOICE_EDIT.sql included in this ZIP, then refresh and try again.');
   }else{
    result=await sb.from('trade_payables').insert(row).select('id,invoice_number').maybeSingle();
-   if(result.error&&gcInvoiceMissingColumn(result.error)){result=await sb.from('trade_payables').insert(baseRow).select('id,invoice_number').maybeSingle()}
+   if(result.error&&gcInvoiceMissingColumn(result.error))result=await sb.from('trade_payables').insert(baseRow).select('id,invoice_number').maybeSingle();
+   if(result.error)throw result.error;
+   if(!result.data)throw new Error('The database did not confirm the new invoice. Check the invoice register before trying again to avoid creating a duplicate.');
+   confirmed=result.data;
   }
-  if(result.error)throw result.error;if(!result.data)throw new Error('The database did not confirm the invoice change. Refresh the register before trying again.');
-  resetInvoiceEditor();let refreshFailed=false;try{await loadRecords();refreshFailed=(window.gcLastRefreshErrors||[]).includes('trade payables')}catch(refreshError){refreshFailed=true;console.error('Invoice saved, but invoice register refresh failed:',refreshError)}
-  if(refreshFailed)appAlert('Invoice '+(result.data.invoice_number||invoiceNo)+' was '+(editingId?'updated':'saved')+', but the register could not refresh. Use Refresh or reload the page before making another change.');else toast(editingId?'Invoice and outstanding balance updated':'Supplier invoice saved');
- }catch(error){appAlert('Invoice could not be '+(editingId?'updated':'saved')+': '+(error?.message||String(error)))}
- finally{form.dataset.saving='false';if(saveButton&&!editingPayableId){saveButton.disabled=false;saveButton.textContent='Save invoice'}else if(saveButton){saveButton.disabled=false;saveButton.textContent='Update invoice'}}
+  resetInvoiceEditor();
+  let refreshFailed=false;try{await loadRecords();refreshFailed=(window.gcLastRefreshErrors||[]).includes('trade payables')}catch(refreshError){refreshFailed=true;console.error('Invoice saved, but invoice register refresh failed:',refreshError)}
+  if(refreshFailed)appAlert('Invoice '+(confirmed.invoice_number||invoiceNo)+' was '+(editingId?'updated':'saved')+', but the register could not refresh. Do not submit it again; refresh or reload the page.');
+  else toast(editingId?'Invoice and outstanding balance updated':'Supplier invoice saved');
+ }catch(error){
+  const raw=String(error?.message||error||'Unknown error');
+  const permissionDenied=String(error?.code||'')==='42501'||/permission denied|row.level security|violates row.level security|not allowed/i.test(raw);
+  appAlert('Invoice could not be '+(editingId?'updated':'saved')+': '+raw+(editingId&&permissionDenied?'\n\nThe current Supabase account does not have UPDATE permission for this invoice. Run GC_TRADE_PAYABLES_INVOICE_EDIT.sql from the ZIP in Supabase SQL Editor.':''));
+ }finally{
+  form.dataset.saving='false';
+  if(saveButton){saveButton.disabled=false;saveButton.textContent=(form.dataset.editingId||editingPayableId)?'Update invoice':'Save invoice'}
+ }
 });
 $('payableSearch').oninput=renderPayables;$('payableAreaFilter').onchange=renderPayables;$('payableStatusFilter').onchange=renderPayables;
 ['invoiceSubtotal','invoiceDiscount','invoiceTax'].forEach(id=>$(id).addEventListener('input',calcInvoiceTotal));
