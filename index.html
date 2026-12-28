@@ -2574,6 +2574,12 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
 @media(min-width:900px){html[data-gc-device="laptop"] #page-receivables .gc-receivable-summary{grid-template-columns:repeat(5,minmax(0,1fr))}html[data-gc-device="laptop"] #page-receivables .gc-obligation-accrual-fields .formgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>
 
+<style id="gc-v115-table-search-fix">
+/* V115: filtered rows must remain hidden across laptop, tablet and mobile table layouts. */
+#app .gc-table-shell table[data-gc-table] tbody > tr[data-gc-filter-hidden="true"]{display:none!important}
+#app .gc-table-shell table[data-gc-table] tbody > tr.gc-filter-empty-row{display:table-row!important}
+#app .gc-table-shell table[data-gc-table] tbody > tr.gc-filter-empty-row > td{text-align:center!important;color:#64748B!important;font-weight:700!important;padding:14px!important}
+</style>
 </head><body>
 <section id="auth"><div class="authbox"><div class="logo"><span class="gc-mark"><img alt="GC — real estate, commerce and community" src="gc-business-logo.png"/></span> THE GRATEFUL <span>COLLECTIVE</span></div><h2 id="authTitle">Sign in to your accounts</h2>
 <form id="authForm"><label>Email address</label><input autocomplete="username" id="email" placeholder="you@example.com" required="" type="email"/><label>Password</label><input autocomplete="current-password" id="password" minlength="8" placeholder="At least 8 characters" required="" type="password"/><label style="display:flex;align-items:center;gap:8px;margin:8px 0"><input id="showLoginPassword" style="width:auto;min-height:0" type="checkbox"/> SHOW PASSWORD</label><button class="primary" id="authSubmit">Sign in</button></form>
@@ -2989,41 +2995,124 @@ function tbl(rows,empty='No records yet.'){
  const colWeights={description:2.5,notes:1.45,actions:1.3,date:1.05,amount:1.4,status:1,quantity:.85,compact:1.1};
  const totalColWeight=colRoles.reduce((sum,role)=>sum+(colWeights[role]||.85),0)||1;
  const colGroup=`<colgroup>${colRoles.map(role=>`<col style="width:${((colWeights[role]||.85)/totalColWeight*100).toFixed(3)}%">`).join('')}</colgroup>`;
- const showFilter=body.length>=8;
- const tools=showFilter?`<div class="gc-table-tools"><label class="gc-table-search-label" for="${tableId}Filter">FILTER THIS TABLE</label><input id="${tableId}Filter" type="search" autocomplete="off" placeholder="Search ${body.length} records…" data-gc-table-filter="${tableId}" aria-controls="${tableId}"><span class="gc-table-count" data-gc-table-count="${tableId}">Showing ${body.length} of ${body.length} records</span></div>`:'';
+ const showFilter=body.length>=8,showSort=body.length>=2,hasTools=showFilter||showSort;
+ const sortOptions=headers.map((v,i)=>({label:labels[i],role:colRoles[i],index:i})).filter(x=>x.role!=='actions').map(x=>`<option value="${x.index}" data-gc-sort-type="${x.role}">${esc(x.label)}</option>`).join('');
+ const tools=hasTools?`<div class="gc-table-tools">${showFilter?`<label class="gc-table-search-label" for="${tableId}Filter">FILTER THIS TABLE</label><input id="${tableId}Filter" type="search" autocomplete="off" placeholder="Search ${body.length} records…" data-gc-table-filter="${tableId}" aria-controls="${tableId}">`:''}${showSort?`<div class="gc-table-sort-controls" role="group" aria-label="Table sorting"><label class="gc-table-sort-control"><span>SORT BY</span><select class="gc-table-sort-select" data-gc-table-sort-by="${tableId}" aria-label="Sort table by"><option value="">Choose a column</option>${sortOptions}</select></label><label class="gc-table-sort-control"><span>ORDER</span><select class="gc-table-sort-select" data-gc-table-sort-order="${tableId}" aria-label="Sort order" disabled><option value="ascending">Ascending</option><option value="descending">Descending</option></select></label></div>`:''}${showFilter?`<span class="gc-table-count" data-gc-table-count="${tableId}">Showing ${body.length} of ${body.length} records</span>`:''}</div>`:'';
  const head=headers.map((v,i)=>{const label=labels[i],isAction=/^(actions?|go to)$/i.test(label);return `<th scope="col" data-gc-col-role="${colRoles[i]}" aria-sort="none"${isAction?' class="gc-no-sort"':''}>${isAction?esc(label):`<button class="gc-sort-btn" type="button" data-gc-sort-col="${i}" aria-label="Sort by ${esc(label)}">${esc(label)}<span class="gc-sort-indicator" aria-hidden="true">↕</span></button>`}</th>`}).join('');
- const bodyHtml=body.length?body.map(r=>`<tr>${headers.map((_,i)=>`<td data-label="${esc(labels[i]||'Details')}" data-gc-col-role="${colRoles[i]}">${gcDisplayHtml(r?.[i]??'')}</td>`).join('')}</tr>`).join(''):`<tr class="gc-empty-row"><td colspan="${headers.length}" class="empty-cell">${esc(empty)}</td></tr>`;
+ const bodyHtml=body.length?body.map((r,rowIndex)=>`<tr data-gc-original-order="${rowIndex}">${headers.map((_,i)=>`<td data-label="${esc(labels[i]||'Details')}" data-gc-col-role="${colRoles[i]}">${gcDisplayHtml(r?.[i]??'')}</td>`).join('')}</tr>`).join(''):`<tr class="gc-empty-row"><td colspan="${headers.length}" class="empty-cell">${esc(empty)}</td></tr>`;
  return `<div class="gc-table-shell" data-gc-table-shell="${tableId}">${tools}<div class="tablewrap gc-laptop-fit-tablewrap"><table id="${tableId}" data-gc-table="${tableId}" data-gc-laptop-fit-table="true" data-gc-col-count="${headers.length}" data-gc-layout-kind="${grouped.kind}">${colGroup}<thead><tr>${head}</tr></thead><tbody>${bodyHtml}</tbody></table></div></div>`;
 }
 /* Shared table controls: client-side filtering and sorting never change stored records. */
 if(!window.gcTableControlsInstalled){
  window.gcTableControlsInstalled=true;
- document.addEventListener('input',e=>{
-  const field=e.target.closest('[data-gc-table-filter]');if(!field)return;
-  const id=field.dataset.gcTableFilter,table=document.querySelector(`[data-gc-table="${id}"]`);if(!table)return;
-  const term=field.value.trim().toLocaleLowerCase(),rows=[...table.tBodies[0].rows].filter(r=>!r.classList.contains('gc-empty-row'));
-  let visible=0;rows.forEach(row=>{const show=!term||row.textContent.toLocaleLowerCase().includes(term);row.hidden=!show;if(show)visible++});
-  const count=document.querySelector(`[data-gc-table-count="${id}"]`);if(count)count.textContent=`Showing ${visible} of ${rows.length} records`;
- });
- document.addEventListener('click',e=>{
-  const button=e.target.closest('[data-gc-sort-col]');if(!button)return;
-  const table=button.closest('table[data-gc-table]');if(!table||!table.tBodies[0])return;
-  const col=Number(button.dataset.gcSortCol),th=button.closest('th'),current=th.getAttribute('aria-sort'),direction=current==='ascending'?'descending':'ascending';
-  const rows=[...table.tBodies[0].rows].filter(r=>!r.classList.contains('gc-empty-row'));
-  const cellValue=row=>{const cell=row.cells[col],control=cell?.querySelector('input,select,textarea');return String(control?control.value:(cell?.textContent||'')).replace(/\s+/g,' ').trim()};
-  const parseNumber=value=>{const clean=String(value).replace(/^(ZMW|USD|GBP|K)\s*/i,'').replace(/,/g,'').trim();return /^[+\-]?\d+(?:\.\d+)?$/.test(clean)?Number(clean):null};
-  const collator=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
-  rows.sort((a,b)=>{
-   const av=cellValue(a),bv=cellValue(b);let result;
-   if(/^\d{4}-\d{2}-\d{2}$/.test(av)&&/^\d{4}-\d{2}-\d{2}$/.test(bv))result=av.localeCompare(bv);
-   else{const an=parseNumber(av),bn=parseNumber(bv);result=an!==null&&bn!==null?an-bn:collator.compare(av,bv)}
-   return direction==='ascending'?result:-result;
+ function gcApplyTableFilter(field){
+  if(!field)return;
+  const shell=field.closest('.gc-table-shell');
+  const table=shell?.querySelector('table[data-gc-table]');
+  const body=table?.tBodies?.[0];
+  if(!shell||!table||!body)return;
+  const term=String(field.value||'').toLocaleLowerCase().normalize('NFKC').trim();
+  const rows=[...body.rows].filter(row=>!row.classList.contains('gc-empty-row')&&!row.classList.contains('gc-filter-empty-row')&&!row.matches('.gc-row-detail,.gc-record-detail-row,.gc-table-detail-row,[data-gc-detail-row]'));
+  let visible=0;
+  rows.forEach(row=>{
+   const controls=[...row.querySelectorAll('input,select,textarea')].map(control=>control.value||'').join(' ');
+   const haystack=(row.textContent+' '+controls).toLocaleLowerCase().normalize('NFKC');
+   const show=!term||haystack.includes(term);
+   row.hidden=!show;
+   if(show){row.removeAttribute('data-gc-filter-hidden');visible++;}
+   else row.setAttribute('data-gc-filter-hidden','true');
   });
-  rows.forEach(row=>table.tBodies[0].appendChild(row));
+  let empty=body.querySelector(':scope > tr.gc-filter-empty-row');
+  if(term&&rows.length&&visible===0){
+   if(!empty){empty=document.createElement('tr');empty.className='gc-empty-row gc-filter-empty-row';const cell=document.createElement('td');cell.className='empty-cell';cell.colSpan=Math.max(1,table.tHead?.rows?.[0]?.cells?.length||1);cell.textContent='No matching records.';empty.appendChild(cell);body.appendChild(empty);}
+  }else empty?.remove();
+  const count=shell.querySelector('.gc-table-count');
+  if(count)count.textContent=`Showing ${visible} of ${rows.length} records`;
+ }
+ function gcSortCellValue(row,col){
+  const cell=row.cells?.[col];if(!cell)return '';
+  const control=cell.querySelector('input,select,textarea');
+  const explicit=cell.getAttribute('data-sort-value')||cell.dataset?.sortValue;
+  return String(explicit??(control?control.value:(cell.textContent||''))).replace(/\s+/g,' ').trim();
+ }
+ function gcDateSortValue(value){
+  const raw=String(value||'').trim();if(!raw||raw==='—'||raw==='-')return null;
+  let m=raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if(m)return Date.UTC(Number(m[1]),Number(m[2])-1,Number(m[3]));
+  m=raw.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})$/);
+  if(m){let y=Number(m[3]);if(y<100)y+=y<50?2000:1900;return Date.UTC(y,Number(m[2])-1,Number(m[1]));}
+  const parsed=Date.parse(raw);return Number.isFinite(parsed)?parsed:null;
+ }
+ function gcNumericSortValue(value){
+  let raw=String(value||'').replace(/[\u00a0\u202f]/g,' ').trim();if(!raw||raw==='—'||raw==='-')return null;
+  const negative=/^\(.*\)$/.test(raw);raw=raw.replace(/[()]/g,'').replace(/[−–]/g,'-').replace(/^([+\-]?)(?:ZMW|USD|GBP|K)\s*/i,'$1').replace(/\b(?:ZMW|USD|GBP)\b/gi,'').replace(/,/g,'').replace(/[\s]/g,'');
+  if(!/^[+\-]?\d+(?:\.\d+)?$/.test(raw))return null;
+  const n=Number(raw);return Number.isFinite(n)?(negative?-Math.abs(n):n):null;
+ }
+ function gcUpdateSortOrderOptions(shell,col){
+  const table=shell?.querySelector('table[data-gc-table]'),order=shell?.querySelector('[data-gc-table-sort-order]'),role=table?.tHead?.rows?.[0]?.cells?.[col]?.dataset?.gcColRole||'compact';
+  if(!order)return;
+  const labels=role==='date'?['Oldest first','Newest first']:(role==='amount'||role==='quantity'?['Lowest to highest','Highest to lowest']:['A–Z','Z–A']);
+  [...order.options].forEach((option,i)=>{option.textContent=labels[i]||option.textContent});
+  order.disabled=col===null||col===undefined||col==='';
+ }
+ function gcSortTable(table,col,direction){
+  const body=table?.tBodies?.[0];if(!table||!body||!Number.isInteger(col))return;
+  const th=table.tHead?.rows?.[0]?.cells?.[col];if(!th)return;
+  const role=th.dataset.gcColRole||'compact';
+  const rows=[...body.rows].filter(row=>!row.classList.contains('gc-empty-row')&&!row.classList.contains('gc-filter-empty-row'));
+  rows.forEach((row,index)=>{if(!row.hasAttribute('data-gc-original-order'))row.dataset.gcOriginalOrder=String(index)});
+  if(direction==='default'){
+   rows.sort((a,b)=>Number(a.dataset.gcOriginalOrder)-Number(b.dataset.gcOriginalOrder));
+   rows.forEach(row=>body.appendChild(row));
+   table.querySelectorAll('thead th').forEach(h=>h.setAttribute('aria-sort','none'));
+   table.querySelectorAll('.gc-sort-indicator').forEach(i=>i.textContent='↕');
+   return;
+  }
+  const collator=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'}),sign=direction==='descending'?-1:1;
+  rows.sort((a,b)=>{
+   const av=gcSortCellValue(a,col),bv=gcSortCellValue(b,col);let result=0;
+   if(role==='date'){
+    const an=gcDateSortValue(av),bn=gcDateSortValue(bv);
+    result=an!==null&&bn!==null?an-bn:(an===null&&bn!==null?1:(an!==null&&bn===null?-1:collator.compare(av,bv)));
+   }else if(role==='amount'||role==='quantity'){
+    const an=gcNumericSortValue(av),bn=gcNumericSortValue(bv);
+    result=an!==null&&bn!==null?an-bn:(an===null&&bn!==null?1:(an!==null&&bn===null?-1:collator.compare(av,bv)));
+   }else result=collator.compare(av,bv);
+   return result*sign;
+  });
+  rows.forEach(row=>body.appendChild(row));
   table.querySelectorAll('thead th').forEach(h=>h.setAttribute('aria-sort','none'));
   th.setAttribute('aria-sort',direction);
   table.querySelectorAll('.gc-sort-indicator').forEach(i=>i.textContent='↕');
-  const icon=button.querySelector('.gc-sort-indicator');if(icon)icon.textContent=direction==='ascending'?'↑':'↓';
+  const button=th.querySelector('[data-gc-sort-col]'),icon=button?.querySelector('.gc-sort-indicator');if(icon)icon.textContent=direction==='ascending'?'↑':'↓';
+ }
+ function gcHandleTableFilterEvent(e){
+  const field=e.target instanceof Element?e.target.closest('[data-gc-table-filter]'):null;
+  if(field)gcApplyTableFilter(field);
+ }
+ document.addEventListener('input',gcHandleTableFilterEvent,true);
+ document.addEventListener('search',gcHandleTableFilterEvent,true);
+ document.addEventListener('change',e=>{
+  const by=e.target instanceof Element?e.target.closest('[data-gc-table-sort-by]'):null;
+  const order=e.target instanceof Element?e.target.closest('[data-gc-table-sort-order]'):null;
+  if(by){
+   const shell=by.closest('.gc-table-shell'),table=shell?.querySelector('table[data-gc-table]'),col=by.value===''?null:Number(by.value),direction=shell?.querySelector('[data-gc-table-sort-order]');
+   if(col===null){if(direction)direction.disabled=true;gcSortTable(table,0,'default');return;}
+   gcUpdateSortOrderOptions(shell,col);if(direction)direction.value='ascending';gcSortTable(table,col,'ascending');
+  }else if(order){
+   const shell=order.closest('.gc-table-shell'),table=shell?.querySelector('table[data-gc-table]'),bySelect=shell?.querySelector('[data-gc-table-sort-by]'),col=bySelect&&bySelect.value!==''?Number(bySelect.value):null;
+   if(col!==null)gcSortTable(table,col,order.value);
+  }
+ });
+ document.addEventListener('click',e=>{
+  const button=e.target instanceof Element?e.target.closest('[data-gc-sort-col]'):null;if(!button)return;
+  const table=button.closest('table[data-gc-table]');if(!table||!table.tBodies[0])return;
+  const col=Number(button.dataset.gcSortCol),th=button.closest('th'),current=th.getAttribute('aria-sort'),direction=current==='ascending'?'descending':'ascending';
+  const shell=table.closest('.gc-table-shell'),bySelect=shell?.querySelector('[data-gc-table-sort-by]'),orderSelect=shell?.querySelector('[data-gc-table-sort-order]');
+  if(bySelect){bySelect.value=String(col);gcUpdateSortOrderOptions(shell,col)}
+  if(orderSelect){orderSelect.disabled=false;orderSelect.value=direction}
+  gcSortTable(table,col,direction);
  });
 }
 function txTable(rows,actions=true){return [['Date','Area','Description','Type','Amount','Method',...(actions?['Action']:[])],...rows.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(t=>[esc(t.date),`<span class="pill">${esc(gcAreaLabel(t.area))}</span>`,esc(t.description)+(t.notes?`<div class="small muted">${esc(t.notes)}</div>`:''),esc(t.type),`<span class="${t.type==='Income'?'in':'out'}">${t.type==='Income'?'+':'−'}${money(t.amount)}</span>`,esc(t.method||''),...(actions?[`<button class="danger small" onclick="delTx('${t.id}')">Delete</button>`]:[])])]}
@@ -3411,12 +3500,18 @@ window.recordPayablePayment=async id=>{
   const invoiceCents=Math.round((Number(latestInvoice.amount||0)+Number.EPSILON)*100),paidCents=(latestPayments||[]).reduce((sum,r)=>sum+Math.round((Number(r.amount||0)+Number.EPSILON)*100),0),remainingCents=invoiceCents-paidCents;
   if(remainingCents<0){appAlert('This invoice has recorded payments exceeding its invoice amount by '+money(Math.abs(remainingCents)/100)+'. Do not add another payment; reconcile the existing entries.');return}
   if(remainingCents===0){appAlert('This invoice has no outstanding balance.');return}
-  const date=prompt('Payment date (YYYY-MM-DD)',today);if(date===null)return;if(!window.gcIsValidIsoDateV98(date)||date>today){appAlert('Enter a valid actual payment date no later than today.');return}
-  const amountText=prompt(`Payment amount in ZMW (current outstanding: ${money(remainingCents/100)})`,(remainingCents/100).toFixed(2));if(amountText===null)return;
-  const amount=Number(amountText),amountCents=Math.round((amount+Number.EPSILON)*100);if(!Number.isFinite(amount)||amountCents<=0||Math.abs(amount*100-amountCents)>1e-7||amountCents>remainingCents){appAlert('Enter an amount to two decimal places, greater than zero and no more than the current outstanding balance.');return}
-  const allowedMethods=['Bank','Cash','Airtel Money','MTN MoMo','Other'];const methodInput=prompt('Method of payment: Bank, Cash, Airtel Money, MTN MoMo, Other','Bank');if(methodInput===null)return;
-  const method=allowedMethods.find(v=>v.toLowerCase()===methodInput.trim().toLowerCase());if(!method){appAlert('Choose Bank, Cash, Airtel Money, MTN MoMo or Other.');return}
-  const reference=(prompt('Payment reference (optional)','')||'').trim();
+  const allowedMethods=['Bank','Cash','Airtel Money','MTN MoMo','Other'];
+  const entry=await window.gcThemedForm({title:'RECORD SUPPLIER PAYMENT',description:`Invoice ${p.invoice_number||''} · Outstanding ${money(remainingCents/100)}`,submitText:'RECORD PAYMENT',fields:[
+   {id:'date',label:'PAYMENT DATE',type:'date',value:today,max:today,required:true,hint:'Enter the actual date the supplier was paid.'},
+   {id:'amount',label:'PAYMENT AMOUNT (ZMW)',type:'number',value:(remainingCents/100).toFixed(2),min:'0.01',max:(remainingCents/100).toFixed(2),step:'0.01',required:true,hint:'Cannot exceed the current outstanding balance.'},
+   {id:'method',label:'MONEY ACCOUNT / CHANNEL',type:'select',value:'Bank',options:allowedMethods.map(v=>({value:v,label:v})),required:true},
+   {id:'reference',label:'PAYMENT REFERENCE (OPTIONAL)',type:'text',value:'',required:false,placeholder:'Receipt or transaction reference'}
+  ]});
+  if(!entry)return;
+  const date=entry.date;if(!window.gcIsValidIsoDateV98(date)||date>today){appAlert('Enter a valid actual payment date no later than today.');return}
+  const amount=Number(entry.amount),amountCents=Math.round((amount+Number.EPSILON)*100);if(!Number.isFinite(amount)||amountCents<=0||Math.abs(amount*100-amountCents)>1e-7||amountCents>remainingCents){appAlert('Enter an amount to two decimal places, greater than zero and no more than the current outstanding balance.');return}
+  const method=allowedMethods.find(v=>v===entry.method);if(!method){appAlert('Choose a valid money account or payment channel.');return}
+  const reference=(entry.reference||'').trim();
   const paymentRow={user_id:user.id,payable_id:p.id,payment_date:date,amount:amountCents/100,method,reference};
   const duplicate=await window.gcAskDuplicatePaymentV107('trade_payable_payments',paymentRow,'supplier invoice payment');if(!duplicate.proceed)return;
   const {error}=await sb.from('trade_payable_payments').insert(paymentRow);
@@ -3436,9 +3531,9 @@ function updateRepaymentLabels(){const daily=$('repaymentType').value==='daily';
 function calcInvoiceTotal(){const sub=Number($('invoiceSubtotal').value||0),disc=Number($('invoiceDiscount').value||0),tax=Number($('invoiceTax').value||0);const valid=[sub,disc,tax].every(Number.isFinite)&&sub>=0&&disc>=0&&tax>=0;const totalCents=valid?Math.max(0,invoiceMoneyCents(sub)-invoiceMoneyCents(disc)+invoiceMoneyCents(tax)):0;$('invoiceAmount').value=(totalCents/100).toFixed(2);if(typeof updateRepaymentPreview==='function')updateRepaymentPreview()}
 const updateRepaymentPreview=()=>{const total=Number($('invoiceAmount').value||0),part=Number($('repaymentAmount').value||0),date=$('repaymentDate').value,daily=$('repaymentType').value==='daily',channel=$('repaymentChannel')?.value||'';if(!(total>0)||!(part>0)||!date){$('repaymentPreview').textContent='';return}if(part>total){$('repaymentPreview').textContent='The payment amount cannot exceed the total invoice amount.';return}if(daily){const totalCents=invoiceMoneyCents(total),partCents=invoiceMoneyCents(part),days=Math.ceil(totalCents/partCents),lastCents=totalCents-partCents*(days-1);$('repaymentPreview').textContent=`Payment plan: ${money(part)} each day for ${days} day(s), starting ${date}; final payment ${money(lastCents/100)}. Money account: ${channel||'NOT SELECTED'}.`;}else{$('repaymentPreview').textContent=`Payment plan: one lump-sum payment of ${money(part)} on ${date}${part<total?`; remaining balance after this payment: ${money(total-part)}.`:'.'}`;}};
 let editingPayableId=null;
-function resetInvoiceEditor(){const form=$('payableForm');editingPayableId=null;form.dataset.editingId='';const notice=$('invoiceEditNotice');if(notice)notice.remove();form.reset();form.dataset.saving='false';$('invoiceDate').value=today;$('invoiceDue').value=today;$('invoiceSubtotal').value='0';$('invoiceDiscount').value='0';$('invoiceTax').value='0';$('repaymentAmount').value='';$('repaymentDate').value=today;$('repaymentChannel').value='';$('invoiceSupplier').disabled=false;const save=form.querySelector('button[type=submit]');if(save){save.textContent='Save invoice';save.disabled=false}const cancel=$('cancelInvoiceEdit');if(cancel)cancel.style.display='none';updateRepaymentLabels();calcInvoiceTotal();updateRepaymentPreview()}
+function resetInvoiceEditor(){const form=$('payableForm');editingPayableId=null;form.dataset.editingId='';const notice=$('invoiceEditNotice');if(notice)notice.remove();form.reset();form.dataset.saving='false';$('invoiceDate').value=today;$('invoiceDue').value=today;$('invoiceSubtotal').value='0';$('invoiceDiscount').value='0';$('invoiceTax').value='0';$('repaymentAmount').value='';$('repaymentDate').value=today;$('repaymentChannel').value='';$('payableDailyRate').value='0';$('payableAccrualStart').value='';$('payableAccrualDays').value='0';$('payableAccrualMethod').value='simple';$('invoiceSupplier').disabled=false;const save=form.querySelector('button[type=submit]');if(save){save.textContent='Save invoice';save.disabled=false}const cancel=$('cancelInvoiceEdit');if(cancel)cancel.style.display='none';updateRepaymentLabels();calcInvoiceTotal();updateRepaymentPreview()}
 $('cancelInvoiceEdit').onclick=()=>{resetInvoiceEditor();toast('Invoice edit cancelled')};
-window.editPayableInvoice=function(id){const p=payables.find(x=>String(x.id)===String(id));if(!p){appAlert('Invoice not found. Refresh the invoice register and try again.');return}const hydrated=gcHydrateInvoice(p),paid=payablePaid(p),supplier=suppliers.find(x=>String(x.id)===String(p.supplier_id));if(!supplier){appAlert('The supplier linked to this invoice is unavailable. Restore or refresh the supplier record before editing this invoice.');return}const form=$('payableForm');if(form.dataset.saving==='true')return;editingPayableId=String(p.id);form.dataset.editingId=String(p.id);$('invoiceSupplier').disabled=false;$('invoiceSupplier').value=String(p.supplier_id);if($('invoiceSupplier').value!==String(p.supplier_id)){const option=document.createElement('option');option.value=String(p.supplier_id);option.textContent=supplierDisplayName(supplier);$('invoiceSupplier').appendChild(option);$('invoiceSupplier').value=String(p.supplier_id)}$('invoiceArea').value=hydrated.business_area||'Administration';$('invoiceDate').value=p.invoice_date||today;$('invoiceDue').value=p.due_date||today;const sub=Number(hydrated.subtotal??p.amount??0),discount=Number(hydrated.discount_amount??0),tax=Number(hydrated.tax_amount??0);$('invoiceSubtotal').value=sub.toFixed(2);$('invoiceDiscount').value=discount.toFixed(2);$('invoiceTax').value=tax.toFixed(2);calcInvoiceTotal();$('invoiceAmount').value=Number(p.amount||0).toFixed(2);$('repaymentType').value=['daily','lump_sum'].includes(hydrated.repayment_type)?hydrated.repayment_type:'lump_sum';$('repaymentAmount').value=Number(hydrated.repayment_amount??p.amount??0).toFixed(2);$('repaymentDate').value=hydrated.repayment_date||p.due_date||today;$('repaymentChannel').value=hydrated.repayment_channel||'';$('invoiceDescription').value=p.description||'';updateRepaymentLabels();updateRepaymentPreview();$('invoiceSupplier').disabled=paid>0;const save=form.querySelector('button[type=submit]');if(save){save.textContent='Update invoice';save.disabled=false}form.dataset.saving='false';$('cancelInvoiceEdit').style.display='inline-flex';const existingNotice=$('invoiceEditNotice');if(existingNotice)existingNotice.remove();const notice=document.createElement('p');notice.id='invoiceEditNotice';notice.className='hint';notice.textContent=paid>0?`Editing ${p.invoice_number||'invoice'}. Supplier is locked because ${money(paid)} in payments are already linked. The new invoice total cannot be lower than payments already recorded.`:`Editing ${p.invoice_number||'invoice'}. The invoice balance will recalculate from the revised total minus payments already recorded.`;form.insertBefore(notice,form.querySelector('.actions'));form.scrollIntoView({behavior:'smooth',block:'center'});};
+window.editPayableInvoice=function(id){const p=payables.find(x=>String(x.id)===String(id));if(!p){appAlert('Invoice not found. Refresh the invoice register and try again.');return}const hydrated=gcHydrateInvoice(p),paid=payablePaid(p),supplier=suppliers.find(x=>String(x.id)===String(p.supplier_id));if(!supplier){appAlert('The supplier linked to this invoice is unavailable. Restore or refresh the supplier record before editing this invoice.');return}const form=$('payableForm');if(form.dataset.saving==='true')return;editingPayableId=String(p.id);form.dataset.editingId=String(p.id);$('invoiceSupplier').disabled=false;$('invoiceSupplier').value=String(p.supplier_id);if($('invoiceSupplier').value!==String(p.supplier_id)){const option=document.createElement('option');option.value=String(p.supplier_id);option.textContent=supplierDisplayName(supplier);$('invoiceSupplier').appendChild(option);$('invoiceSupplier').value=String(p.supplier_id)}$('invoiceArea').value=hydrated.business_area||'Administration';$('invoiceDate').value=p.invoice_date||today;$('invoiceDue').value=p.due_date||today;const sub=Number(hydrated.subtotal??p.amount??0),discount=Number(hydrated.discount_amount??0),tax=Number(hydrated.tax_amount??0);$('invoiceSubtotal').value=sub.toFixed(2);$('invoiceDiscount').value=discount.toFixed(2);$('invoiceTax').value=tax.toFixed(2);calcInvoiceTotal();$('invoiceAmount').value=Number(p.amount||0).toFixed(2);$('repaymentType').value=['daily','lump_sum'].includes(hydrated.repayment_type)?hydrated.repayment_type:'lump_sum';$('repaymentAmount').value=Number(hydrated.repayment_amount??p.amount??0).toFixed(2);$('repaymentDate').value=hydrated.repayment_date||p.due_date||today;$('repaymentChannel').value=hydrated.repayment_channel||'';$('payableDailyRate').value=Number(hydrated.daily_rate_percent||0).toString();$('payableAccrualStart').value=hydrated.accrual_start_date||'';$('payableAccrualDays').value=Number(hydrated.accrual_days||0).toString();$('payableAccrualMethod').value=hydrated.accrual_method==='compound'?'compound':'simple';$('invoiceDescription').value=p.description||'';updateRepaymentLabels();updateRepaymentPreview();$('invoiceSupplier').disabled=paid>0;const save=form.querySelector('button[type=submit]');if(save){save.textContent='Update invoice';save.disabled=false}form.dataset.saving='false';$('cancelInvoiceEdit').style.display='inline-flex';const existingNotice=$('invoiceEditNotice');if(existingNotice)existingNotice.remove();const notice=document.createElement('p');notice.id='invoiceEditNotice';notice.className='hint';notice.textContent=paid>0?`Editing ${p.invoice_number||'invoice'}. Supplier is locked because ${money(paid)} in payments are already linked. The new invoice total cannot be lower than payments already recorded.`:`Editing ${p.invoice_number||'invoice'}. The invoice balance will recalculate from the revised total minus payments already recorded.`;form.insertBefore(notice,form.querySelector('.actions'));form.scrollIntoView({behavior:'smooth',block:'center'});};
 $('payableForm').addEventListener('submit',async e=>{
  e.preventDefault();
  const form=e.currentTarget;
@@ -4385,12 +4480,28 @@ window.gcPrintReceipt=id=>{
 </style>
 
 </head><body>${gcShopReceipt(sale)}<div class="print-actions"><button type="button" onclick="window.focus();window.print()">PRINT RECEIPT</button></div>
+
+<style id="gc-v116-table-sort-controls">
+/* V116: clear, per-table sorting controls; local-only and non-destructive. */
+.gc-table-sort-controls{display:flex;align-items:center;gap:8px;flex:0 1 auto;min-width:0;flex-wrap:wrap}
+.gc-table-sort-control{display:flex!important;align-items:center!important;gap:6px!important;margin:0!important;color:#475569!important;font-size:10px!important;font-weight:900!important;letter-spacing:.045em!important;white-space:nowrap!important}
+.gc-table-sort-control>span{display:inline-block!important}
+.gc-table-tools .gc-table-sort-select{width:auto!important;min-width:135px!important;max-width:min(250px,100%)!important;min-height:36px!important;padding:7px 9px!important;border:1px solid #9CA3AF!important;border-radius:7px!important;background:#FFFFFF!important;color:#0F172A!important;font-size:12px!important;font-weight:650!important;box-shadow:none!important}
+.gc-table-tools .gc-table-sort-select:disabled{opacity:.55!important;cursor:not-allowed!important}
+.gc-table-sort-select:focus-visible{outline:3px solid #94A3B8!important;outline-offset:2px!important}
+@media(max-width:650px){
+ .gc-table-sort-controls{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;width:100%!important;gap:7px!important}
+ .gc-table-sort-control{display:grid!important;grid-template-columns:1fr!important;align-items:stretch!important;gap:4px!important;min-width:0!important}
+ .gc-table-tools .gc-table-sort-select{width:100%!important;min-width:0!important;max-width:100%!important;min-height:40px!important}
+}
+</style>
+
 </body></html>`);
  win.document.close();
  win.focus();
 };
 
-window.gcCancelSale=async id=>{if(window.gcCancellingSale)return;window.gcCancellingSale=true;try{const sale=gcShopSales.find(x=>String(x.id)===String(id));if(!sale||sale.status!=='COMPLETED')return;if(!await themedConfirm('Cancel this sale, restore its stock and record any refund?'))return;const suggested=['Cash','Bank','Airtel Money','MTN MoMo','Other'].includes(sale.payment_method)?sale.payment_method:'Other';const refundMethod=prompt('Refund channel (Cash, Bank, Airtel Money, MTN MoMo or Other). Leave blank to preserve each original payment channel:',suggested);if(refundMethod===null)return;if(refundMethod!==''&&!['Cash','Bank','Airtel Money','MTN MoMo','Other'].includes(refundMethod)){appAlert('Choose a valid refund channel or leave blank to preserve original channels.');return}const reason=prompt('Reason for cancellation (required):','');if(reason===null)return;if(!reason.trim()){appAlert('Enter a cancellation reason.');return}const {data,error}=await sb.rpc('gc_cancel_shop_sale',{p_sale_id:Number(id),p_refund_date:today,p_refund_method:refundMethod||null,p_reason:reason.trim()});if(error){appAlert('Sale cancellation was not completed: '+error.message+'. No partial cancellation should be committed.');return}try{await gcLoadExtra();await gcLoadShopAdvanced();gcRenderExtra();gcRenderShopAdvanced();toast('Sale cancelled; stock and refund accounting updated')}catch(refreshError){appAlert('Sale cancellation was completed, but the screen could not refresh: '+refreshError.message+'. Do not cancel it again; refresh the page.')}}finally{window.gcCancellingSale=false}};
+window.gcCancelSale=async id=>{if(window.gcCancellingSale)return;window.gcCancellingSale=true;try{const sale=gcShopSales.find(x=>String(x.id)===String(id));if(!sale||sale.status!=='COMPLETED')return;if(!await themedConfirm('Cancel this sale, restore its stock and record any refund?'))return;const suggested=['Cash','Bank','Airtel Money','MTN MoMo','Other'].includes(sale.payment_method)?sale.payment_method:'Other';const entry=await window.gcThemedForm({title:'CANCEL SHOP SALE',description:'Choose the refund channel. Leave it as “Preserve original channels” when each original payment channel should be retained.',submitText:'CANCEL SALE',fields:[{id:'refundMethod',label:'REFUND CHANNEL',type:'select',value:'',required:false,options:[{value:'',label:'Preserve original channels'},...['Cash','Bank','Airtel Money','MTN MoMo','Other'].map(v=>({value:v,label:v}))]},{id:'reason',label:'CANCELLATION REASON',type:'textarea',value:'',required:true,placeholder:'Explain why this sale is being cancelled',hint:'A reason is required for the audit record.'}]});if(!entry)return;const refundMethod=entry.refundMethod;if(refundMethod!==''&&!['Cash','Bank','Airtel Money','MTN MoMo','Other'].includes(refundMethod)){appAlert('Choose a valid refund channel or preserve original channels.');return}if(!entry.reason.trim()){appAlert('Enter a cancellation reason.');return}const {data,error}=await sb.rpc('gc_cancel_shop_sale',{p_sale_id:Number(id),p_refund_date:today,p_refund_method:refundMethod||null,p_reason:entry.reason.trim()});if(error){appAlert('Sale cancellation was not completed: '+error.message+'. No partial cancellation should be committed.');return}try{await gcLoadExtra();await gcLoadShopAdvanced();gcRenderExtra();gcRenderShopAdvanced();toast('Sale cancelled; stock and refund accounting updated')}catch(refreshError){appAlert('Sale cancellation was completed, but the screen could not refresh: '+refreshError.message+'. Do not cancel it again; refresh the page.')}}finally{window.gcCancellingSale=false}};
 $('gcStockSearch').addEventListener('input',gcRenderExtra);$('gcStockShopFilter').addEventListener('change',gcRenderExtra);$('gcStockStatusFilter').addEventListener('change',gcRenderExtra);$('gcMovementFrom').addEventListener('change',gcRenderExtra);$('gcMovementTo').addEventListener('change',gcRenderExtra);$('gcMovementFilterReset').onclick=()=>{$('gcMovementFrom').value='';$('gcMovementTo').value='';gcRenderExtra()};$('gcStockExport').onclick=()=>window.gcDownloadCsv('grateful-collective-stock.csv',[['Shop','Product','Code','Barcode','Category','Supplier','Quantity','Reorder level','Unit cost','Selling price','Stock value'],...gcProducts.map(p=>[gcAreaLabel(p.shop),p.product_name,p.product_code,p.barcode,p.category,p.supplier_name,p.quantity,p.reorder_level,p.unit_cost,p.selling_price,Number(p.quantity)*Number(p.unit_cost)])]);
 ['gcSaleProduct','gcSaleShop','gcSaleQty','gcSaleDiscount','gcSaleMethod'].forEach(id=>$(id).addEventListener(id==='gcSaleShop'||id==='gcSaleProduct'?'change':'input',()=>{if(id==='gcSaleShop'){ $('gcSaleProduct').value='';$('gcSalePrice').dataset.manual='';gcRenderShopAdvanced()}if(id==='gcSaleProduct')$('gcSalePrice').dataset.manual='';if(id==='gcSaleMethod')$('gcSalePaid').dataset.manual='';gcSalePriceUpdate()}));$('gcSalePrice').addEventListener('input',()=>{$('gcSalePrice').dataset.manual='1';gcSalePriceUpdate()});$('gcSalePaid').addEventListener('input',()=>$('gcSalePaid').dataset.manual='1');$('gcSalesSearch').addEventListener('input',gcRenderShopAdvanced);$('gcSalesShopFilter').addEventListener('change',gcRenderShopAdvanced);
 $('gcSaleForm').addEventListener('submit',async e=>{
@@ -4509,8 +4620,7 @@ $('gcProductEditForm').addEventListener('submit',async e=>{
  catch(err){appAlert('Product details could not be updated: '+(err.message||String(err)))}
  finally{save.disabled=false;save.textContent='Save changes'}
 });
-window.gcAdjustStock=
-async(id,kind)=>{const p=gcProducts.find(x=>String(x.id)===String(id));if(!p)return;const qty=Number(prompt(`Quantity of ${p.product_name} to mark as ${kind.toLowerCase()}`, '1'));if(!Number.isFinite(qty)||qty<=0||qty>Number(p.quantity)){appAlert('Enter a quantity above zero and no greater than current stock.');return}const estimatedLoss=qty*Number(p.unit_cost||0);if(!await themedConfirm(`This will remove ${qty} units valued at ${money(estimatedLoss)} from stock. Continue?`))return;const note=prompt('Reason / notes (required)','');if(note===null||!note.trim()){appAlert('A reason is required for stock loss.');return}const {error}=await sb.rpc('gc_record_stock_movement',{p_product_id:Number(id),p_movement_date:today,p_movement_type:kind,p_quantity:qty,p_unit_price:Number(p.unit_cost||0),p_amount:qty*Number(p.unit_cost||0),p_description:note});if(error){appAlert(error.message);return}await gcLoadExtra();gcRenderExtra();toast(`${kind} adjustment and stock quantity updated together`)};
+window.gcAdjustStock=async(id,kind)=>{const p=gcProducts.find(x=>String(x.id)===String(id));if(!p)return;const entry=await window.gcThemedForm({title:`RECORD STOCK ${String(kind).toUpperCase()}`,description:`${p.product_name} · Current quantity ${p.quantity}`,submitText:'CONTINUE',fields:[{id:'qty',label:'QUANTITY',type:'number',value:'1',min:'0.001',max:String(p.quantity),step:'0.001',required:true},{id:'note',label:'REASON / NOTES',type:'textarea',value:'',required:true,placeholder:'Explain the stock loss or damage',hint:'A reason is required for the stock movement.'}]});if(!entry)return;const qty=Number(entry.qty);if(!Number.isFinite(qty)||qty<=0||qty>Number(p.quantity)){appAlert('Enter a quantity above zero and no greater than current stock.');return}const note=entry.note.trim();if(!note){appAlert('A reason is required for stock loss.');return}const estimatedLoss=qty*Number(p.unit_cost||0);if(!await themedConfirm(`This will remove ${qty} units valued at ${money(estimatedLoss)} from stock. Continue?`))return;const {error}=await sb.rpc('gc_record_stock_movement',{p_product_id:Number(id),p_movement_date:today,p_movement_type:kind,p_quantity:qty,p_unit_price:Number(p.unit_cost||0),p_amount:qty*Number(p.unit_cost||0),p_description:note});if(error){appAlert(error.message);return}await gcLoadExtra();gcRenderExtra();toast(`${kind} adjustment and stock quantity updated together`)};
 window.gcDeleteProduct=async id=>{if(userRole!=='administrator'){appAlert('Administrator access required to delete stock items.');return}if(!await themedConfirm('Delete this stock item? Items with movements cannot be deleted.'))return;try{const {data,error}=await sb.from('gc_shop_products').delete().eq('id',id).eq('user_id',user.id).select('id').maybeSingle();if(error){appAlert('Could not delete item: '+error.message);return}if(!data){appAlert('No stock item was deleted. It may have movements, may already be removed, or your account may not have permission.');return}await gcLoadExtra();gcRenderExtra();toast('Stock item deleted')}catch(error){appAlert('Could not delete item: '+(error?.message||String(error)))}};
 $('run').onclick=runReport;
 $('gcRefreshAudit').onclick=async()=>{await gcLoadExtra();gcRenderExtra();toast('Audit trail refreshed')};
@@ -4687,11 +4797,18 @@ $('gcRestoreButton').onclick=()=>{if(!confirm('Restore will upsert records from 
    if(!sb||!user?.id)throw new Error('Your session has expired. Sign in again.');
    const {data:latest,error}=await sb.from('trade_receivables').select('*').eq('id',id).eq('user_id',user.id).maybeSingle();if(error)throw error;if(!latest)throw new Error('This receivable was not found in your account. Refresh the register.');
    const {data:payments,error:payErr}=await sb.from('trade_receivable_payments').select('*').eq('user_id',user.id).eq('receivable_id',id).order('payment_date',{ascending:true});if(payErr)throw payErr;
-   const date=prompt('Payment date (YYYY-MM-DD)',todayISO());if(date===null)return;if(!validDate(date)||date>todayISO()||date<String(latest.invoice_date||''))throw new Error('Enter a valid payment date on or after the invoice date and no later than today.');
+   const selectedDate=await window.gcThemedForm({title:'RECORD RECEIVABLE PAYMENT',description:`${latest.customer_name} · Invoice ${latest.invoice_number||''}`,submitText:'CONTINUE',fields:[{id:'date',label:'PAYMENT DATE',type:'date',value:todayISO(),min:String(latest.invoice_date||''),max:todayISO(),required:true,hint:'Enter the actual date money was received.'}]});if(!selectedDate)return;
+   const date=selectedDate.date;if(!validDate(date)||date>todayISO()||date<String(latest.invoice_date||''))throw new Error('Enter a valid payment date on or after the invoice date and no later than today.');
    const balance=accruedBreakdown(latest.amount,latest,payments||[],date).total,limit=cents(balance);if(limit<=0)throw new Error('This receivable is already fully paid as at the selected date.');
-   const amountText=prompt(`Amount received in ZMW (balance on ${date}: ${money(balance)})`,balance.toFixed(2));if(amountText===null)return;const amount=Number(amountText),amountCents=cents(amount);if(!Number.isFinite(amount)||amountCents<=0||Math.abs(amount*100-amountCents)>1e-7||amountCents>limit)throw new Error('Enter a positive amount to two decimal places, no greater than the balance on the payment date.');
-   const methods=['Bank','Cash','Airtel Money','MTN MoMo','Other'];const methodInput=prompt('Method of payment: Bank, Cash, Airtel Money, MTN MoMo or Other','Bank');if(methodInput===null)return;const method=methods.find(x=>x.toLowerCase()===methodInput.trim().toLowerCase());if(!method)throw new Error('Choose Bank, Cash, Airtel Money, MTN MoMo or Other.');
-   const reference=(prompt('Payment reference (optional)','')||'').trim();
+   const methods=['Bank','Cash','Airtel Money','MTN MoMo','Other'];
+   const entry=await window.gcThemedForm({title:'RECEIPT DETAILS',description:`Balance on ${date}: ${money(balance)}`,submitText:'RECORD RECEIPT',fields:[
+    {id:'amount',label:'AMOUNT RECEIVED (ZMW)',type:'number',value:balance.toFixed(2),min:'0.01',max:balance.toFixed(2),step:'0.01',required:true},
+    {id:'method',label:'MONEY ACCOUNT / CHANNEL',type:'select',value:'Bank',options:methods.map(v=>({value:v,label:v})),required:true},
+    {id:'reference',label:'PAYMENT REFERENCE (OPTIONAL)',type:'text',value:'',required:false,placeholder:'Receipt or transaction reference'}
+   ]});if(!entry)return;
+   const amount=Number(entry.amount),amountCents=cents(amount);if(!Number.isFinite(amount)||amountCents<=0||Math.abs(amount*100-amountCents)>1e-7||amountCents>limit)throw new Error('Enter a positive amount to two decimal places, no greater than the balance on the payment date.');
+   const method=methods.find(x=>x===entry.method);if(!method)throw new Error('Choose a valid money account or payment channel.');
+   const reference=(entry.reference||'').trim();
    const transactionPayload={user_id:user.id,date,type:'Income',area:'Receivables',category:'Trade receivable collection',description:`Receivable collection — ${latest.customer_name} — ${latest.invoice_number}`,amount:amountCents/100,method,notes:reference||`Receivable ID: ${latest.id}`};
    const txDuplicate=await window.gcAskDuplicatePaymentV107('transactions',transactionPayload,'trade receivable collection');if(!txDuplicate.proceed)return;
    const txResult=await sb.from('transactions').insert(transactionPayload).select('id').maybeSingle();let transactionId=txResult.data?.id||null;
@@ -4747,12 +4864,21 @@ $('gcRestoreButton').onclick=()=>{if(!confirm('Restore will upsert records from 
   try{const p=payables.find(x=>String(x.id)===key);if(!p)throw new Error('Invoice not found. Refresh the register.');if(!sb||!user?.id)throw new Error('Your session has expired. Sign in again.');
    const {data:latest,error}=await sb.from('trade_payables').select('id,amount,notes,invoice_date').eq('id',id).eq('user_id',user.id).maybeSingle();if(error)throw error;if(!latest)throw new Error('This invoice was not found in the current account.');
    const {data:payments,error:payErr}=await sb.from('trade_payable_payments').select('id,amount,payment_date,payment_source,scheduled_date,reference').eq('user_id',user.id).eq('payable_id',id).order('payment_date',{ascending:true});if(payErr)throw payErr;
-   const date=prompt('Payment date (YYYY-MM-DD)',todayISO());if(date===null)return;if(!validDate(date)||date>todayISO()||date<String(latest.invoice_date||p.invoice_date||''))throw new Error('Enter a valid payment date on or after the invoice date and no later than today.');
+   const selectedDate=await window.gcThemedForm({title:'RECORD SUPPLIER PAYMENT',description:`Invoice ${p.invoice_number||''}. Enter the actual payment date first.`,submitText:'CONTINUE',fields:[{id:'date',label:'PAYMENT DATE',type:'date',value:todayISO(),min:String(latest.invoice_date||p.invoice_date||''),max:todayISO(),required:true,hint:'Date must be on or after the invoice date.'}]});
+   if(!selectedDate)return;
+   const date=selectedDate.date;if(!validDate(date)||date>todayISO()||date<String(latest.invoice_date||p.invoice_date||''))throw new Error('Enter a valid payment date on or after the invoice date and no later than today.');
    const automaticOnDate=(payments||[]).filter(x=>x.payment_source==='scheduled_daily'&&String(x.scheduled_date||x.payment_date)===date).reduce((sum,x)=>sum+Number(x.amount||0),0);
    if(automaticOnDate>0&&!await themedConfirm(`An automatic daily repayment of ${money(automaticOnDate)} is already recorded for ${date}. A manual payment on this date will be counted as an additional payment. Continue?`))return;
    const meta=typeof gcReadInvoiceMetadata==='function'?gcReadInvoiceMetadata({...p,notes:latest.notes||p.notes}):{};const balance=accruedBreakdown(latest.amount,meta,payments||[],date).total,limit=cents(balance);if(limit<=0)throw new Error('This invoice has no outstanding balance as at the selected payment date.');
-   const amountText=prompt(`Payment amount in ZMW (balance on ${date}: ${money(balance)})`,balance.toFixed(2));if(amountText===null)return;const amount=Number(amountText),amountCents=cents(amount);if(!Number.isFinite(amount)||amountCents<=0||Math.abs(amount*100-amountCents)>1e-7||amountCents>limit)throw new Error('Enter an amount to two decimal places, greater than zero and no more than the current balance.');
-   const methods=['Bank','Cash','Airtel Money','MTN MoMo','Other'];const methodInput=prompt('Method of payment: Bank, Cash, Airtel Money, MTN MoMo or Other','Bank');if(methodInput===null)return;const method=methods.find(v=>v.toLowerCase()===methodInput.trim().toLowerCase());if(!method)throw new Error('Choose Bank, Cash, Airtel Money, MTN MoMo or Other.');const reference=(prompt('Payment reference (optional)','')||'').trim();
+   const methods=['Bank','Cash','Airtel Money','MTN MoMo','Other'];
+   const entry=await window.gcThemedForm({title:'PAYMENT DETAILS',description:`Invoice ${p.invoice_number||''} · Balance on ${date}: ${money(balance)}`,submitText:'RECORD PAYMENT',fields:[
+    {id:'amount',label:'PAYMENT AMOUNT (ZMW)',type:'number',value:balance.toFixed(2),min:'0.01',max:balance.toFixed(2),step:'0.01',required:true,hint:'Cannot exceed the balance shown above.'},
+    {id:'method',label:'MONEY ACCOUNT / CHANNEL',type:'select',value:'Bank',options:methods.map(v=>({value:v,label:v})),required:true},
+    {id:'reference',label:'PAYMENT REFERENCE (OPTIONAL)',type:'text',value:'',required:false,placeholder:'Receipt or transaction reference'}
+   ]});
+   if(!entry)return;
+   const amount=Number(entry.amount),amountCents=cents(amount);if(!Number.isFinite(amount)||amountCents<=0||Math.abs(amount*100-amountCents)>1e-7||amountCents>limit)throw new Error('Enter an amount to two decimal places, greater than zero and no more than the current balance.');
+   const method=methods.find(v=>v===entry.method);if(!method)throw new Error('Choose a valid money account or payment channel.');const reference=(entry.reference||'').trim();
    const row={user_id:user.id,payable_id:id,payment_date:date,amount:amountCents/100,method,reference};const duplicate=await window.gcAskDuplicatePaymentV107('trade_payable_payments',row,'supplier invoice payment');if(!duplicate.proceed)return;const {error:saveError}=await sb.from('trade_payable_payments').insert(row);if(saveError){const count=await window.gcPaymentExactCountV107('trade_payable_payments',row);if(count<=duplicate.beforeCount)throw saveError;}
    await loadRecords();toast('Supplier payment saved');
   }catch(err){appAlert('Supplier payment could not be saved or confirmed: '+(err?.message||String(err)))}finally{locks.delete(key)}
@@ -4888,8 +5014,8 @@ const gcOldRenderPupils=renderPupils;renderPupils=function(){gcOldRenderPupils()
     if(!user?.id||!sb)throw new Error('Your session has expired. Sign in again.');
     const latest=await sb.from('gc_payroll_advances').select('id,amount,amount_repaid').eq('id',id).eq('user_id',user.id).maybeSingle();if(latest.error)throw latest.error;if(!latest.data)throw new Error('The staff advance could not be found. Refresh the payroll add-ons.');
     const r=latest.data,totalCents=Math.round((Number(r.amount||0)+Number.EPSILON)*100),repaidCents=Math.round((Number(r.amount_repaid||0)+Number.EPSILON)*100);
-    const input=prompt('Enter the TOTAL amount repaid so far (ZMW). This updates the cumulative total; it does not create a separate receipt for each instalment.',(repaidCents/100).toFixed(2));if(input===null)return;
-    const paid=Number(input),paidCents=Math.round((paid+Number.EPSILON)*100);if(!Number.isFinite(paid)||paidCents<0||Math.abs(paid*100-paidCents)>1e-7||paidCents>totalCents)throw new Error('Repayment total must be between zero and the original advance, to two decimal places.');
+    const entry=await window.gcThemedForm({title:'UPDATE STAFF ADVANCE REPAYMENT',description:'Enter the TOTAL amount repaid so far. This updates the cumulative total; it does not create a separate receipt for each instalment.',submitText:'SAVE REPAYMENT TOTAL',fields:[{id:'amount',label:'TOTAL REPAID SO FAR (ZMW)',type:'number',value:(repaidCents/100).toFixed(2),min:'0',max:(totalCents/100).toFixed(2),step:'0.01',required:true,hint:'Enter the cumulative amount, not only the latest instalment.'}]});if(!entry)return;
+    const input=entry.amount;const paid=Number(input),paidCents=Math.round((paid+Number.EPSILON)*100);if(!Number.isFinite(paid)||paidCents<0||Math.abs(paid*100-paidCents)>1e-7||paidCents>totalCents)throw new Error('Repayment total must be between zero and the original advance, to two decimal places.');
     const status=paidCents===0?'Outstanding':paidCents>=totalCents?'Repaid':'Partially repaid';
     const update=await sb.from('gc_payroll_advances').update({amount_repaid:paidCents/100,status}).eq('id',id).eq('user_id',user.id).select('id,amount_repaid,status').maybeSingle();
     if(update.error){const check=await sb.from('gc_payroll_advances').select('id,amount_repaid,status').eq('id',id).eq('user_id',user.id).maybeSingle();if(check.error)throw new Error('The update response was uncertain and Supabase could not confirm the total. Refresh and check before trying again. '+update.error.message+'; '+check.error.message);if(!check.data||Math.round((Number(check.data.amount_repaid||0)+Number.EPSILON)*100)!==paidCents)throw update.error;}
@@ -6090,6 +6216,22 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
 }
 </style>
 
+
+<style id="gc-v116-table-sort-controls">
+/* V116: clear, per-table sorting controls; local-only and non-destructive. */
+.gc-table-sort-controls{display:flex;align-items:center;gap:8px;flex:0 1 auto;min-width:0;flex-wrap:wrap}
+.gc-table-sort-control{display:flex!important;align-items:center!important;gap:6px!important;margin:0!important;color:#475569!important;font-size:10px!important;font-weight:900!important;letter-spacing:.045em!important;white-space:nowrap!important}
+.gc-table-sort-control>span{display:inline-block!important}
+.gc-table-tools .gc-table-sort-select{width:auto!important;min-width:135px!important;max-width:min(250px,100%)!important;min-height:36px!important;padding:7px 9px!important;border:1px solid #9CA3AF!important;border-radius:7px!important;background:#FFFFFF!important;color:#0F172A!important;font-size:12px!important;font-weight:650!important;box-shadow:none!important}
+.gc-table-tools .gc-table-sort-select:disabled{opacity:.55!important;cursor:not-allowed!important}
+.gc-table-sort-select:focus-visible{outline:3px solid #94A3B8!important;outline-offset:2px!important}
+@media(max-width:650px){
+ .gc-table-sort-controls{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;width:100%!important;gap:7px!important}
+ .gc-table-sort-control{display:grid!important;grid-template-columns:1fr!important;align-items:stretch!important;gap:4px!important;min-width:0!important}
+ .gc-table-tools .gc-table-sort-select{width:100%!important;min-width:0!important;max-width:100%!important;min-height:40px!important}
+}
+</style>
+
 </body></html>`);
   printWindow.document.close();
   printWindow.focus();
@@ -7017,6 +7159,22 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
   position:sticky!important;
   top:0!important;
   z-index:8!important;
+}
+</style>
+
+
+<style id="gc-v116-table-sort-controls">
+/* V116: clear, per-table sorting controls; local-only and non-destructive. */
+.gc-table-sort-controls{display:flex;align-items:center;gap:8px;flex:0 1 auto;min-width:0;flex-wrap:wrap}
+.gc-table-sort-control{display:flex!important;align-items:center!important;gap:6px!important;margin:0!important;color:#475569!important;font-size:10px!important;font-weight:900!important;letter-spacing:.045em!important;white-space:nowrap!important}
+.gc-table-sort-control>span{display:inline-block!important}
+.gc-table-tools .gc-table-sort-select{width:auto!important;min-width:135px!important;max-width:min(250px,100%)!important;min-height:36px!important;padding:7px 9px!important;border:1px solid #9CA3AF!important;border-radius:7px!important;background:#FFFFFF!important;color:#0F172A!important;font-size:12px!important;font-weight:650!important;box-shadow:none!important}
+.gc-table-tools .gc-table-sort-select:disabled{opacity:.55!important;cursor:not-allowed!important}
+.gc-table-sort-select:focus-visible{outline:3px solid #94A3B8!important;outline-offset:2px!important}
+@media(max-width:650px){
+ .gc-table-sort-controls{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;width:100%!important;gap:7px!important}
+ .gc-table-sort-control{display:grid!important;grid-template-columns:1fr!important;align-items:stretch!important;gap:4px!important;min-width:0!important}
+ .gc-table-tools .gc-table-sort-select{width:100%!important;min-width:0!important;max-width:100%!important;min-height:40px!important}
 }
 </style>
 
@@ -13293,7 +13451,7 @@ html body #app #page-pupils #pupilRows .gc-table-shell .tablewrap > table[data-g
   const w=workers.find(x=>String(x.id)===String(r.worker_id))||{},teacher=String(w.job_title||'').toLowerCase().includes('teacher'),period=String(r.pay_period||''),periodMonth=Number(period.slice(5,7));
   let paymentDate=r.payment_date||'';
   if(next==='Paid'){
-   const entered=prompt('Enter the actual salary payment date (YYYY-MM-DD):',paymentDate||today);if(entered===null)return;paymentDate=entered.trim();
+   const entry=await window.gcThemedForm({title:'ENTER ACTUAL SALARY PAYMENT DATE',description:'Use the date the salary was actually paid. This date is saved in the payroll record.',submitText:'CONTINUE',fields:[{id:'date',label:'ACTUAL PAYMENT DATE',type:'date',value:paymentDate||today,min:period,max:today,required:true}]});if(!entry)return;paymentDate=entry.date.trim();
    if(!window.gcIsValidIsoDateV98(paymentDate)||paymentDate>today||paymentDate<period){appAlert('Enter the actual payment date. It must be a valid date no earlier than the pay period and no later than today.');return}
    if(teacher&&[4,8,12].includes(periodMonth)){appAlert('Teachers are not paid in April, August, or December.');return}
    const dueMonth=({3:5,7:9,11:1})[periodMonth],dueYear=Number(period.slice(0,4))+(periodMonth===11?1:0);
@@ -13754,8 +13912,15 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
    const prior=typeof gcHydrateInvoice==='function'?gcHydrateInvoice(old):old;
    const next={repayment_type:$('repaymentType')?.value,repayment_amount:$('repaymentAmount')?.value,repayment_date:$('repaymentDate')?.value};
    if((String(prior.repayment_type||'')==='daily'||String(next.repayment_type||'')==='daily')&&!sameTerms(prior,next)){
-    event.preventDefault();event.stopImmediatePropagation();
-    appAlert('This invoice already has automatic daily repayments. Its daily amount, payment type and first payment date are locked so the payment history and balance remain accurate.');
+    // Preserve the agreed repayment schedule, but do not cancel the entire invoice
+    // update. Users must still be able to correct the supplier, invoice date,
+    // due date, description, invoice totals and account channel when permitted.
+    $('repaymentType').value=prior.repayment_type||'daily';
+    $('repaymentAmount').value=Number(prior.repayment_amount||0).toFixed(2);
+    $('repaymentDate').value=prior.repayment_date||$('repaymentDate').value;
+    if(typeof updateRepaymentLabels==='function')updateRepaymentLabels();
+    if(typeof updateRepaymentPreview==='function')updateRepaymentPreview();
+    appAlert('This invoice already has recorded payments. Its agreed payment type, instalment amount and first payment date have been restored and kept unchanged. You can still update the other permitted invoice details.');
    }
   },true);
  }
@@ -13861,5 +14026,114 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
 })();
 </script>
 
+
+<style id="gc-v116-table-sort-controls">
+/* V116: clear, per-table sorting controls; local-only and non-destructive. */
+.gc-table-sort-controls{display:flex;align-items:center;gap:8px;flex:0 1 auto;min-width:0;flex-wrap:wrap}
+.gc-table-sort-control{display:flex!important;align-items:center!important;gap:6px!important;margin:0!important;color:#475569!important;font-size:10px!important;font-weight:900!important;letter-spacing:.045em!important;white-space:nowrap!important}
+.gc-table-sort-control>span{display:inline-block!important}
+.gc-table-tools .gc-table-sort-select{width:auto!important;min-width:135px!important;max-width:min(250px,100%)!important;min-height:36px!important;padding:7px 9px!important;border:1px solid #9CA3AF!important;border-radius:7px!important;background:#FFFFFF!important;color:#0F172A!important;font-size:12px!important;font-weight:650!important;box-shadow:none!important}
+.gc-table-tools .gc-table-sort-select:disabled{opacity:.55!important;cursor:not-allowed!important}
+.gc-table-sort-select:focus-visible{outline:3px solid #94A3B8!important;outline-offset:2px!important}
+@media(max-width:650px){
+ .gc-table-sort-controls{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;width:100%!important;gap:7px!important}
+ .gc-table-sort-control{display:grid!important;grid-template-columns:1fr!important;align-items:stretch!important;gap:4px!important;min-width:0!important}
+ .gc-table-tools .gc-table-sort-select{width:100%!important;min-width:0!important;max-width:100%!important;min-height:40px!important}
+}
+</style>
+
+<script id="gc-themed-input-helper-v117">(function(){
+ 'use strict';
+ if(window.gcThemedForm)return;
+ const escAttr=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const style=document.createElement('style');
+ style.id='gc-themed-input-styles-v117';
+ style.textContent=`
+ .gc-input-modal-overlay{position:fixed;inset:0;z-index:100500;display:flex;align-items:center;justify-content:center;padding:clamp(10px,3vw,24px);background:rgba(0,32,76,.62)}
+ .gc-input-modal{width:min(600px,100%);max-height:min(92vh,900px);overflow:auto;background:#fff;color:#003366;border:1px solid #b5d0f2;border-radius:16px;box-shadow:0 22px 70px rgba(0,24,56,.3);padding:clamp(16px,3vw,24px);font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif}
+ .gc-input-modal-header{margin:0 0 16px;padding:0 0 12px;border-bottom:1px solid #e5edf7}
+ .gc-input-modal-title{margin:0;color:#003366;font-size:17px;line-height:1.3;font-weight:850;letter-spacing:.025em}
+ .gc-input-modal-description{margin:6px 0 0;color:#315b82;font-size:13px;line-height:1.45}
+ .gc-input-modal-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .gc-input-modal-field{display:block;min-width:0;margin:0!important;color:#003366;font-size:12px!important;font-weight:800!important;line-height:1.35}
+ .gc-input-modal-field.gc-input-full{grid-column:1/-1}
+ .gc-input-modal-field>input,.gc-input-modal-field>select,.gc-input-modal-field>textarea{display:block;width:100%;min-width:0;min-height:44px;margin-top:6px;padding:10px 12px;border:1px solid #b5d0f2;border-radius:9px;background:#fff;color:#003366;font:500 15px/1.4 system-ui,-apple-system,Segoe UI,Arial,sans-serif;box-shadow:0 1px 2px rgba(0,38,77,.04);outline:none}
+ .gc-input-modal-field>textarea{min-height:88px;resize:vertical}
+ .gc-input-modal-field>input:focus,.gc-input-modal-field>select:focus,.gc-input-modal-field>textarea:focus{border-color:#007acc;box-shadow:0 0 0 3px rgba(0,122,204,.14)}
+ .gc-input-modal-field>input::placeholder,.gc-input-modal-field>textarea::placeholder{color:#7187a0;opacity:1}
+ .gc-input-modal-hint{display:block;margin-top:5px;color:#52708e;font-size:11px;font-weight:500;line-height:1.4}
+ .gc-input-modal-error{display:none;margin:12px 0 0;padding:9px 11px;border:1px solid #f0b9bf;border-radius:8px;background:#fff2f3;color:#a12332;font-size:12px;font-weight:650}
+ .gc-input-modal-error.show{display:block}
+ .gc-input-modal-actions{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin-top:19px;padding-top:13px;border-top:1px solid #e5edf7}
+ .gc-input-modal-actions button{min-height:40px;padding:9px 15px;border:1px solid transparent;border-radius:9px;font-size:12px;font-weight:800;letter-spacing:.02em}
+ .gc-input-modal-cancel{background:#e5edf7!important;color:#003366!important;border-color:#c7d8eb!important}
+ .gc-input-modal-submit{background:#007acc!important;color:#fff!important;border-color:#005f9e!important}
+ .gc-input-modal-actions button:disabled{opacity:.55;cursor:not-allowed}
+ @media(max-width:520px){.gc-input-modal{border-radius:13px}.gc-input-modal-fields{grid-template-columns:1fr}.gc-input-modal-field.gc-input-full{grid-column:auto}.gc-input-modal-actions{display:grid;grid-template-columns:1fr 1fr}.gc-input-modal-actions button{width:100%}}
+ `;
+ document.head.appendChild(style);
+ window.gcThemedForm=function(config={}){
+  return new Promise(resolve=>{
+   const overlay=document.createElement('div');overlay.className='gc-input-modal-overlay';overlay.setAttribute('data-gc-input-modal','true');
+   const dialog=document.createElement('section');dialog.className='gc-input-modal';dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');
+   const heading=document.createElement('header');heading.className='gc-input-modal-header';
+   const title=document.createElement('h2');title.className='gc-input-modal-title';title.textContent=String(config.title||'ENTER DETAILS');
+   heading.appendChild(title);
+   if(config.description){const desc=document.createElement('p');desc.className='gc-input-modal-description';desc.textContent=String(config.description);heading.appendChild(desc)}
+   dialog.appendChild(heading);
+   const form=document.createElement('form');form.noValidate=true;
+   const grid=document.createElement('div');grid.className='gc-input-modal-fields';
+   const controls=new Map();
+   (Array.isArray(config.fields)?config.fields:[]).forEach((field,index)=>{
+    const wrap=document.createElement('label');wrap.className='gc-input-modal-field'+(field.full?' gc-input-full':'');wrap.textContent=String(field.label||field.id||'VALUE');
+    let control;
+    if(field.type==='select'){
+     control=document.createElement('select');
+     (field.options||[]).forEach(option=>{const item=typeof option==='string'?{value:option,label:option}:option;const opt=document.createElement('option');opt.value=String(item.value??'');opt.textContent=String(item.label??item.value??'');control.appendChild(opt)});
+    }else if(field.type==='textarea'){
+     control=document.createElement('textarea');control.rows=3;
+    }else{
+     control=document.createElement('input');control.type=['text','number','date','email','tel'].includes(field.type)?field.type:'text';
+    }
+    control.id='gcInputField_'+String(field.id||index).replace(/[^a-zA-Z0-9_-]/g,'_');control.name=String(field.id||`field${index}`);control.value=field.value==null?'':String(field.value);
+    control.autocomplete='off';
+    if(field.placeholder)control.placeholder=String(field.placeholder);
+    if(field.required)control.required=true;
+    ['min','max','step','minlength','maxlength'].forEach(k=>{if(field[k]!==undefined&&field[k]!==null)control.setAttribute(k,String(field[k]))});
+    wrap.appendChild(control);
+    if(field.hint){const hint=document.createElement('small');hint.className='gc-input-modal-hint';hint.textContent=String(field.hint);wrap.appendChild(hint)}
+    grid.appendChild(wrap);controls.set(String(field.id||index),{control,field,wrap});
+   });
+   form.appendChild(grid);
+   const error=document.createElement('div');error.className='gc-input-modal-error';error.setAttribute('role','alert');error.setAttribute('aria-live','polite');form.appendChild(error);
+   const actions=document.createElement('div');actions.className='gc-input-modal-actions';
+   const cancel=document.createElement('button');cancel.type='button';cancel.className='gc-input-modal-cancel';cancel.textContent=String(config.cancelText||'CANCEL');
+   const submit=document.createElement('button');submit.type='submit';submit.className='gc-input-modal-submit';submit.textContent=String(config.submitText||'SAVE');
+   actions.append(cancel,submit);form.appendChild(actions);dialog.appendChild(form);overlay.appendChild(dialog);document.body.appendChild(overlay);
+   let done=false;
+   const finish=value=>{if(done)return;done=true;document.removeEventListener('keydown',onKey);overlay.removeEventListener('mousedown',onBackdrop);overlay.remove();resolve(value)};
+   const onKey=e=>{if(e.key==='Escape'){e.preventDefault();finish(null)}};
+   const onBackdrop=e=>{if(e.target===overlay)finish(null)};
+   cancel.addEventListener('click',()=>finish(null));overlay.addEventListener('mousedown',onBackdrop);document.addEventListener('keydown',onKey);
+   form.addEventListener('submit',e=>{
+    e.preventDefault();error.textContent='';error.classList.remove('show');
+    for(const [id,entry] of controls){const v=entry.control.value,field=entry.field,c=entry.control;
+     if(field.required&&!String(v).trim()){error.textContent=`${field.label||id} is required.`;error.classList.add('show');c.focus();return}
+     if(c.type==='number'&&String(v).trim()!==''&&!Number.isFinite(Number(v))){error.textContent=`Enter a valid number for ${field.label||id}.`;error.classList.add('show');c.focus();return}
+     if(c.type==='number'&&String(v).trim()!==''&&field.min!==undefined&&Number(v)<Number(field.min)){error.textContent=`${field.label||id} must be at least ${field.min}.`;error.classList.add('show');c.focus();return}
+     if(c.type==='number'&&String(v).trim()!==''&&field.max!==undefined&&Number(v)>Number(field.max)){error.textContent=`${field.label||id} cannot exceed ${field.max}.`;error.classList.add('show');c.focus();return}
+     if(c.type==='number'&&String(v).trim()!==''&&field.step){const base=Number(field.min||0),step=Number(field.step),n=(Number(v)-base)/step;if(Math.abs(n-Math.round(n))>1e-7){error.textContent=`${field.label||id} must use increments of ${field.step}.`;error.classList.add('show');c.focus();return}}
+    }
+    const values={};for(const [id,entry] of controls)values[id]=entry.control.value;
+    finish(values);
+   });
+   const first=controls.values().next().value?.control;if(first)setTimeout(()=>first.focus(),30);else submit.focus();
+  });
+ };
+ window.gcThemedInput=async function(options={}){
+  const result=await window.gcThemedForm({title:options.title||'ENTER DETAILS',description:options.description||'',submitText:options.submitText||'CONTINUE',fields:[{id:'value',label:options.label||'VALUE',type:options.type||'text',value:options.value??'',placeholder:options.placeholder||'',required:!!options.required,min:options.min,max:options.max,step:options.step,options:options.options,hint:options.hint,full:true}]});
+  return result?result.value:null;
+ };
+})();</script>
 </body>
 </html>
