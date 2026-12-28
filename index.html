@@ -2617,6 +2617,83 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
   }
 }
 </style>
+
+<style id="gc-v129-remove-heading-copy-and-duplicate-search">
+/* V129: remove descriptive copy directly under page/card headings. */
+#app .top .gc-top-context,
+#app .page .head > p,
+#app .page h1 + p,
+#app .page h2 + p,
+#app .page h3 + p,
+#app .page h4 + p,
+#app .page .gc-term-performance-subtitle,
+#app .page .gc-term-net-heading > span,
+#app .page .gc-pupil-arrears-caption,
+#app .page .school-brand > div > .small.muted,
+#app .page .gc-auto-deduction-panel > h4 + p,
+#app .page .gc-auto-deduction-panel .gc-auto-deduction-scheduler-note,
+#app .page .card .statvalue + .small.muted,
+.gc-input-modal-description,
+.gc-product-edit-heading > p,
+.gc-form-help-head > div > p{
+  display:none!important;
+}
+
+/* These tables already have a dedicated search field and filtering logic
+   above the table. Hide only the second, automatically generated table-search
+   control; keep the unified SORT RECORDS selector available. */
+#allTx .gc-table-shell > .gc-table-tools > .gc-table-search-label,
+#allTx .gc-table-shell > .gc-table-tools > [data-gc-table-filter],
+#allTx .gc-table-shell > .gc-table-tools > [data-gc-table-count],
+#allTx .gc-table-shell > .gc-table-tools > .gc-saved-views,
+#gcStockRows .gc-table-shell > .gc-table-tools > .gc-table-search-label,
+#gcStockRows .gc-table-shell > .gc-table-tools > [data-gc-table-filter],
+#gcStockRows .gc-table-shell > .gc-table-tools > [data-gc-table-count],
+#gcStockRows .gc-table-shell > .gc-table-tools > .gc-saved-views,
+#gcSalesRows .gc-table-shell > .gc-table-tools > .gc-table-search-label,
+#gcSalesRows .gc-table-shell > .gc-table-tools > [data-gc-table-filter],
+#gcSalesRows .gc-table-shell > .gc-table-tools > [data-gc-table-count],
+#gcSalesRows .gc-table-shell > .gc-table-tools > .gc-saved-views,
+#payableRows .gc-table-shell > .gc-table-tools > .gc-table-search-label,
+#payableRows .gc-table-shell > .gc-table-tools > [data-gc-table-filter],
+#payableRows .gc-table-shell > .gc-table-tools > [data-gc-table-count],
+#payableRows .gc-table-shell > .gc-table-tools > .gc-saved-views,
+#pupilRows .gc-table-shell > .gc-table-tools > .gc-table-search-label,
+#pupilRows .gc-table-shell > .gc-table-tools > [data-gc-table-filter],
+#pupilRows .gc-table-shell > .gc-table-tools > [data-gc-table-count],
+#pupilRows .gc-table-shell > .gc-table-tools > .gc-saved-views,
+#gcPupilArrearsRows .gc-table-shell > .gc-table-tools > .gc-table-search-label,
+#gcPupilArrearsRows .gc-table-shell > .gc-table-tools > [data-gc-table-filter],
+#gcPupilArrearsRows .gc-table-shell > .gc-table-tools > [data-gc-table-count],
+#gcPupilArrearsRows .gc-table-shell > .gc-table-tools > .gc-saved-views,
+#lunchRows .gc-table-shell > .gc-table-tools > .gc-table-search-label,
+#lunchRows .gc-table-shell > .gc-table-tools > [data-gc-table-filter],
+#lunchRows .gc-table-shell > .gc-table-tools > [data-gc-table-count],
+#lunchRows .gc-table-shell > .gc-table-tools > .gc-saved-views,
+#testPaymentRows .gc-table-shell > .gc-table-tools > .gc-table-search-label,
+#testPaymentRows .gc-table-shell > .gc-table-tools > [data-gc-table-filter],
+#testPaymentRows .gc-table-shell > .gc-table-tools > [data-gc-table-count],
+#testPaymentRows .gc-table-shell > .gc-table-tools > .gc-saved-views,
+#schoolExpenseRows .gc-table-shell > .gc-table-tools > .gc-table-search-label,
+#schoolExpenseRows .gc-table-shell > .gc-table-tools > [data-gc-table-filter],
+#schoolExpenseRows .gc-table-shell > .gc-table-tools > [data-gc-table-count],
+#schoolExpenseRows .gc-table-shell > .gc-table-tools > .gc-saved-views,
+#payrollRows .gc-table-shell > .gc-table-tools > .gc-table-search-label,
+#payrollRows .gc-table-shell > .gc-table-tools > [data-gc-table-filter],
+#payrollRows .gc-table-shell > .gc-table-tools > [data-gc-table-count],
+#payrollRows .gc-table-shell > .gc-table-tools > .gc-saved-views,
+#receivableRows .gc-table-shell > .gc-table-tools > .gc-table-search-label,
+#receivableRows .gc-table-shell > .gc-table-tools > [data-gc-table-filter],
+#receivableRows .gc-table-shell > .gc-table-tools > [data-gc-table-count],
+#receivableRows .gc-table-shell > .gc-table-tools > .gc-saved-views,
+#gcFixedAssetRows .gc-table-shell > .gc-table-tools > .gc-table-search-label,
+#gcFixedAssetRows .gc-table-shell > .gc-table-tools > [data-gc-table-filter],
+#gcFixedAssetRows .gc-table-shell > .gc-table-tools > [data-gc-table-count],
+#gcFixedAssetRows .gc-table-shell > .gc-table-tools > .gc-saved-views{
+  display:none!important;
+}
+</style>
+
 </head><body>
 <section id="auth"><div class="authbox"><div class="logo"><span class="gc-mark"><img alt="GC — real estate, commerce and community" src="gc-business-logo.png"/></span> THE GRATEFUL <span>COLLECTIVE</span></div><h2 id="authTitle">Sign in to your accounts</h2>
 <form id="authForm"><label>Email address</label><input autocomplete="username" id="email" placeholder="you@example.com" required="" type="email"/><label>Password</label><input autocomplete="current-password" id="password" minlength="8" placeholder="At least 8 characters" required="" type="password"/><label style="display:flex;align-items:center;gap:8px;margin:8px 0"><input id="showLoginPassword" style="width:auto;min-height:0" type="checkbox"/> SHOW PASSWORD</label><button class="primary" id="authSubmit">Sign in</button></form>
