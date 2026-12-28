@@ -2594,6 +2594,29 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
 @media(max-width:650px){.gc-payment-history-overlay-v120{padding:8px}.gc-payment-history-dialog-v120{max-height:90vh;border-radius:12px}.gc-payment-history-head-v120{padding:12px}.gc-payment-history-scroll-v120{padding:8px}.gc-payment-history-table-v120 td{padding:9px 8px}}
 </style>
 
+<style id="gc-v127-prevent-accidental-text-selection">
+/* V127: prevent accidental text highlighting from laptop mouse misclicks/drags.
+   Form fields and explicitly marked text remain selectable for normal editing/copying.
+   Touch/mobile layouts are unaffected. */
+@media (min-width:900px) and (hover:hover) and (pointer:fine){
+  html,html body,html body *{
+    -webkit-user-select:none!important;
+    user-select:none!important;
+    -webkit-touch-callout:none;
+  }
+  html body input,
+  html body textarea,
+  html body [contenteditable="true"],
+  html body [contenteditable=""],
+  html body [data-gc-allow-selection],
+  html body [data-gc-allow-selection] *,
+  html body .gc-allow-text-selection,
+  html body .gc-allow-text-selection *{
+    -webkit-user-select:text!important;
+    user-select:text!important;
+  }
+}
+</style>
 </head><body>
 <section id="auth"><div class="authbox"><div class="logo"><span class="gc-mark"><img alt="GC — real estate, commerce and community" src="gc-business-logo.png"/></span> THE GRATEFUL <span>COLLECTIVE</span></div><h2 id="authTitle">Sign in to your accounts</h2>
 <form id="authForm"><label>Email address</label><input autocomplete="username" id="email" placeholder="you@example.com" required="" type="email"/><label>Password</label><input autocomplete="current-password" id="password" minlength="8" placeholder="At least 8 characters" required="" type="password"/><label style="display:flex;align-items:center;gap:8px;margin:8px 0"><input id="showLoginPassword" style="width:auto;min-height:0" type="checkbox"/> SHOW PASSWORD</label><button class="primary" id="authSubmit">Sign in</button></form>
@@ -2994,8 +3017,50 @@ function gcLaptopGroupedTable(rows){
  }
  return {rows,kind:''};
 }
+function gcTableDecodeSearchText(value){
+ return String(value??'')
+  .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,' ')
+  .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi,' ')
+  .replace(/<br\s*\/?\s*>/gi,' ')
+  .replace(/<[^>]*>/g,' ')
+  .replace(/&nbsp;|&#160;/gi,' ')
+  .replace(/&amp;/gi,'&').replace(/&quot;/gi,'"')
+  .replace(/&#39;|&apos;/gi,"'").replace(/&lt;/gi,'<').replace(/&gt;/gi,'>')
+  .replace(/&#(\d+);/g,(_,n)=>{try{return String.fromCodePoint(Number(n))}catch{return ' '}})
+  .replace(/&#x([0-9a-f]+);/gi,(_,n)=>{try{return String.fromCodePoint(parseInt(n,16))}catch{return ' '}})
+  .replace(/\s+/g,' ').trim();
+}
+function gcTableRowSearchText(values){
+ const parts=[];
+ for(const value of (Array.isArray(values)?values:[values])){
+  const html=String(value??'');
+  parts.push(gcTableDecodeSearchText(html));
+  const attrs=[...html.matchAll(/\b(?:aria-label|title|alt|data-sort-value)\s*=\s*(["'])(.*?)\1/gi)].map(match=>match[2]);
+  if(attrs.length)parts.push(...attrs.map(gcTableDecodeSearchText));
+ }
+ return parts.join(' ').replace(/\s+/g,' ').trim();
+}
+function gcSearchNormalize(value){
+ return String(value??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase().replace(/[\u2010-\u2015]/g,'-').replace(/\s+/g,' ').trim();
+}
+function gcSearchMatches(values,query){
+ const q=gcSearchNormalize(query);if(!q)return true;
+ const text=gcSearchNormalize((Array.isArray(values)?values:[values]).filter(v=>v!==null&&v!==undefined).join(' '));
+ const compact=text.replace(/[^\p{L}\p{N}]+/gu,'');
+ return q.split(/\s+/).filter(Boolean).every(token=>text.includes(token)||compact.includes(token.replace(/[^\p{L}\p{N}]+/gu,'')));
+}
+function gcSetSearchFeedback(inputId,query,matched,total,label='records'){
+ const input=document.getElementById(inputId);if(!input)return;
+ let status=document.getElementById(inputId+'Feedback');
+ if(!status){status=document.createElement('span');status.id=inputId+'Feedback';status.className='gc-search-feedback';status.setAttribute('role','status');status.setAttribute('aria-live','polite');input.insertAdjacentElement('afterend',status)}
+ const q=String(query??'').trim();
+ if(!q){status.textContent='';status.hidden=true;return}
+ status.hidden=false;status.textContent=`SEARCHED FOR “${q}” · ${Number(matched)||0} MATCHING ${label.toUpperCase()} · ${Number(total)||0} CHECKED`;
+}
 function tbl(rows,empty='No records yet.'){
  if(!Array.isArray(rows)||!rows.length)return `<div class="empty">${esc(empty)}</div>`;
+ const originalRows=rows;
+ const originalBody=originalRows.slice(1);
  const isLaptop=document.documentElement.dataset.gcDevice==='laptop'||!!window.gcDeviceContext?.isLaptop;
  /* Pupils Register always uses the same single-record-per-row grouped layout as
     Worker Register. Do not make it depend on device detection: laptop browser
@@ -3004,44 +3069,61 @@ function tbl(rows,empty='No records yet.'){
  const grouped=(isLaptop||groupedCandidate.kind==='pupils')?groupedCandidate:{rows,kind:''};rows=grouped.rows;
  const headers=Array.isArray(rows[0])?rows[0]:[],body=rows.slice(1),tableId='gcTable'+(++gcTableCounter);
  const labels=headers.map(v=>String(v??'Details').replace(/<[^>]*>/g,'').trim()||'Details');
- const colRole=label=>{const x=String(label||'').toLowerCase();if(/^(actions?|action)$/.test(x))return 'actions';if(/date|period|month|year/.test(x))return 'date';if(/amount|balance|rent due|paid|outstanding|total|cost|price|salary|value|difference|income|expense/.test(x))return 'amount';if(/status|state/.test(x))return 'status';if(/quantity|count|number|day/.test(x))return 'quantity';if(/notes|previous values|new values|narrative/.test(x))return 'notes';if(/description|particulars|details|information|address|contact|remarks|comments|reason|purpose|account|person|tenant|supplier|property|pupil|worker|product|name|record|reference/.test(x))return 'description';return 'compact'};
+ const colRole=label=>{const x=String(label||'').toLowerCase().replace(/\s+/g,' ').trim();if(/^(actions?|action|go to|view|record details|details action|manage|select|tools|options)$/.test(x))return 'actions';if(/date|period|month|year|time|created|updated|due date|paid on|payment date|sale date|invoice date|enrol?ment date|birth date|registered on|start date|end date/.test(x))return 'date';if(/phone|mobile|telephone|barcode|code|reference|invoice no|receipt no|account no|nrc|national id|\bid\b|email/.test(x))return 'description';if(/amount|balance|rent due|paid|outstanding|total|cost|price|salary|value|difference|income|expense|fee|arrears|payable|receivable|profit|loss|net pay|gross pay|opening balance|closing balance|revenue|expenditure|discount|tax|commission|rate|percentage|debit|credit|turnover|wage|stipend/.test(x))return 'amount';if(/status|state/.test(x))return 'status';if(/quantity|qty|count|number of|days|stock|units|items|pupils|workers|records|visits|hours|age|attendance|duration|no\.?$/.test(x))return 'quantity';if(/notes|previous values|new values|narrative|comments|remarks/.test(x))return 'notes';if(/description|particulars|details|information|address|contact|reason|purpose|account|person|tenant|supplier|property|pupil|worker|product|name|record|reference|shop|class|grade|category|method|type|term|period name/.test(x))return 'description';return 'compact'};
  const colRoles=labels.map(colRole);
  const colWeights={description:2.5,notes:1.45,actions:1.3,date:1.05,amount:1.4,status:1,quantity:.85,compact:1.1};
  const totalColWeight=colRoles.reduce((sum,role)=>sum+(colWeights[role]||.85),0)||1;
  const colGroup=`<colgroup>${colRoles.map(role=>`<col style="width:${((colWeights[role]||.85)/totalColWeight*100).toFixed(3)}%">`).join('')}</colgroup>`;
- const showFilter=body.length>=8,showSort=body.length>=2,hasTools=showFilter||showSort;
- const sortOptions=headers.map((v,i)=>({label:labels[i],role:colRoles[i],index:i})).filter(x=>x.role!=='actions').map(x=>`<option value="${x.index}" data-gc-sort-type="${x.role}">${esc(x.label)}</option>`).join('');
- const tools=hasTools?`<div class="gc-table-tools">${showFilter?`<label class="gc-table-search-label" for="${tableId}Filter">FILTER THIS TABLE</label><input id="${tableId}Filter" type="search" autocomplete="off" placeholder="Search ${body.length} records…" data-gc-table-filter="${tableId}" aria-controls="${tableId}">`:''}${showSort?`<div class="gc-table-sort-controls" role="group" aria-label="Table sorting"><label class="gc-table-sort-control"><span>SORT BY</span><select class="gc-table-sort-select" data-gc-table-sort-by="${tableId}" aria-label="Sort table by"><option value="">Choose a column</option>${sortOptions}</select></label><label class="gc-table-sort-control"><span>ORDER</span><select class="gc-table-sort-select" data-gc-table-sort-order="${tableId}" aria-label="Sort order" disabled><option value="ascending">Ascending</option><option value="descending">Descending</option></select></label></div>`:''}${showFilter?`<span class="gc-table-count" data-gc-table-count="${tableId}">Showing ${body.length} of ${body.length} records</span>`:''}</div>`:'';
- const head=headers.map((v,i)=>{const label=labels[i],isAction=/^(actions?|go to)$/i.test(label);return `<th scope="col" data-gc-col-role="${colRoles[i]}" aria-sort="none"${isAction?' class="gc-no-sort"':''}>${isAction?esc(label):`<button class="gc-sort-btn" type="button" data-gc-sort-col="${i}" aria-label="Sort by ${esc(label)}">${esc(label)}<span class="gc-sort-indicator" aria-hidden="true">↕</span></button>`}</th>`}).join('');
- const bodyHtml=body.length?body.map((r,rowIndex)=>`<tr data-gc-original-order="${rowIndex}">${headers.map((_,i)=>`<td data-label="${esc(labels[i]||'Details')}" data-gc-col-role="${colRoles[i]}">${gcDisplayHtml(r?.[i]??'')}</td>`).join('')}</tr>`).join(''):`<tr class="gc-empty-row"><td colspan="${headers.length}" class="empty-cell">${esc(empty)}</td></tr>`;
+ const showFilter=body.length>=2,showSort=body.length>=2,hasTools=showFilter||showSort;
+ const sortGroups=[{label:'DATES',roles:['date'],directions:[['descending','Newest first'],['ascending','Oldest first']]},{label:'AMOUNTS AND QUANTITIES',roles:['amount','quantity'],directions:[['descending','Highest to lowest'],['ascending','Lowest to highest']]},{label:'NAMES AND OTHER FIELDS',roles:['description','status','notes','compact'],directions:[['ascending','A–Z'],['descending','Z–A']]}];
+ const sortOptions=sortGroups.map(group=>{const options=headers.map((_,i)=>{if(!group.roles.includes(colRoles[i]))return '';return group.directions.map(([direction,caption])=>`<option value="${i}|${direction}">${esc(labels[i])} — ${caption}</option>`).join('')}).join('');return options?`<optgroup label="${group.label}">${options}</optgroup>`:''}).join('');
+ const tools=hasTools?`<div class="gc-table-tools">${showFilter?`<label class="gc-table-search-label" for="${tableId}Filter">FILTER THIS TABLE</label><input id="${tableId}Filter" type="search" autocomplete="off" placeholder="Search name, phone, reference or any field…" data-gc-table-filter="${tableId}" aria-controls="${tableId}" aria-label="Search all fields in this table">`:''}${showSort?`<div class="gc-table-sort-controls"><label class="gc-table-sort-control" for="${tableId}Sort"><span>SORT RECORDS</span><select id="${tableId}Sort" class="gc-table-sort-select" data-gc-table-sort-option="${tableId}" aria-label="Choose how to sort this table"><option value="default">Default order (no sorting)</option>${sortOptions}</select></label></div>`:''}${showFilter?`<span class="gc-table-count" data-gc-table-count="${tableId}">Showing ${body.length} of ${body.length} records</span>`:''}</div>`:'';
+ const head=headers.map((v,i)=>{const label=labels[i],isAction=colRoles[i]==='actions';return `<th scope="col" data-gc-col-role="${colRoles[i]}" aria-sort="none"${isAction?' class="gc-no-sort"':''}>${isAction?esc(label):`<button class="gc-sort-btn" type="button" data-gc-sort-col="${i}" aria-label="Sort by ${esc(label)}">${esc(label)}<span class="gc-sort-indicator" aria-hidden="true">↕</span></button>`}</th>`}).join('');
+ const bodyHtml=body.length?body.map((r,rowIndex)=>{const searchText=gcTableRowSearchText(originalBody[rowIndex]??r);return `<tr data-gc-original-order="${rowIndex}" data-gc-search-text="${esc(searchText)}">${headers.map((_,i)=>`<td data-label="${esc(labels[i]||'Details')}" data-gc-col-role="${colRoles[i]}">${gcDisplayHtml(r?.[i]??'')}</td>`).join('')}</tr>`}).join(''):`<tr class="gc-empty-row"><td colspan="${headers.length}" class="empty-cell">${esc(empty)}</td></tr>`;
  return `<div class="gc-table-shell" data-gc-table-shell="${tableId}">${tools}<div class="tablewrap gc-laptop-fit-tablewrap"><table id="${tableId}" data-gc-table="${tableId}" data-gc-laptop-fit-table="true" data-gc-col-count="${headers.length}" data-gc-layout-kind="${grouped.kind}">${colGroup}<thead><tr>${head}</tr></thead><tbody>${bodyHtml}</tbody></table></div></div>`;
 }
 /* Shared table controls: client-side filtering and sorting never change stored records. */
 if(!window.gcTableControlsInstalled){
  window.gcTableControlsInstalled=true;
+ function gcNormalizeTableSearch(value){
+  return String(value??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase().replace(/[\u2010-\u2015]/g,'-').replace(/\s+/g,' ').trim();
+ }
  function gcApplyTableFilter(field){
   if(!field)return;
   const shell=field.closest('.gc-table-shell');
   const table=shell?.querySelector('table[data-gc-table]');
   const body=table?.tBodies?.[0];
   if(!shell||!table||!body)return;
-  const term=String(field.value||'').toLocaleLowerCase().normalize('NFKC').trim();
+  const rawQuery=String(field.value||'').trim();
+  const term=gcNormalizeTableSearch(rawQuery);
+  const tokens=term.split(/\s+/).filter(Boolean);
   const rows=[...body.rows].filter(row=>!row.classList.contains('gc-empty-row')&&!row.classList.contains('gc-filter-empty-row')&&!row.matches('.gc-row-detail,.gc-record-detail-row,.gc-table-detail-row,[data-gc-detail-row]'));
   let visible=0;
   rows.forEach(row=>{
-   const controls=[...row.querySelectorAll('input,select,textarea')].map(control=>control.value||'').join(' ');
-   const haystack=(row.textContent+' '+controls).toLocaleLowerCase().normalize('NFKC');
-   const show=!term||haystack.includes(term);
+   const controls=[...row.querySelectorAll('input,select,textarea')].map(control=>{
+    const selected=control.tagName==='SELECT'?control.selectedOptions?.[0]?.textContent||'':'';
+    return [control.value||'',selected,control.getAttribute('aria-label')||'',control.getAttribute('title')||''].join(' ');
+   }).join(' ');
+   const labels=[...row.querySelectorAll('[aria-label],[title],[alt],[data-sort-value]')].map(el=>[
+    el.getAttribute('aria-label')||'',el.getAttribute('title')||'',el.getAttribute('alt')||'',el.getAttribute('data-sort-value')||''
+   ].join(' ')).join(' ');
+   const raw=gcNormalizeTableSearch([row.dataset.gcSearchText||'',row.textContent||'',controls,labels].join(' '));
+   const compact=raw.replace(/[^\p{L}\p{N}]+/gu,'');
+   const show=!tokens.length||tokens.every(token=>raw.includes(token)||compact.includes(token.replace(/[^\p{L}\p{N}]+/gu,'')));
    row.hidden=!show;
    if(show){row.removeAttribute('data-gc-filter-hidden');visible++;}
    else row.setAttribute('data-gc-filter-hidden','true');
   });
   let empty=body.querySelector(':scope > tr.gc-filter-empty-row');
-  if(term&&rows.length&&visible===0){
-   if(!empty){empty=document.createElement('tr');empty.className='gc-empty-row gc-filter-empty-row';const cell=document.createElement('td');cell.className='empty-cell';cell.colSpan=Math.max(1,table.tHead?.rows?.[0]?.cells?.length||1);cell.textContent='No matching records.';empty.appendChild(cell);body.appendChild(empty);}
+  if(tokens.length&&rows.length&&visible===0){
+   if(!empty){empty=document.createElement('tr');empty.className='gc-empty-row gc-filter-empty-row';const cell=document.createElement('td');cell.className='empty-cell';cell.colSpan=Math.max(1,table.tHead?.rows?.[0]?.cells?.length||1);empty.appendChild(cell);body.appendChild(empty);}
+   const cell=empty.querySelector('td');if(cell)cell.textContent=`No records match “${rawQuery}”. Search checks all fields in each record.`;
   }else empty?.remove();
   const count=shell.querySelector('.gc-table-count');
-  if(count)count.textContent=`Showing ${visible} of ${rows.length} records`;
+  if(count){
+   count.setAttribute('role','status');count.setAttribute('aria-live','polite');
+   count.textContent=tokens.length?`Search “${rawQuery}”: ${visible} matching record${visible===1?'':'s'} · ${rows.length} checked`:`Showing ${visible} of ${rows.length} records`;
+  }
  }
  function gcSortCellValue(row,col){
   const cell=row.cells?.[col];if(!cell)return '';
@@ -3059,16 +3141,9 @@ if(!window.gcTableControlsInstalled){
  }
  function gcNumericSortValue(value){
   let raw=String(value||'').replace(/[\u00a0\u202f]/g,' ').trim();if(!raw||raw==='—'||raw==='-')return null;
-  const negative=/^\(.*\)$/.test(raw);raw=raw.replace(/[()]/g,'').replace(/[−–]/g,'-').replace(/^([+\-]?)(?:ZMW|USD|GBP|K)\s*/i,'$1').replace(/\b(?:ZMW|USD|GBP)\b/gi,'').replace(/,/g,'').replace(/[\s]/g,'');
+  const negative=/^\(.*\)$/.test(raw);raw=raw.replace(/[()]/g,'').replace(/[−–]/g,'-').replace(/^([+\-]?)(?:ZMW|ZK|USD|GBP|K|[$£€])\s*/i,'$1').replace(/\b(?:ZMW|ZK|USD|GBP)\b/gi,'').replace(/[$£€]/g,'').replace(/,/g,'').replace(/[\s]/g,'').replace(/%$/,'');
   if(!/^[+\-]?\d+(?:\.\d+)?$/.test(raw))return null;
   const n=Number(raw);return Number.isFinite(n)?(negative?-Math.abs(n):n):null;
- }
- function gcUpdateSortOrderOptions(shell,col){
-  const table=shell?.querySelector('table[data-gc-table]'),order=shell?.querySelector('[data-gc-table-sort-order]'),role=table?.tHead?.rows?.[0]?.cells?.[col]?.dataset?.gcColRole||'compact';
-  if(!order)return;
-  const labels=role==='date'?['Oldest first','Newest first']:(role==='amount'||role==='quantity'?['Lowest to highest','Highest to lowest']:['A–Z','Z–A']);
-  [...order.options].forEach((option,i)=>{option.textContent=labels[i]||option.textContent});
-  order.disabled=col===null||col===undefined||col==='';
  }
  function gcSortTable(table,col,direction){
   const body=table?.tBodies?.[0];if(!table||!body||!Number.isInteger(col))return;
@@ -3081,18 +3156,20 @@ if(!window.gcTableControlsInstalled){
    rows.forEach(row=>body.appendChild(row));
    table.querySelectorAll('thead th').forEach(h=>h.setAttribute('aria-sort','none'));
    table.querySelectorAll('.gc-sort-indicator').forEach(i=>i.textContent='↕');
+   const shell=table.closest('.gc-table-shell'),sortSelect=shell?.querySelector('[data-gc-table-sort-option]');if(sortSelect)sortSelect.value='default';
    return;
   }
   const collator=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'}),sign=direction==='descending'?-1:1;
   rows.sort((a,b)=>{
-   const av=gcSortCellValue(a,col),bv=gcSortCellValue(b,col);let result=0;
-   if(role==='date'){
-    const an=gcDateSortValue(av),bn=gcDateSortValue(bv);
-    result=an!==null&&bn!==null?an-bn:(an===null&&bn!==null?1:(an!==null&&bn===null?-1:collator.compare(av,bv)));
-   }else if(role==='amount'||role==='quantity'){
-    const an=gcNumericSortValue(av),bn=gcNumericSortValue(bv);
-    result=an!==null&&bn!==null?an-bn:(an===null&&bn!==null?1:(an!==null&&bn===null?-1:collator.compare(av,bv)));
+   const av=gcSortCellValue(a,col),bv=gcSortCellValue(b,col);let result=0,an=null,bn=null;
+   if(role==='date'){an=gcDateSortValue(av);bn=gcDateSortValue(bv)}
+   else if(role==='amount'||role==='quantity'){an=gcNumericSortValue(av);bn=gcNumericSortValue(bv)}
+   if(role==='date'||role==='amount'||role==='quantity'){
+    if(an===null&&bn!==null)return 1;
+    if(an!==null&&bn===null)return -1;
+    result=an!==null&&bn!==null?an-bn:collator.compare(av,bv);
    }else result=collator.compare(av,bv);
+   if(result===0)return Number(a.dataset.gcOriginalOrder)-Number(b.dataset.gcOriginalOrder);
    return result*sign;
   });
   rows.forEach(row=>body.appendChild(row));
@@ -3101,6 +3178,71 @@ if(!window.gcTableControlsInstalled){
   table.querySelectorAll('.gc-sort-indicator').forEach(i=>i.textContent='↕');
   const button=th.querySelector('[data-gc-sort-col]'),icon=button?.querySelector('.gc-sort-indicator');if(icon)icon.textContent=direction==='ascending'?'↑':'↓';
  }
+ function gcEnhanceCustomTable(table){
+  if(!table||table.dataset.gcCustomSortReady==='true'||table.closest('.gc-table-shell')||!table.tHead?.rows?.[0]||!table.tBodies?.[0])return;
+  const rows=[...table.tBodies[0].rows].filter(row=>!row.classList.contains('gc-empty-row'));
+  if(rows.length<2)return;
+  const shell=table.closest('.gc-term-table-scroll')||table.parentElement;if(!shell)return;
+  const tableId=table.id||`gcCustomTable${++gcTableCounter}`;if(!table.id)table.id=tableId;
+  shell.classList.add('gc-table-shell');shell.dataset.gcTableShell=tableId;
+  table.dataset.gcTable=tableId;
+  const headers=[...table.tHead.rows[0].cells];
+  const headerLabels=headers.map(th=>String(th.textContent||'').replace(/\s+/g,' ').trim());
+  const roles=headers.map((th,index)=>{
+   const x=String(headerLabels[index]||'').toLowerCase().replace(/\s+/g,' ').trim();
+   if(/^(actions?|action|view|go to|record details|details action|manage|select|tools|options)$/.test(x))return 'actions';
+   if(/date|period|month|year|time|created|updated|due date|paid on|payment date|sale date|invoice date|enrol?ment date|birth date|registered on|start date|end date/.test(x))return 'date';
+   if(/phone|mobile|telephone|barcode|code|reference|invoice no|receipt no|account no|nrc|national id|\bid\b|email/.test(x))return 'description';
+   if(/amount|balance|positive|negative|net|total|income|expense|fee|cost|price|paid|outstanding|profit|loss|value|revenue|expenditure|discount|tax|commission|rate|percentage|debit|credit|turnover|wage|stipend/.test(x))return 'amount';
+   if(/quantity|qty|count|number of|records|days|stock|units|items|pupils|workers|visits|hours|age|attendance|duration/.test(x))return 'quantity';
+   if(/status|state|type|method|category|class|grade|term/.test(x))return 'status';
+   if(/notes|previous values|new values|narrative|comments|remarks/.test(x))return 'notes';
+   return 'description';
+  });
+  headers.forEach((th,index)=>{
+   th.dataset.gcColRole=roles[index];
+   if(roles[index]==='actions')return;
+   const label=headerLabels[index];
+   if(!th.querySelector('[data-gc-sort-col]')){const button=document.createElement('button');button.type='button';button.className='gc-sort-btn';button.dataset.gcSortCol=String(index);button.setAttribute('aria-label',`Sort by ${label}`);button.append(document.createTextNode(label));const indicator=document.createElement('span');indicator.className='gc-sort-indicator';indicator.setAttribute('aria-hidden','true');indicator.textContent='↕';button.append(indicator);th.textContent='';th.append(button);}
+  });
+  rows.forEach((row,rowIndex)=>{if(!row.hasAttribute('data-gc-original-order'))row.dataset.gcOriginalOrder=String(rowIndex);[...row.cells].forEach((cell,index)=>{cell.dataset.gcColRole=roles[index]||'compact';if(!cell.dataset.label)cell.dataset.label=headerLabels[index]||'Details';});});
+  const tools=document.createElement('div');tools.className='gc-table-tools gc-custom-sort-tools';
+  const controls=document.createElement('div');controls.className='gc-table-sort-controls';
+  const label=document.createElement('label');label.className='gc-table-sort-control';
+  const labelText=document.createElement('span');labelText.textContent='SORT RECORDS';
+  const select=document.createElement('select');select.className='gc-table-sort-select';select.dataset.gcTableSortOption=tableId;select.setAttribute('aria-label','Choose how to sort this table');
+  select.add(new Option('Default order (no sorting)','default'));
+  const groups=[{label:'DATES',roles:['date'],directions:[['descending','Newest first'],['ascending','Oldest first']]},{label:'AMOUNTS AND QUANTITIES',roles:['amount','quantity'],directions:[['descending','Highest to lowest'],['ascending','Lowest to highest']]},{label:'NAMES AND OTHER FIELDS',roles:['description','status','notes','compact'],directions:[['ascending','A–Z'],['descending','Z–A']]}];
+  groups.forEach(group=>{
+   const eligible=headers.map((th,index)=>({th,index})).filter(item=>group.roles.includes(roles[item.index]));
+   if(!eligible.length)return;
+   const optgroup=document.createElement('optgroup');optgroup.label=group.label;
+   eligible.forEach(({th,index})=>group.directions.forEach(([direction,caption])=>{
+    optgroup.append(new Option(`${headerLabels[index]} — ${caption}`,`${index}|${direction}`));
+   }));
+   select.append(optgroup);
+  });
+  label.append(labelText,select);controls.append(label);tools.append(controls);
+  shell.insertBefore(tools,table);
+  table.dataset.gcCustomSortReady='true';
+ }
+ function gcEnhanceCustomTables(root=document.getElementById('app')){
+  root?.querySelectorAll?.('table:not([data-gc-table]):not(.gc-print-table)').forEach(gcEnhanceCustomTable);
+ }
+ gcEnhanceCustomTables();
+ const gcCustomTableObserverRoot=document.getElementById('app');
+ if(gcCustomTableObserverRoot&&window.MutationObserver){
+  const gcCustomTableObserver=new MutationObserver(records=>{
+   for(const record of records)for(const node of [...(record.addedNodes||[])]){
+    if(node.nodeType!==1)continue;
+    if(node.matches?.('table:not([data-gc-table]):not(.gc-print-table)'))gcEnhanceCustomTable(node);
+    const parentTable=node.closest?.('table:not([data-gc-table]):not(.gc-print-table)');
+    if(parentTable)gcEnhanceCustomTable(parentTable);
+    node.querySelectorAll?.('table:not([data-gc-table]):not(.gc-print-table)').forEach(gcEnhanceCustomTable);
+   }
+  });
+  gcCustomTableObserver.observe(gcCustomTableObserverRoot,{childList:true,subtree:true});
+ }
  function gcHandleTableFilterEvent(e){
   const field=e.target instanceof Element?e.target.closest('[data-gc-table-filter]'):null;
   if(field)gcApplyTableFilter(field);
@@ -3108,24 +3250,19 @@ if(!window.gcTableControlsInstalled){
  document.addEventListener('input',gcHandleTableFilterEvent,true);
  document.addEventListener('search',gcHandleTableFilterEvent,true);
  document.addEventListener('change',e=>{
-  const by=e.target instanceof Element?e.target.closest('[data-gc-table-sort-by]'):null;
-  const order=e.target instanceof Element?e.target.closest('[data-gc-table-sort-order]'):null;
-  if(by){
-   const shell=by.closest('.gc-table-shell'),table=shell?.querySelector('table[data-gc-table]'),col=by.value===''?null:Number(by.value),direction=shell?.querySelector('[data-gc-table-sort-order]');
-   if(col===null){if(direction)direction.disabled=true;gcSortTable(table,0,'default');return;}
-   gcUpdateSortOrderOptions(shell,col);if(direction)direction.value='ascending';gcSortTable(table,col,'ascending');
-  }else if(order){
-   const shell=order.closest('.gc-table-shell'),table=shell?.querySelector('table[data-gc-table]'),bySelect=shell?.querySelector('[data-gc-table-sort-by]'),col=bySelect&&bySelect.value!==''?Number(bySelect.value):null;
-   if(col!==null)gcSortTable(table,col,order.value);
-  }
+  const select=e.target instanceof Element?e.target.closest('[data-gc-table-sort-option]'):null;
+  if(!select)return;
+  const shell=select.closest('.gc-table-shell'),table=shell?.querySelector('table[data-gc-table]');
+  if(select.value==='default'){gcSortTable(table,0,'default');return;}
+  const parts=String(select.value).split('|'),col=Number(parts[0]),direction=parts[1];
+  if(Number.isInteger(col)&&(direction==='ascending'||direction==='descending'))gcSortTable(table,col,direction);
  });
  document.addEventListener('click',e=>{
   const button=e.target instanceof Element?e.target.closest('[data-gc-sort-col]'):null;if(!button)return;
   const table=button.closest('table[data-gc-table]');if(!table||!table.tBodies[0])return;
   const col=Number(button.dataset.gcSortCol),th=button.closest('th'),current=th.getAttribute('aria-sort'),direction=current==='ascending'?'descending':'ascending';
-  const shell=table.closest('.gc-table-shell'),bySelect=shell?.querySelector('[data-gc-table-sort-by]'),orderSelect=shell?.querySelector('[data-gc-table-sort-order]');
-  if(bySelect){bySelect.value=String(col);gcUpdateSortOrderOptions(shell,col)}
-  if(orderSelect){orderSelect.disabled=false;orderSelect.value=direction}
+  const shell=table.closest('.gc-table-shell'),sortSelect=shell?.querySelector('[data-gc-table-sort-option]');
+  if(sortSelect)sortSelect.value=`${col}|${direction}`;
   gcSortTable(table,col,direction);
  });
 }
@@ -3278,7 +3415,7 @@ async function loadRecords(){
 }
 /* Safe base hook: the enhanced channel-balance module below supplies the live values. */
 function renderMoneyChannels(){['channelBank','channelCash','channelAirtel','channelMtn'].forEach(id=>{const el=$(id);if(el&&!el.textContent.trim())el.textContent='—'})}
-function render(){const positiveTransactions=total(transactions.filter(t=>!['Rent','Shop','School'].includes(String(t.area||''))),'Income');const rentIncome=rentPayments.reduce((a,r)=>a+Number(r.amount||0),0);const shopIncome=total(transactions,'Income','Shop');const schoolIncome=lunchPayments.filter(r=>String(r.payment_status||'Paid').toLowerCase()==='paid').reduce((a,r)=>a+Number(r.amount||0),0)+testPayments.filter(r=>String(r.payment_status||'Paid').toLowerCase()==='paid').reduce((a,r)=>a+Number(r.amount||0),0)+total(transactions,'Income','School');const positives=positiveTransactions+rentIncome+shopIncome+schoolIncome;const totalTradePayables=payables.reduce((a,p)=>a+payableBalance(p),0);const totalExpenses=total(transactions,'Expense');const totalPayablesPaid=payablePayments.reduce((a,p)=>a+Number(p.amount||0),0);const totalPayroll=payrollRecords.filter(r=>String(r.payment_status||'').toLowerCase()==='paid').reduce((a,r)=>a+Number(r.net_pay||0),0);const negatives=totalExpenses+totalPayablesPaid+totalPayroll;$('income').textContent=money(positives);$('expenses').textContent=money(negatives);$('net').textContent=money(positives-negatives);const monthlyRentEl=$('monthlyRent');if(monthlyRentEl)monthlyRentEl.textContent=money(tenants.reduce((s,t)=>s+Number(t.monthly_rent||0),0));renderMoneyChannels();const recentAll=[...transactions.map(t=>({date:t.date||'',area:t.area||'Other',description:t.description||t.category||'Transaction',type:t.type||'Change',amount:Number(t.amount||0),method:t.method||'',notes:t.notes||''})),...rentPayments.map(r=>({date:r.payment_date||'',area:'Rentals',description:'Rent payment',type:'Income',amount:Number(r.amount||0),method:r.method||'',notes:''})),...lunchPayments.map(r=>({date:r.payment_date||'',area:'School',description:'Lunch payment',type:'Income',amount:Number(r.amount||0),method:r.payment_method||'',notes:''})),...testPayments.map(r=>({date:r.payment_date||'',area:'School',description:'Test payment',type:'Income',amount:Number(r.amount||0),method:r.payment_method||'',notes:''})),...payrollRecords.map(r=>({date:r.pay_period||'',area:'Payroll',description:'Payroll record',type:'Expense',amount:Number(r.net_pay||0),method:r.payment_method||'',notes:r.payment_status||''}))].sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,10);$('recent').innerHTML=tbl(txTable(recentAll,false));const schoolTotal=schoolIncome;const expenseTotal=total(transactions,'Expense');const payrollTotal=totalPayroll;const rentalsTotal=rentIncome;const payablesTotal=totalTradePayables;const shopsTotal=shopIncome;$('areas').innerHTML=[['School',schoolTotal],['Expenses',expenseTotal],['Workers & Payroll',payrollTotal],['Rentals',rentalsTotal],['Trade Payables',payablesTotal],['Shops',shopsTotal]].map(([a,v])=>`<div class="total-area"><span>${a.toUpperCase()}</span><b>${money(v)}</b></div>`).join('');let q=($('search').value||'').toLowerCase();const filtered=transactions.filter(t=>t.type==='Expense'&&(!q||(t.description+' '+t.category+' '+t.area+' '+(t.notes||'')).toLowerCase().includes(q)));$('allTx').innerHTML=tbl(txTable(filtered));const shopNames=['TUCK SHOP','SALOON','GROCERY'];const shopNet={};shopNames.forEach(n=>{const rows=transactions.filter(t=>t.area==='Shop'&&String(t.category||'').toUpperCase().startsWith(n+' |'));shopNet[n]=rows.reduce((sum,t)=>sum+(String(t.type).toLowerCase()==='income'?1:-1)*Number(t.amount||0),0)});$('tuckTotal').textContent=money(shopNet['TUCK SHOP']);$('saloonTotal').textContent=money(shopNet['SALOON']);$('groceryTotal').textContent=money(shopNet['GROCERY']);const shopsNet=shopNet['TUCK SHOP']+shopNet['SALOON']+shopNet['GROCERY'];$('shopsNet').textContent=money(shopsNet);$('shopsBreakdown').textContent=shopNames.map(n=>gcAreaLabel(n)+': '+money(shopNet[n])).join(' · ');$('shopTx').innerHTML=tbl(txTable(transactions.filter(t=>t.area==='Shop'),false));renderRentalTables();renderPayables()}
+function render(){const positiveTransactions=total(transactions.filter(t=>!['Rent','Shop','School'].includes(String(t.area||''))),'Income');const rentIncome=rentPayments.reduce((a,r)=>a+Number(r.amount||0),0);const shopIncome=total(transactions,'Income','Shop');const schoolIncome=lunchPayments.filter(r=>String(r.payment_status||'Paid').toLowerCase()==='paid').reduce((a,r)=>a+Number(r.amount||0),0)+testPayments.filter(r=>String(r.payment_status||'Paid').toLowerCase()==='paid').reduce((a,r)=>a+Number(r.amount||0),0)+total(transactions,'Income','School');const positives=positiveTransactions+rentIncome+shopIncome+schoolIncome;const totalTradePayables=payables.reduce((a,p)=>a+payableBalance(p),0);const totalExpenses=total(transactions,'Expense');const totalPayablesPaid=payablePayments.reduce((a,p)=>a+Number(p.amount||0),0);const totalPayroll=payrollRecords.filter(r=>String(r.payment_status||'').toLowerCase()==='paid').reduce((a,r)=>a+Number(r.net_pay||0),0);const negatives=totalExpenses+totalPayablesPaid+totalPayroll;$('income').textContent=money(positives);$('expenses').textContent=money(negatives);$('net').textContent=money(positives-negatives);const monthlyRentEl=$('monthlyRent');if(monthlyRentEl)monthlyRentEl.textContent=money(tenants.reduce((s,t)=>s+Number(t.monthly_rent||0),0));renderMoneyChannels();const recentAll=[...transactions.map(t=>({date:t.date||'',area:t.area||'Other',description:t.description||t.category||'Transaction',type:t.type||'Change',amount:Number(t.amount||0),method:t.method||'',notes:t.notes||''})),...rentPayments.map(r=>({date:r.payment_date||'',area:'Rentals',description:'Rent payment',type:'Income',amount:Number(r.amount||0),method:r.method||'',notes:''})),...lunchPayments.map(r=>({date:r.payment_date||'',area:'School',description:'Lunch payment',type:'Income',amount:Number(r.amount||0),method:r.payment_method||'',notes:''})),...testPayments.map(r=>({date:r.payment_date||'',area:'School',description:'Test payment',type:'Income',amount:Number(r.amount||0),method:r.payment_method||'',notes:''})),...payrollRecords.map(r=>({date:r.pay_period||'',area:'Payroll',description:'Payroll record',type:'Expense',amount:Number(r.net_pay||0),method:r.payment_method||'',notes:r.payment_status||''}))].sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,10);$('recent').innerHTML=tbl(txTable(recentAll,false));const schoolTotal=schoolIncome;const expenseTotal=total(transactions,'Expense');const payrollTotal=totalPayroll;const rentalsTotal=rentIncome;const payablesTotal=totalTradePayables;const shopsTotal=shopIncome;$('areas').innerHTML=[['School',schoolTotal],['Expenses',expenseTotal],['Workers & Payroll',payrollTotal],['Rentals',rentalsTotal],['Trade Payables',payablesTotal],['Shops',shopsTotal]].map(([a,v])=>`<div class="total-area"><span>${a.toUpperCase()}</span><b>${money(v)}</b></div>`).join('');let q=($('search').value||'').trim();const allExpenseTransactions=transactions.filter(t=>t.type==='Expense');const filtered=allExpenseTransactions.filter(t=>!q||gcSearchMatches([t.description,t.category,t.area,t.notes,t.date,t.method,t.amount,t.type],q));$('allTx').innerHTML=tbl(txTable(filtered));gcSetSearchFeedback('search',q,filtered.length,allExpenseTransactions.length,'transactions');const shopNames=['TUCK SHOP','SALOON','GROCERY'];const shopNet={};shopNames.forEach(n=>{const rows=transactions.filter(t=>t.area==='Shop'&&String(t.category||'').toUpperCase().startsWith(n+' |'));shopNet[n]=rows.reduce((sum,t)=>sum+(String(t.type).toLowerCase()==='income'?1:-1)*Number(t.amount||0),0)});$('tuckTotal').textContent=money(shopNet['TUCK SHOP']);$('saloonTotal').textContent=money(shopNet['SALOON']);$('groceryTotal').textContent=money(shopNet['GROCERY']);const shopsNet=shopNet['TUCK SHOP']+shopNet['SALOON']+shopNet['GROCERY'];$('shopsNet').textContent=money(shopsNet);$('shopsBreakdown').textContent=shopNames.map(n=>gcAreaLabel(n)+': '+money(shopNet[n])).join(' · ');$('shopTx').innerHTML=tbl(txTable(transactions.filter(t=>t.area==='Shop'),false));renderRentalTables();renderPayables()}
 window.delTenant=async id=>{
  if(userRole!=='administrator'){appAlert('Only an administrator can delete a rental unit.');return}
  const unit=tenants.find(t=>String(t.id)===String(id));if(!unit)return;
@@ -3501,7 +3638,7 @@ function renderPayables(){
  $('invoiceSupplier').innerHTML='<option value="">Select supplier</option>'+suppliers.filter(s=>s.is_active!==false).map(s=>`<option value="${s.id}">${esc(supplierDisplayName(s))}</option>`).join('');
  const outstanding=payables.reduce((a,p)=>a+payableBalance(p),0), overdue=payables.filter(p=>p.due_date<today&&payableBalance(p)>0).reduce((a,p)=>a+payableBalance(p),0);
  $('payTotal').textContent=money(payables.reduce((a,p)=>a+Number(p.amount||0),0)+suppliers.reduce((a,s)=>a+Number(s.opening_balance||0),0));$('payOutstanding').textContent=money(outstanding+suppliers.reduce((a,s)=>a+Number(s.opening_balance||0),0));$('payOverdue').textContent=money(overdue);$('payCount').textContent=payables.filter(p=>payableBalance(p)>0).length;const month=today.slice(0,7);$('payPaidMonth').textContent=money(payablePayments.filter(p=>String(p.payment_date||'').slice(0,7)===month).reduce((a,p)=>a+Number(p.amount||0),0));const in7=new Date(Date.now()+7*86400000).toISOString().slice(0,10);$('payDueSoon').textContent=money(payables.filter(p=>p.due_date>=today&&p.due_date<=in7&&payableBalance(p)>0).reduce((a,p)=>a+payableBalance(p),0));
- const q=($('payableSearch').value||'').toLowerCase(),area=$('payableAreaFilter')?.value||'',statusFilter=$('payableStatusFilter')?.value||'';const rows=[['Supplier','Reference','Area','Invoice date','Due date','Payment terms','Amount','Paid','Balance','Status','Action']];const visible=payables.filter(p=>{const sup=suppliers.find(x=>x.id===p.supplier_id),st=payableBalance(p)<=0?'Paid':p.due_date<today?'Overdue':payablePaid(p)>0?'Part-paid':'Unpaid';return (!q||(`${sup?.name||''} ${p.invoice_number} ${p.description}`).toLowerCase().includes(q))&&(!area||(p.business_area||'Administration')===area)&&(!statusFilter||st===statusFilter)});visible.forEach(p=>{const sup=suppliers.find(x=>x.id===p.supplier_id),paid=payablePaid(p),bal=payableBalance(p),status=bal<=0?'Paid':p.due_date<today?'Overdue':paid>0?'Part-paid':'Unpaid';rows.push([esc(sup?.name||'Supplier unavailable'),esc(p.invoice_number||'—'),esc(p.business_area||'Administration'),esc(p.invoice_date),esc(p.due_date),esc((p.repayment_type==='daily'?`${money(p.repayment_amount||0)} daily from ${p.repayment_date||'—'} · ${p.repayment_channel||'MONEY ACCOUNT NOT SET'}`:p.repayment_type==='lump_sum'?`${money(p.repayment_amount||0)} on ${p.repayment_date||'—'}`:'Not set')+(window.gcPayableAccrualText?.(p)||'')),money(p.amount),money(paid),money(bal),`<span class="pill">${status}</span>`,`<button class="soft small" onclick="editPayableInvoice('${p.id}')">Edit invoice</button> ${bal>0?`<button class="primary small" onclick="recordPayablePayment('${p.id}')">Record payment</button> `:''}<button class="soft small" onclick="viewPayablePayments('${p.id}')">Payments</button>`])});$('payableRows').innerHTML=tbl(rows,'No supplier invoices match these filters.');const buckets=[['Current',p=>p.due_date>=today],['1–30 days',p=>p.due_date<today&&Math.floor((Date.parse(today)-Date.parse(p.due_date))/86400000)<=30],['31–60 days',p=>{const d=Math.floor((Date.parse(today)-Date.parse(p.due_date))/86400000);return d>=31&&d<=60}],['61–90 days',p=>{const d=Math.floor((Date.parse(today)-Date.parse(p.due_date))/86400000);return d>=61&&d<=90}],['90+ days',p=>Math.floor((Date.parse(today)-Date.parse(p.due_date))/86400000)>90]];$('payableAgingRows').innerHTML=tbl([['Ageing bucket','Invoices','Outstanding (ZMW)'],...buckets.map(([label,test])=>{const list=payables.filter(p=>payableBalance(p)>0&&test(p));return [label,list.length,money(list.reduce((a,p)=>a+payableBalance(p),0))]})],'No outstanding invoices.');
+ const q=($('payableSearch').value||'').toLowerCase(),area=$('payableAreaFilter')?.value||'',statusFilter=$('payableStatusFilter')?.value||'';const rows=[['Supplier','Reference','Area','Invoice date','Due date','Payment terms','Amount','Paid','Balance','Status','Action']];const visible=payables.filter(p=>{const sup=suppliers.find(x=>x.id===p.supplier_id),st=payableBalance(p)<=0?'Paid':p.due_date<today?'Overdue':payablePaid(p)>0?'Part-paid':'Unpaid';return (!q||gcSearchMatches([sup?.name,sup?.phone,p.invoice_number,p.description,p.business_area,p.invoice_date,p.due_date,p.repayment_type,p.repayment_channel,p.repayment_date,p.repayment_amount,p.amount,p.notes],q))&&(!area||(p.business_area||'Administration')===area)&&(!statusFilter||st===statusFilter)});visible.forEach(p=>{const sup=suppliers.find(x=>x.id===p.supplier_id),paid=payablePaid(p),bal=payableBalance(p),status=bal<=0?'Paid':p.due_date<today?'Overdue':paid>0?'Part-paid':'Unpaid';rows.push([esc(sup?.name||'Supplier unavailable'),esc(p.invoice_number||'—'),esc(p.business_area||'Administration'),esc(p.invoice_date),esc(p.due_date),esc((p.repayment_type==='daily'?`${money(p.repayment_amount||0)} daily from ${p.repayment_date||'—'} · ${p.repayment_channel||'MONEY ACCOUNT NOT SET'}`:p.repayment_type==='lump_sum'?`${money(p.repayment_amount||0)} on ${p.repayment_date||'—'}`:'Not set')+(window.gcPayableAccrualText?.(p)||'')),money(p.amount),money(paid),money(bal),`<span class="pill">${status}</span>`,`<button class="soft small" onclick="editPayableInvoice('${p.id}')">Edit invoice</button> ${bal>0?`<button class="primary small" onclick="recordPayablePayment('${p.id}')">Record payment</button> `:''}<button class="soft small" onclick="viewPayablePayments('${p.id}')">Payments</button>`])});$('payableRows').innerHTML=tbl(rows,'No supplier invoices match these filters.');gcSetSearchFeedback('payableSearch',q,visible.length,payables.length,'invoices');const buckets=[['Current',p=>p.due_date>=today],['1–30 days',p=>p.due_date<today&&Math.floor((Date.parse(today)-Date.parse(p.due_date))/86400000)<=30],['31–60 days',p=>{const d=Math.floor((Date.parse(today)-Date.parse(p.due_date))/86400000);return d>=31&&d<=60}],['61–90 days',p=>{const d=Math.floor((Date.parse(today)-Date.parse(p.due_date))/86400000);return d>=61&&d<=90}],['90+ days',p=>Math.floor((Date.parse(today)-Date.parse(p.due_date))/86400000)>90]];$('payableAgingRows').innerHTML=tbl([['Ageing bucket','Invoices','Outstanding (ZMW)'],...buckets.map(([label,test])=>{const list=payables.filter(p=>payableBalance(p)>0&&test(p));return [label,list.length,money(list.reduce((a,p)=>a+payableBalance(p),0))]})],'No outstanding invoices.');
 }
 window.gcPayablePaymentLocksV98=window.gcPayablePaymentLocksV98||new Set();
 window.recordPayablePayment=async id=>{
@@ -3736,11 +3873,13 @@ function renderPupilArrears(){
  if(yearSel){const old=yearSel.value;const years=[...new Set((gcPupilArrears||[]).map(r=>Number(r.school_year)).filter(y=>Number.isInteger(y)))].sort((a,b)=>b-a);yearSel.innerHTML='<option value="">ALL YEARS</option>'+years.map(y=>`<option value="${y}">${y}</option>`).join('');yearSel.value=years.includes(Number(old))?old:'';}
  const year=yearSel?.value||'',term=termSel?.value||'';
  const rows=[['PUPIL','CLASS','SCHOOL / LEGACY TERM','YEAR','FEES DUE','PAID BY TERM END','ARREARS AT TERM END','TERM CLOSED','ACTION']];
- (gcPupilArrears||[]).filter(r=>(!year||String(r.school_year)===String(year))&&(!term||r.financial_term===term)&&(!search||`${r.pupil_name||''} ${r.class_name||''} ${r.guardian_phone||''}`.toLowerCase().includes(search))).forEach(r=>{
+ const filteredArrears=(gcPupilArrears||[]).filter(r=>(!year||String(r.school_year)===String(year))&&(!term||r.financial_term===term)&&(!search||gcSearchMatches([r.pupil_name,r.class_name,r.guardian_phone,r.financial_term,r.school_year,r.term_end_date,r.fees_due,r.amount_paid,r.arrears_amount],search)));
+ filteredArrears.forEach(r=>{
   const action=userRole==='administrator'?`<button class="danger small" type="button" onclick="window.gcDeletePupilArrears('${String(r.id).replace(/'/g,'&#39;')}')">DELETE</button>`:'—';
   rows.push([esc(r.pupil_name),esc(r.class_name||'—'),esc(gcPupilArrearsTermLabel(r)),String(r.school_year),money(r.fees_due),money(r.amount_paid),`<strong>${money(r.arrears_amount)}</strong>`,esc(r.term_end_date||'—'),action]);
  });
  root.innerHTML=tbl(rows,'No pupils have recorded arrears at the end of a closed school term.');
+ gcSetSearchFeedback('gcPupilArrearsSearch',search,filteredArrears.length,(gcPupilArrears||[]).length,'arrears records');
 }
 window.gcDeletePupilArrears=async function(id){
  if(userRole!=='administrator'){appAlert('Administrator access is required to remove a pupil arrears record.');return}
@@ -3755,7 +3894,7 @@ $('gcCapturePupilArrears')?.addEventListener('click',()=>gcSyncPupilTermArrears(
 $('gcPupilArrearsSearch')?.addEventListener('input',renderPupilArrears);
 $('gcPupilArrearsYear')?.addEventListener('change',renderPupilArrears);
 $('gcPupilArrearsTerm')?.addEventListener('change',renderPupilArrears);
-function renderPupils(){if(!$('pupilRows'))return;const q=($('pupilSearch').value||'').toLowerCase();$('pupilCount').textContent=pupils.length;const classNames=['Baby','Middle','Reception','Grade 1','Grade 2','Grade 3','Grade 4','Grade 5','Grade 6','Grade 7'];$('pupilClassCount').textContent=classNames.filter(c=>pupils.some(p=>String(p.class_name||'').trim().toLowerCase()===c.toLowerCase())).length;document.querySelectorAll('[data-class-count]').forEach(el=>{const cls=el.getAttribute('data-class-count');el.textContent=pupils.filter(p=>String(p.class_name||'').trim().toLowerCase()===cls.toLowerCase()).length});const gradeSel=$('classListGrade');if(gradeSel){const old=gradeSel.value;gradeSel.innerHTML='<option value="">Choose grade for class list</option>'+classNames.map(g=>`<option value="${g}">${g}</option>`).join('');gradeSel.value=classNames.includes(old)?old:'';}renderTransfers();renderGradeFees();const rows=[['Pupil name','Class / grade','Amount paid','Fees due','Balance','Phone number','Requirements received','Pupil type','DATE / SCHOOL TERM / YEAR','Action']];pupils.filter(p=>!transactions.some(t=>String(t.category||'').toLowerCase()==='transfer'&&String(t.description||'').trim().toLowerCase()===String(p.full_name||'').trim().toLowerCase()&&String(t.notes||'').trim().toLowerCase()===String(p.class_name||'').trim().toLowerCase())).filter(p=>!q||`${p.full_name||''} ${p.class_name||''} ${p.guardian_phone||''} ${p.admission_number||''} ${p.guardian_name||''}`.toLowerCase().includes(q)).sort((a,b)=>{const mode=$('pupilSort')?.value||'name-asc';const name=String(a.full_name||'').localeCompare(String(b.full_name||''));const feeFor=p=>Number(gradeFees.find(f=>String(f.grade_name||'').toLowerCase()===String(p.class_name||'').toLowerCase())?.fee_amount||0);const bal=p=>Math.max(0,feeFor(p)-Number(p.amount_paid||0));const date=p=>String(p.enrollment_date||p.created_at||'');if(mode==='name-desc')return -name;if(mode==='class-asc')return String(a.class_name||'').localeCompare(String(b.class_name||''))||name;if(mode==='balance-desc')return bal(b)-bal(a)||name;if(mode==='paid-desc')return Number(b.amount_paid||0)-Number(a.amount_paid||0)||name;if(mode==='date-desc')return date(b).localeCompare(date(a));if(mode==='date-asc')return date(a).localeCompare(date(b));return name}).forEach(p=>{const lunch=lunchPayments.filter(r=>String(r.pupil_id)===String(p.id)&&String(r.payment_status||'Paid').toLowerCase()==='paid').reduce((sum,r)=>sum+Number(r.amount||0),0);const tests=testPayments.filter(r=>String(r.pupil_id)===String(p.id)&&String(r.payment_status||'Paid').toLowerCase()==='paid').reduce((sum,r)=>sum+Number(r.amount||0),0);const checks=Array.isArray(p.requirements_checklist)?p.requirements_checklist:[];const fee=Number(gradeFees.find(f=>String(f.grade_name||'').toLowerCase()===String(p.class_name||'').toLowerCase())?.fee_amount||0);const paid=Number(p.amount_paid||0);const balance=Math.max(0,fee-paid);const isNew=['NEW','NEWCOMER'].includes(String(p.pupil_type||'').toUpperCase());const complete=isNew&&newcomerRequirements.every(name=>checks.includes(name));const reqStatus=isNew?(complete?'<span style="color:#137b56;font-weight:900;font-size:18px" title="All requirements received">✓</span>':'<span style="color:#b93838;font-weight:900;font-size:18px" title="Requirements incomplete">✗</span>'):'—';rows.push([esc(p.full_name),esc(p.class_name||''),`<input data-pupil-paid="${p.id}" type="number" min="0" step="0.01" value="${paid}" style="width:100px">`,money(fee),money(balance),esc(p.guardian_phone||''),reqStatus,`<select data-pupil-type="${p.id}" style="width:100%;min-width:0;max-width:100%"><option ${!['NEW','NEWCOMER'].includes(p.pupil_type)?'selected':''}>NOT NEW</option><option ${['NEW','NEWCOMER'].includes(p.pupil_type)?'selected':''}>NEW</option></select>`,esc(String(p.enrollment_date||p.created_at||'').slice(0,10)+' / '+gcSchoolTermDisplay(p.term)+' / '+(p.school_year||'')),`<button class="soft small pupil-edit-button" type="button" title="Edit pupil profile" aria-label="Edit pupil profile" onclick="event.preventDefault();event.stopPropagation();window.editPupil('${p.id}')"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></button> <button class="pupil-delete-x" type="button" title="Delete pupil" aria-label="Delete pupil" onclick="deletePupil('${p.id}')">×</button>`])});$('pupilRows').innerHTML=tbl(rows,'No pupils match your search.');if(window.gcApplyPupilRegisterViewport)window.gcApplyPupilRegisterViewport();}
+function renderPupils(){if(!$('pupilRows'))return;const q=($('pupilSearch').value||'').trim();$('pupilCount').textContent=pupils.length;const classNames=['Baby','Middle','Reception','Grade 1','Grade 2','Grade 3','Grade 4','Grade 5','Grade 6','Grade 7'];$('pupilClassCount').textContent=classNames.filter(c=>pupils.some(p=>String(p.class_name||'').trim().toLowerCase()===c.toLowerCase())).length;document.querySelectorAll('[data-class-count]').forEach(el=>{const cls=el.getAttribute('data-class-count');el.textContent=pupils.filter(p=>String(p.class_name||'').trim().toLowerCase()===cls.toLowerCase()).length});const gradeSel=$('classListGrade');if(gradeSel){const old=gradeSel.value;gradeSel.innerHTML='<option value="">Choose grade for class list</option>'+classNames.map(g=>`<option value="${g}">${g}</option>`).join('');gradeSel.value=classNames.includes(old)?old:'';}renderTransfers();renderGradeFees();const rows=[['Pupil name','Class / grade','Amount paid','Fees due','Balance','Phone number','Requirements received','Pupil type','DATE / SCHOOL TERM / YEAR','Action']];pupils.filter(p=>!transactions.some(t=>String(t.category||'').toLowerCase()==='transfer'&&String(t.description||'').trim().toLowerCase()===String(p.full_name||'').trim().toLowerCase()&&String(t.notes||'').trim().toLowerCase()===String(p.class_name||'').trim().toLowerCase())).filter(p=>!q||gcSearchMatches([p.full_name,p.class_name,p.guardian_phone,p.admission_number,p.guardian_name,p.guardian_email,p.home_address,p.emergency_contact_phone,p.date_of_birth,p.pupil_type,p.school_year,p.term],q)).sort((a,b)=>{const mode=$('pupilSort')?.value||'name-asc';const name=String(a.full_name||'').localeCompare(String(b.full_name||''));const feeFor=p=>Number(gradeFees.find(f=>String(f.grade_name||'').toLowerCase()===String(p.class_name||'').toLowerCase())?.fee_amount||0);const bal=p=>Math.max(0,feeFor(p)-Number(p.amount_paid||0));const date=p=>String(p.enrollment_date||p.created_at||'');if(mode==='name-desc')return -name;if(mode==='class-asc')return String(a.class_name||'').localeCompare(String(b.class_name||''))||name;if(mode==='balance-desc')return bal(b)-bal(a)||name;if(mode==='paid-desc')return Number(b.amount_paid||0)-Number(a.amount_paid||0)||name;if(mode==='date-desc')return date(b).localeCompare(date(a));if(mode==='date-asc')return date(a).localeCompare(date(b));return name}).forEach(p=>{const lunch=lunchPayments.filter(r=>String(r.pupil_id)===String(p.id)&&String(r.payment_status||'Paid').toLowerCase()==='paid').reduce((sum,r)=>sum+Number(r.amount||0),0);const tests=testPayments.filter(r=>String(r.pupil_id)===String(p.id)&&String(r.payment_status||'Paid').toLowerCase()==='paid').reduce((sum,r)=>sum+Number(r.amount||0),0);const checks=Array.isArray(p.requirements_checklist)?p.requirements_checklist:[];const fee=Number(gradeFees.find(f=>String(f.grade_name||'').toLowerCase()===String(p.class_name||'').toLowerCase())?.fee_amount||0);const paid=Number(p.amount_paid||0);const balance=Math.max(0,fee-paid);const isNew=['NEW','NEWCOMER'].includes(String(p.pupil_type||'').toUpperCase());const complete=isNew&&newcomerRequirements.every(name=>checks.includes(name));const reqStatus=isNew?(complete?'<span style="color:#137b56;font-weight:900;font-size:18px" title="All requirements received">✓</span>':'<span style="color:#b93838;font-weight:900;font-size:18px" title="Requirements incomplete">✗</span>'):'—';rows.push([esc(p.full_name),esc(p.class_name||''),`<input data-pupil-paid="${p.id}" type="number" min="0" step="0.01" value="${paid}" style="width:100px">`,money(fee),money(balance),esc(p.guardian_phone||''),reqStatus,`<select data-pupil-type="${p.id}" style="width:100%;min-width:0;max-width:100%"><option ${!['NEW','NEWCOMER'].includes(p.pupil_type)?'selected':''}>NOT NEW</option><option ${['NEW','NEWCOMER'].includes(p.pupil_type)?'selected':''}>NEW</option></select>`,esc(String(p.enrollment_date||p.created_at||'').slice(0,10)+' / '+gcSchoolTermDisplay(p.term)+' / '+(p.school_year||'')),`<button class="soft small pupil-edit-button" type="button" title="Edit pupil profile" aria-label="Edit pupil profile" onclick="event.preventDefault();event.stopPropagation();window.editPupil('${p.id}')"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></button> <button class="pupil-delete-x" type="button" title="Delete pupil" aria-label="Delete pupil" onclick="deletePupil('${p.id}')">×</button>`])});$('pupilRows').innerHTML=tbl(rows,'No pupils match your search.');gcSetSearchFeedback('pupilSearch',q,Math.max(0,rows.length-1),pupils.length,'pupils');if(window.gcApplyPupilRegisterViewport)window.gcApplyPupilRegisterViewport();}
 $('pupilRows').addEventListener('change',async e=>{const typeId=e.target.dataset.pupilType,reqId=e.target.dataset.pupilReq,paidId=e.target.dataset.pupilPaid;if(paidId){const input=e.target;if(input.dataset.saving==='true')return;input.dataset.saving='true';input.disabled=true;try{const amount=Number(input.value),amountCents=Math.round((amount+Number.EPSILON)*100);if(!Number.isFinite(amount)||amountCents<0||Math.abs(amount*100-amountCents)>1e-7){appAlert('Enter a non-negative amount to two decimal places.');return}const {data,error}=await sb.from('pupils').update({amount_paid:amountCents/100}).eq('id',paidId).eq('user_id',user.id).select('id').maybeSingle();if(error)throw error;if(!data?.id)throw new Error('No pupil payment total was updated. Refresh the pupil register and check your permissions.');try{await loadRecords();toast('Pupil payment total updated')}catch(refreshError){appAlert('Pupil payment total was updated, but the register did not refresh. Refresh the page. '+(refreshError?.message||''))}}catch(error){appAlert('Pupil payment total could not be updated: '+(error?.message||String(error)))}finally{input.dataset.saving='false';input.disabled=false}}else if(typeId){const {error}=await sb.from('pupils').update({pupil_type:e.target.value,requirements_checklist:[]}).eq('id',typeId).eq('user_id',user.id);if(error){appAlert('Pupil type could not be updated: '+error.message);return}await loadRecords();toast('Pupil type updated')}else if(reqId!==undefined){const pupil=pupils.find(p=>String(p.id)===String(reqId));if(!pupil)return;let checks=Array.isArray(pupil.requirements_checklist)?[...pupil.requirements_checklist]:[];const name=newcomerRequirements[Number(e.target.dataset.reqIndex)];checks=e.target.checked?[...new Set([...checks,name])]:checks.filter(x=>x!==name);const {error}=await sb.from('pupils').update({requirements_checklist:checks}).eq('id',reqId).eq('user_id',user.id);if(error){appAlert('Requirement could not be updated: '+error.message);return}pupil.requirements_checklist=checks;toast('Requirement updated')}});
 window.editPupil=function(id){const p=pupils.find(x=>String(x.id)===String(id));if(!p)return;editingPupilId=p.id;const set=(id,v)=>{const el=$(id);if(el)el.value=v??''};set('pupilName',p.full_name);set('pupilClass',p.class_name);set('guardianPhone',p.guardian_phone);set('pupilAmountPaid',p.amount_paid??0);set('pupilPaymentStatus',p.payment_status||'Paid');set('pupilPaymentMethod',p.payment_method||'Cash');set('pupilEnrollmentDate',p.enrollment_date||'');set('pupilTerm',p.term||'');set('pupilYear',p.school_year||new Date().getFullYear());set('pupilType',p.pupil_type||'NOT NEW');set('pupilDob',p.date_of_birth);set('pupilGuardianName',p.guardian_name);set('pupilAddress',p.home_address);set('pupilEmergencyPhone',p.emergency_contact_phone);set('pupilWelfareNotes',p.welfare_notes);document.querySelectorAll('.new-pupil-requirement').forEach(c=>c.checked=(p.requirements_checklist||[]).includes(c.value));$('newPupilRequirementsWrap').hidden=p.pupil_type!=='NEW';$('pupilSaveBtn').textContent='UPDATE PUPIL';const formPanel=$('pupilForm')?.closest('.pupil-form-panel');if(formPanel){formPanel.hidden=false;formPanel.style.display='block'}$('pupilForm')?.scrollIntoView({behavior:'smooth',block:'start'});$('pupilName')?.focus({preventScroll:true});};
 $('pupilForm').addEventListener('submit',async e=>{
@@ -4051,10 +4190,10 @@ button:disabled{opacity:.58;cursor:not-allowed}
  const $=id=>document.getElementById(id);
  const escv=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const dateOk=(d,from,to)=>(!from||String(d||'')>=from)&&(!to||String(d||'')<=to);
- const rowsFor=()=>{const q=($('gcReportSearch')?.value||'').trim().toLowerCase(),area=$('gcReportArea')?.value||'',kind=$('gcReportType')?.value||'',from=$('from')?.value||'',to=$('to')?.value||'';return (typeof transactions!=='undefined'&&Array.isArray(transactions)?transactions:[]).filter(t=>dateOk(t.date,from,to)&&(!area||t.area===area)&&(!kind||String(t.type).toLowerCase()===kind.toLowerCase())&&(!q||[t.description,t.category,t.notes,t.area,t.type,t.method,t.date].some(v=>String(v||'').toLowerCase().includes(q))))};
+ const rowsFor=()=>{const q=($('gcReportSearch')?.value||'').trim(),area=$('gcReportArea')?.value||'',kind=$('gcReportType')?.value||'',from=$('from')?.value||'',to=$('to')?.value||'';return (typeof transactions!=='undefined'&&Array.isArray(transactions)?transactions:[]).filter(t=>dateOk(t.date,from,to)&&(!area||t.area===area)&&(!kind||String(t.type).toLowerCase()===kind.toLowerCase())&&(!q||gcSearchMatches([t.description,t.category,t.notes,t.area,t.type,t.method,t.date,t.amount],q)))};
  const csvCell=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
  function download(name,rows){const csv=rows.map(r=>r.map(csvCell).join(',')).join('\r\n'),a=document.createElement('a'),u=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
- function render(){if(!$('gcReportDetailRows'))return;const companyRows=Array.isArray(window.gcCompanyMovements)?window.gcCompanyMovements:[];const fromCompany=$('from')?.value||'',toCompany=$('to')?.value||'';const companyPeriod=companyRows.filter(r=>dateOk(r.date,fromCompany,toCompany));const companyPos=companyPeriod.filter(r=>String(r.type).toLowerCase()==='income').reduce((a,r)=>a+Number(r.amount||0),0),companyNeg=companyPeriod.filter(r=>String(r.type).toLowerCase()==='expense').reduce((a,r)=>a+Number(r.amount||0),0);if($('gcCompanyReportPositives'))$('gcCompanyReportPositives').textContent=money(companyPos);if($('gcCompanyReportNegatives'))$('gcCompanyReportNegatives').textContent=money(companyNeg);if($('gcCompanyReportNet'))$('gcCompanyReportNet').textContent=money(companyPos-companyNeg);const rows=rowsFor();const inc=rows.filter(t=>String(t.type).toLowerCase()==='income').reduce((a,t)=>a+Number(t.amount||0),0),out=rows.filter(t=>String(t.type).toLowerCase()==='expense').reduce((a,t)=>a+Number(t.amount||0),0);$('gcReportDetailCount').textContent=rows.length;$('gcReportDetailIncome').textContent=money(inc);$('gcReportDetailExpenses').textContent=money(out);$('gcReportDetailNet').textContent=money(inc-out);$('gcReportDetailRows').innerHTML=typeof tbl==='function'?tbl([['Date','Area','Category','Description','Type','Amount','Method'],...rows.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(t=>[escv(t.date),escv(t.area),escv(t.category||''),escv(t.description||''),escv(t.type),money(t.amount),escv(t.method||'')])],'No transactions match these filters.'):'';
+ function render(){if(!$('gcReportDetailRows'))return;const companyRows=Array.isArray(window.gcCompanyMovements)?window.gcCompanyMovements:[];const fromCompany=$('from')?.value||'',toCompany=$('to')?.value||'';const companyPeriod=companyRows.filter(r=>dateOk(r.date,fromCompany,toCompany));const companyPos=companyPeriod.filter(r=>String(r.type).toLowerCase()==='income').reduce((a,r)=>a+Number(r.amount||0),0),companyNeg=companyPeriod.filter(r=>String(r.type).toLowerCase()==='expense').reduce((a,r)=>a+Number(r.amount||0),0);if($('gcCompanyReportPositives'))$('gcCompanyReportPositives').textContent=money(companyPos);if($('gcCompanyReportNegatives'))$('gcCompanyReportNegatives').textContent=money(companyNeg);if($('gcCompanyReportNet'))$('gcCompanyReportNet').textContent=money(companyPos-companyNeg);const rows=rowsFor();const reportTotal=(typeof transactions!=='undefined'&&Array.isArray(transactions)?transactions:[]).filter(t=>dateOk(t.date,$('from')?.value||'',$('to')?.value||'')&&(!$('gcReportArea')?.value||t.area===$('gcReportArea').value)&&(!$('gcReportType')?.value||String(t.type).toLowerCase()===$('gcReportType').value.toLowerCase())).length;gcSetSearchFeedback('gcReportSearch',$('gcReportSearch')?.value||'',rows.length,reportTotal,'transactions');const inc=rows.filter(t=>String(t.type).toLowerCase()==='income').reduce((a,t)=>a+Number(t.amount||0),0),out=rows.filter(t=>String(t.type).toLowerCase()==='expense').reduce((a,t)=>a+Number(t.amount||0),0);$('gcReportDetailCount').textContent=rows.length;$('gcReportDetailIncome').textContent=money(inc);$('gcReportDetailExpenses').textContent=money(out);$('gcReportDetailNet').textContent=money(inc-out);$('gcReportDetailRows').innerHTML=typeof tbl==='function'?tbl([['Date','Area','Category','Description','Type','Amount','Method'],...rows.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(t=>[escv(t.date),escv(t.area),escv(t.category||''),escv(t.description||''),escv(t.type),money(t.amount),escv(t.method||'')])],'No transactions match these filters.'):'';
  const categories={};rows.filter(t=>String(t.type).toLowerCase()==='expense').forEach(t=>{const k=t.category||t.area||'Uncategorised';categories[k]=(categories[k]||0)+Number(t.amount||0)});const catRows=Object.entries(categories).sort((a,b)=>b[1]-a[1]);$('gcReportCategoryRows').innerHTML=typeof tbl==='function'?tbl([['Expense category','Total'],...catRows.map(([k,v])=>[escv(k),money(v)])],'No expenses in this period.'):'';
  }
  function mount(){const page=$('page-reports');if(!page||$('gcReportTools'))return;const panel=document.createElement('section');panel.className='gc-report-tools';panel.id='gcReportTools';panel.innerHTML=`<h3>Company transaction analysis</h3><p class="hint">Filter company transactions, inspect category totals and export the underlying records. The company totals above include receipts and payments from all connected sections. The filtered detail below shows ordinary transaction records only.</p><div class="gc-report-filters"><div><label for="gcReportSearch">Search records</label><input id="gcReportSearch" placeholder="Description, category, reference…"></div><div><label for="gcReportArea">Business area</label><select id="gcReportArea"><option value="">All areas</option><option>School</option><option>Shop</option><option>Rentals</option><option>Company</option></select></div><div><label for="gcReportType">Transaction type</label><select id="gcReportType"><option value="">Income and expenses</option><option value="Income">Income</option><option value="Expense">Expense</option></select></div><div><label>Matching records</label><div class="statvalue" id="gcReportDetailCount">0</div></div></div><div class="cards" style="margin-top:12px"><div class="card"><div class="statlabel">FILTERED INCOME</div><div class="statvalue" id="gcReportDetailIncome">K0.00</div></div><div class="card"><div class="statlabel">FILTERED EXPENSES</div><div class="statvalue" id="gcReportDetailExpenses">K0.00</div></div><div class="card"><div class="statlabel">FILTERED NET</div><div class="statvalue" id="gcReportDetailNet">K0.00</div></div></div><div class="gc-report-actions"><button type="button" class="primary" id="gcReportExport">Export filtered CSV</button><button type="button" class="soft" id="gcReportPrint">Print reports</button><button type="button" class="soft" id="gcReportReset">Clear filters</button></div><div class="gc-report-breakdown"><div class="panel"><h3>Expense category breakdown</h3><div class="tablewrap" id="gcReportCategoryRows"></div></div><div class="panel"><h3>Filtered transaction details</h3><div class="tablewrap" id="gcReportDetailRows"></div></div></div>`;
@@ -4092,8 +4231,8 @@ button:disabled{opacity:.58;cursor:not-allowed}
  $('gcPettyForm').onsubmit=async e=>{e.preventDefault();const {error}=await sb.from('gc_petty_cash').insert({user_id:user.id,entry_date:$('gcPettyDate').value,entry_type:$('gcPettyType').value,business_area:$('gcPettyArea').value,description:$('gcPettyDescription').value.trim(),amount:Number($('gcPettyAmount').value),reference:$('gcPettyReference').value.trim()||null});if(error)return appAlert('Could not save petty cash entry. Apply migration first. '+error.message);e.target.reset();$('gcPettyDate').value=today();await refresh();toast('Petty cash entry saved')};
  $('gcBudgetForm').onsubmit=async e=>{e.preventDefault();const payload={user_id:user.id,business_area:$('gcBudgetArea').value,category:$('gcBudgetCategory').value,period_month:$('gcBudgetMonth').value+'-01',budget_amount:Number($('gcBudgetAmount').value)};const {error}=await sb.from('gc_expense_budgets').upsert(payload,{onConflict:'user_id,business_area,category,period_month'});if(error)return appAlert('Could not save budget. Apply migration first. '+error.message);await refresh();toast('Department budget saved')};
  $('gcExpenseRefresh').onclick=refresh;$('gcExpGoPayables').onclick=()=>window.page('payables');$('gcExpGoPayroll').onclick=()=>window.page('payroll');['gcExpSearch','gcExpFilterArea','gcExpFilterStatus'].forEach(id=>$(id).addEventListener(id==='gcExpSearch'?'input':'change',renderRows));$('gcExpExport').onclick=()=>{const data=filteredRows();csv('grateful-collective-expenses.csv',['Date','Business area','Category','Description','Amount','Supplier','Invoice reference','Method','Due date','Status','Notes'],data.map(r=>[r.expense_date,gcAreaLabel(r.business_area),r.category,r.description,r.amount,r.supplier,r.invoice_reference,r.payment_method,r.due_date,r.status,r.notes]))};$('gcExpPrint').onclick=()=>window.print();$('gcExpReportRun').onclick=renderReport;
- function filteredRows(){const q=($('gcExpSearch')?.value||'').toLowerCase(),a=$('gcExpFilterArea')?.value||'',st=$('gcExpFilterStatus')?.value||'';return rows.filter(r=>(!q||[r.description,r.supplier,r.invoice_reference,r.category,r.notes].some(v=>String(v||'').toLowerCase().includes(q)))&&(!a||r.business_area===a)&&(!st||r.status===st))}
- function renderRows(){if(!$('gcExpRows'))return;const data=filteredRows();$('gcExpRows').innerHTML=tbl([['Date','Area / category','Description / supplier','Amount','Due date','Status','Receipt','Action'],...data.map(r=>{const att=r.attachment_path?`<button class="soft small" onclick="gcExpenseOpenFile('${r.id}')">View file</button>`:'—';let actions='—';if(userRole==='administrator'){actions=r.status==='Pending'?`<button class="primary small" onclick="gcExpenseStatus('${r.id}','Approved')">Approve</button> <button class="soft small" onclick="gcExpenseStatus('${r.id}','Rejected')">Reject</button>`:r.status==='Approved'?`<button class="soft small" onclick="gcExpenseStatus('${r.id}','Paid')">Mark paid</button>`:'—'}return [esc(r.expense_date),esc(r.business_area)+'<div class="gc-exp-note">'+esc(r.category)+'</div>',esc(r.description)+'<div class="gc-exp-note">'+esc(r.supplier||'')+(r.invoice_reference?' · Ref '+esc(r.invoice_reference):'')+'</div>',safeMoney(r.amount),esc(r.due_date||'—'),`<span class="gc-status ${esc(r.status)}">${esc(r.status)}</span>`,att,actions]})],'No expenses match your filters.')}
+ function filteredRows(){const q=($('gcExpSearch')?.value||'').trim(),a=$('gcExpFilterArea')?.value||'',st=$('gcExpFilterStatus')?.value||'';return rows.filter(r=>(!q||gcSearchMatches([r.expense_date,r.business_area,r.description,r.supplier,r.invoice_reference,r.category,r.notes,r.payment_method,r.due_date,r.amount,r.status],q))&&(!a||r.business_area===a)&&(!st||r.status===st))}
+ function renderRows(){if(!$('gcExpRows'))return;const data=filteredRows();gcSetSearchFeedback('gcExpSearch',$('gcExpSearch')?.value||'',data.length,rows.length,'expenses');$('gcExpRows').innerHTML=tbl([['Date','Area / category','Description / supplier','Amount','Due date','Status','Receipt','Action'],...data.map(r=>{const att=r.attachment_path?`<button class="soft small" onclick="gcExpenseOpenFile('${r.id}')">View file</button>`:'—';let actions='—';if(userRole==='administrator'){actions=r.status==='Pending'?`<button class="primary small" onclick="gcExpenseStatus('${r.id}','Approved')">Approve</button> <button class="soft small" onclick="gcExpenseStatus('${r.id}','Rejected')">Reject</button>`:r.status==='Approved'?`<button class="soft small" onclick="gcExpenseStatus('${r.id}','Paid')">Mark paid</button>`:'—'}return [esc(r.expense_date),esc(r.business_area)+'<div class="gc-exp-note">'+esc(r.category)+'</div>',esc(r.description)+'<div class="gc-exp-note">'+esc(r.supplier||'')+(r.invoice_reference?' · Ref '+esc(r.invoice_reference):'')+'</div>',safeMoney(r.amount),esc(r.due_date||'—'),`<span class="gc-status ${esc(r.status)}">${esc(r.status)}</span>`,att,actions]})],'No expenses match your filters.')}
  function render(){if(!rows)return;const ym=today().slice(0,7),monthRows=rows.filter(r=>(r.expense_date||'').slice(0,7)===ym&&['Approved','Paid'].includes(r.status));$('gcExpMonth').textContent=safeMoney(monthRows.reduce((s,r)=>s+Number(r.amount),0));$('gcExpPending').textContent=safeMoney(rows.filter(r=>r.status==='Pending').reduce((s,r)=>s+Number(r.amount),0));$('gcExpOverdue').textContent=safeMoney(rows.filter(r=>r.status!=='Paid'&&r.due_date&&r.due_date<today()).reduce((s,r)=>s+Number(r.amount),0));$('gcExpPaid').textContent=safeMoney(rows.filter(r=>r.status==='Paid'&&String(r.paid_at||'').slice(0,7)===ym).reduce((s,r)=>s+Number(r.amount),0));renderRows();$('gcRecRows').innerHTML=tbl([['Next due','Area','Description','Amount','Frequency','Status'],...recurring.map(r=>[esc(r.next_due_date),esc(r.business_area),esc(r.description),safeMoney(r.amount),esc(r.frequency),r.active?'Active':'Inactive'])],'No recurring templates.');const sign=r=>r.entry_type==='Expense'?-1:1;const balance=petty.reduce((s,r)=>s+sign(r)*Number(r.amount),0);$('gcPettyBalance').textContent=safeMoney(balance);$('gcPettyRows').innerHTML=tbl([['Date','Type','Area','Description','Amount','Balance effect','Reference'],...petty.map(r=>[esc(r.entry_date),esc(r.entry_type),esc(r.business_area),esc(r.description),safeMoney(r.amount),(sign(r)<0?'−':' +')+safeMoney(r.amount),esc(r.reference||'')])],'No petty cash entries yet.');$('gcBudgetRows').innerHTML=tbl([['Month','Area','Category','Budget','Actual approved','Remaining','Status'],...budgets.map(b=>{const start=String(b.period_month).slice(0,7),actual=rows.filter(r=>(r.expense_date||'').slice(0,7)===start&&['Approved','Paid'].includes(r.status)&&r.business_area===b.business_area&&(b.category==='All categories'||r.category===b.category)).reduce((s,r)=>s+Number(r.amount),0),remaining=Number(b.budget_amount)-actual;return [start,esc(b.business_area),esc(b.category),safeMoney(b.budget_amount),safeMoney(actual),safeMoney(remaining),remaining<0?'<span class="gc-status Rejected">Over budget</span>':'<span class="gc-status Approved">Within budget</span>']})],'No budgets set.');renderReport()}
  function renderReport(){if(!$('gcExpReportRows'))return;const from=$('gcExpFrom').value||'0000-01-01',to=$('gcExpTo').value||'9999-12-31',area=$('gcExpReportArea').value;const data=rows.filter(r=>r.expense_date>=from&&r.expense_date<=to&&(!area||r.business_area===area)&&['Approved','Paid'].includes(r.status));$('gcExpReportTotal').textContent=safeMoney(data.reduce((s,r)=>s+Number(r.amount),0));$('gcExpReportCount').textContent=String(data.length);$('gcExpReportRows').innerHTML=tbl([['Date','Area','Category','Description','Supplier','Amount','Status'],...data.map(r=>[esc(r.expense_date),esc(r.business_area),esc(r.category),esc(r.description),esc(r.supplier||''),safeMoney(r.amount),esc(r.status)])],'No approved expenses in this period.')}
  window.gcExpenseOpenFile=async id=>{const r=rows.find(x=>String(x.id)===String(id));if(!r?.attachment_path)return appAlert('No attachment is available for this expense.');const popup=window.open('about:blank','_blank');if(!popup)return appAlert('Your browser blocked the attachment window. Allow pop-ups for this website and try again.');try{const {data,error}=await sb.storage.from('gc-expense-attachments').createSignedUrl(r.attachment_path,60);if(error||!data?.signedUrl)throw error||new Error('A secure attachment link could not be created.');popup.location.href=data.signedUrl}catch(error){try{popup.close()}catch(_){}appAlert('Could not open attachment: '+(error?.message||String(error)))}};
@@ -4146,7 +4285,7 @@ window.gcAskDuplicatePaymentV107=async function(table,filters,label){
  }
  return {proceed:true,beforeCount:count};
 };
-function renderLunch(){if(!$('lunchRows'))return;const q=($('lunchSearch').value||'').toLowerCase(),status=$('lunchStatusFilter').value;$('lunchCount').textContent=lunchPayments.length;$('lunchTotal').textContent=money(lunchPayments.filter(r=>String(r.payment_status||'Paid').toLowerCase()==='paid').reduce((sum,r)=>sum+Number(r.amount||0),0));$('lunchPaidCount').textContent=lunchPayments.filter(r=>String(r.payment_status||'Paid').toLowerCase()==='paid').length;$('lunchPupil').innerHTML='<option value="">Select pupil</option>'+pupils.map(p=>`<option value="${p.id}">${esc(p.full_name)}${p.class_name?' — '+esc(p.class_name):''}</option>`).join('');const rows=[['Date','Pupil','Class','Category','Amount (ZMW)','Method / reference','Notes','Status','Action']];lunchPayments.filter(r=>{const p=pupils.find(x=>String(x.id)===String(r.pupil_id));return (!q||(`${p?.full_name||'Pupil'} ${r.payment_date||''}`).toLowerCase().includes(q))&&(!status||String(r.payment_status||'Paid')===status)}).forEach(r=>{const p=pupils.find(x=>String(x.id)===String(r.pupil_id));const periodMatch=String(r.notes||'').match(/Category: (Per day|Per week|Per month)/);rows.push([esc(r.payment_date||''),esc(p?.full_name||`Pupil #${r.pupil_id}`),esc(p?.class_name||''),esc(periodMatch?.[1]||'Per day'),money(r.amount),esc(r.payment_method||''),esc(String(r.notes||'').replace(/Category: (Per day|Per week|Per month)\s*\|?\s*/,'').trim()),esc(r.payment_status||'Paid'),userRole==='administrator'?`<button type="button" class="danger small" onclick="gcDeletePaymentRecord('lunch_payments','${String(r.id).replace(/'/g,'&#39;')}')">Delete</button>`:'—'])});$('lunchRows').innerHTML=tbl(rows,'No lunch payments match your search.');if($('lunchTodayDate'))$('lunchTodayDate').textContent=today;const shownDate=$('lunchTodayDate')?.dataset.date||today;const todays=lunchPayments.filter(r=>String(r.payment_date||'')===shownDate&&String(r.payment_status||'Paid').toLowerCase()==='paid');$('lunchTodayRows').innerHTML=tbl([['PUPIL','GRADE','AMOUNT','METHOD'],...todays.map(r=>{const p=pupils.find(x=>String(x.id)===String(r.pupil_id));return [esc(p?.full_name||'Pupil'),esc(p?.class_name||''),money(r.amount),esc(r.payment_method||'') ]})],'No pupils have paid for lunch today.')}
+function renderLunch(){if(!$('lunchRows'))return;const q=($('lunchSearch').value||'').trim(),status=$('lunchStatusFilter').value;$('lunchCount').textContent=lunchPayments.length;$('lunchTotal').textContent=money(lunchPayments.filter(r=>String(r.payment_status||'Paid').toLowerCase()==='paid').reduce((sum,r)=>sum+Number(r.amount||0),0));$('lunchPaidCount').textContent=lunchPayments.filter(r=>String(r.payment_status||'Paid').toLowerCase()==='paid').length;$('lunchPupil').innerHTML='<option value="">Select pupil</option>'+pupils.map(p=>`<option value="${p.id}">${esc(p.full_name)}${p.class_name?' — '+esc(p.class_name):''}</option>`).join('');const rows=[['Date','Pupil','Class','Category','Amount (ZMW)','Method / reference','Notes','Status','Action']];lunchPayments.filter(r=>{const p=pupils.find(x=>String(x.id)===String(r.pupil_id));return (!q||gcSearchMatches([p?.full_name,p?.class_name,p?.guardian_phone,p?.admission_number,r.payment_date,r.payment_method,r.amount,r.payment_status,r.notes],q))&&(!status||String(r.payment_status||'Paid')===status)}).forEach(r=>{const p=pupils.find(x=>String(x.id)===String(r.pupil_id));const periodMatch=String(r.notes||'').match(/Category: (Per day|Per week|Per month)/);rows.push([esc(r.payment_date||''),esc(p?.full_name||`Pupil #${r.pupil_id}`),esc(p?.class_name||''),esc(periodMatch?.[1]||'Per day'),money(r.amount),esc(r.payment_method||''),esc(String(r.notes||'').replace(/Category: (Per day|Per week|Per month)\s*\|?\s*/,'').trim()),esc(r.payment_status||'Paid'),userRole==='administrator'?`<button type="button" class="danger small" onclick="gcDeletePaymentRecord('lunch_payments','${String(r.id).replace(/'/g,'&#39;')}')">Delete</button>`:'—'])});$('lunchRows').innerHTML=tbl(rows,'No lunch payments match your search.');gcSetSearchFeedback('lunchSearch',q,Math.max(0,rows.length-1),lunchPayments.length,'payments');if($('lunchTodayDate'))$('lunchTodayDate').textContent=today;const shownDate=$('lunchTodayDate')?.dataset.date||today;const todays=lunchPayments.filter(r=>String(r.payment_date||'')===shownDate&&String(r.payment_status||'Paid').toLowerCase()==='paid');$('lunchTodayRows').innerHTML=tbl([['PUPIL','GRADE','AMOUNT','METHOD'],...todays.map(r=>{const p=pupils.find(x=>String(x.id)===String(r.pupil_id));return [esc(p?.full_name||'Pupil'),esc(p?.class_name||''),money(r.amount),esc(r.payment_method||'') ]})],'No pupils have paid for lunch today.')}
 $('lunchForm').addEventListener('submit',async e=>{
  e.preventDefault();const form=e.currentTarget;if(form.dataset.saving==='true')return;
  const button=form.querySelector('button[type="submit"],button:not([type])');form.dataset.saving='true';if(button){button.disabled=true;button.dataset.oldText=button.textContent;button.textContent='Saving…'}
@@ -4171,7 +4310,7 @@ $('lunchForm').addEventListener('submit',async e=>{
  }catch(error){appAlert(saved?'Lunch payment was saved, but the screen could not refresh. Do not record it again.':'Lunch payment could not be saved: '+(error?.message||String(error)))}
  finally{form.dataset.saving='false';if(button){button.disabled=false;button.textContent=button.dataset.oldText||'Save payment'}}
 });$('lunchDate').value=today;$('lunchSearch').addEventListener('input',renderLunch);$('lunchStatusFilter').addEventListener('change',renderLunch);$('exportLunch').onclick=()=>{const rows=[['Date','Pupil','Class','Category','Amount ZMW','Payment method/reference','Notes','Status'],...lunchPayments.map(r=>{const p=pupils.find(x=>String(x.id)===String(r.pupil_id)),m=String(r.notes||'').match(/Category: (Per day|Per week|Per month)/);return [r.payment_date,p?.full_name||`Pupil #${r.pupil_id}`,p?.class_name||'',m?.[1]||'Per day',r.amount,r.payment_method,String(r.notes||'').replace(/Category: (Per day|Per week|Per month)\s*\|?\s*/,'').trim(),r.payment_status||'Paid']})];const data=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const blob=new Blob(['\ufeff'+data],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='grateful-collective-lunch-payments.csv';a.click();URL.revokeObjectURL(url)};
-function renderTests(){if(!$('testRows'))return;if($('testCount'))$('testCount').textContent=schoolTests.length;$('testPaymentCount').textContent=testPayments.length;$('testPaymentTotal').textContent=money(testPayments.filter(r=>String(r.payment_status||'Paid').toLowerCase()==='paid').reduce((sum,r)=>sum+Number(r.amount||0),0));$('testPaymentTest').innerHTML='<option value="">Select test</option>'+schoolTests.map(t=>`<option value="${t.id}">${esc(t.test_name)} — ${esc(t.class_name||'')}</option>`).join('');$('testPaymentPupil').innerHTML='<option value="">Select pupil</option>'+pupils.map(p=>`<option value="${p.id}">${esc(p.full_name)}${p.class_name?' — '+esc(p.class_name):''}</option>`).join('');const autoLinkTest=()=>{const p=pupils.find(x=>String(x.id)===$('testPaymentPupil').value);const matches=schoolTests.filter(t=>!p||!p.class_name||String(t.class_name||'').trim().toLowerCase()===String(p.class_name).trim().toLowerCase());const chosen=matches.slice().sort((a,b)=>String(b.test_date||b.created_at||'').localeCompare(String(a.test_date||a.created_at||'')))[0]||schoolTests.slice().sort((a,b)=>String(b.test_date||b.created_at||'').localeCompare(String(a.test_date||a.created_at||'')))[0];$('testPaymentTest').value=chosen?String(chosen.id):'';};autoLinkTest();const pq=($('testPaymentSearch').value||'').toLowerCase(),status=$('testPaymentStatusFilter').value;const prows=[['Date','Test','Pupil','Class','Amount (ZMW)','Method / reference','Status','Action']];testPayments.filter(r=>{const t=schoolTests.find(x=>String(x.id)===String(r.test_id)),p=pupils.find(x=>String(x.id)===String(r.pupil_id));return (!pq||(`${t?.test_name||''} ${p?.full_name||''} ${r.payment_date||''}`).toLowerCase().includes(pq))&&(!status||String(r.payment_status||'Paid')===status)}).forEach(r=>{const t=schoolTests.find(x=>String(x.id)===String(r.test_id)),p=pupils.find(x=>String(x.id)===String(r.pupil_id));prows.push([esc(r.payment_date||''),esc(t?.test_name||`Test #${r.test_id}`),esc(p?.full_name||`Pupil #${r.pupil_id}`),esc(p?.class_name||''),money(r.amount),esc(r.payment_method||''),esc(r.payment_status||'Paid'),userRole==='administrator'?`<button type="button" class="danger small" onclick="gcDeletePaymentRecord('test_payments','${String(r.id).replace(/'/g,'&#39;')}')">Delete</button>`:'—'])});$('testPaymentRows').innerHTML=tbl(prows,'No test payments match your search.')}
+function renderTests(){if(!$('testRows'))return;if($('testCount'))$('testCount').textContent=schoolTests.length;$('testPaymentCount').textContent=testPayments.length;$('testPaymentTotal').textContent=money(testPayments.filter(r=>String(r.payment_status||'Paid').toLowerCase()==='paid').reduce((sum,r)=>sum+Number(r.amount||0),0));$('testPaymentTest').innerHTML='<option value="">Select test</option>'+schoolTests.map(t=>`<option value="${t.id}">${esc(t.test_name)} — ${esc(t.class_name||'')}</option>`).join('');$('testPaymentPupil').innerHTML='<option value="">Select pupil</option>'+pupils.map(p=>`<option value="${p.id}">${esc(p.full_name)}${p.class_name?' — '+esc(p.class_name):''}</option>`).join('');const autoLinkTest=()=>{const p=pupils.find(x=>String(x.id)===$('testPaymentPupil').value);const matches=schoolTests.filter(t=>!p||!p.class_name||String(t.class_name||'').trim().toLowerCase()===String(p.class_name).trim().toLowerCase());const chosen=matches.slice().sort((a,b)=>String(b.test_date||b.created_at||'').localeCompare(String(a.test_date||a.created_at||'')))[0]||schoolTests.slice().sort((a,b)=>String(b.test_date||b.created_at||'').localeCompare(String(a.test_date||a.created_at||'')))[0];$('testPaymentTest').value=chosen?String(chosen.id):'';};autoLinkTest();const pq=($('testPaymentSearch').value||'').trim(),status=$('testPaymentStatusFilter').value;const prows=[['Date','Test','Pupil','Class','Amount (ZMW)','Method / reference','Status','Action']];testPayments.filter(r=>{const t=schoolTests.find(x=>String(x.id)===String(r.test_id)),p=pupils.find(x=>String(x.id)===String(r.pupil_id));return (!pq||gcSearchMatches([t?.test_name,t?.class_name,p?.full_name,p?.class_name,p?.guardian_phone,r.payment_date,r.payment_method,r.reference,r.amount,r.payment_status],pq))&&(!status||String(r.payment_status||'Paid')===status)}).forEach(r=>{const t=schoolTests.find(x=>String(x.id)===String(r.test_id)),p=pupils.find(x=>String(x.id)===String(r.pupil_id));prows.push([esc(r.payment_date||''),esc(t?.test_name||`Test #${r.test_id}`),esc(p?.full_name||`Pupil #${r.pupil_id}`),esc(p?.class_name||''),money(r.amount),esc(r.payment_method||''),esc(r.payment_status||'Paid'),userRole==='administrator'?`<button type="button" class="danger small" onclick="gcDeletePaymentRecord('test_payments','${String(r.id).replace(/'/g,'&#39;')}')">Delete</button>`:'—'])});$('testPaymentRows').innerHTML=tbl(prows,'No test payments match your search.');gcSetSearchFeedback('testPaymentSearch',pq,Math.max(0,prows.length-1),testPayments.length,'payments')}
 $('testPaymentForm').addEventListener('submit',async e=>{
  e.preventDefault();const form=e.currentTarget;if(form.dataset.saving==='true')return;
  const button=form.querySelector('button[type="submit"],button:not([type])');form.dataset.saving='true';if(button){button.disabled=true;button.dataset.oldText=button.textContent;button.textContent='Saving…'}
@@ -4215,10 +4354,11 @@ function renderPayroll(){
  $('payrollWorker').innerHTML='<option value="">Select worker</option>'+workers.filter(w=>w.is_active!==false).map(w=>`<option value="${w.id}">${esc(w.full_name)}${w.job_title?' — '+esc(w.job_title):''}${w.department?' ('+esc(gcAreaLabel(w.department))+')':''}</option>`).join('');
  const visibleWorkers=workers.filter(w=>gcShowInactiveWorkers?w.is_active===false:w.is_active!==false);
  $('workerRows').innerHTML=tbl([['Worker','Job title','Department','Employment','Frequency','Basic salary (ZMW)','Contact','Status','Added','Actions'],...visibleWorkers.map(w=>[esc(w.full_name),esc(w.job_title||''),esc(w.department||'Administration'),esc(w.employment_type||'Permanent'),esc(w.pay_frequency||'Monthly'),money(w.basic_salary),esc(w.phone||''),w.is_active===false?'Inactive':'Active',esc(String(w.created_at||'').slice(0,10)),`<span class="gc-worker-row-actions"><button type="button" class="worker-edit-icon" title="Edit worker" aria-label="Edit ${esc(w.full_name)}" onclick="editWorker('${w.id}')">✎</button><button type="button" class="gc-worker-delete" title="${w.is_active===false?'Restore worker':'Delete worker from active register'}" aria-label="${w.is_active===false?'Restore':'Delete'} ${esc(w.full_name)}" onclick="${w.is_active===false?'toggleWorkerActive':'deleteWorker'}('${w.id}')">${w.is_active===false?'Restore':'Delete'}</button></span>`])],gcShowInactiveWorkers?'No inactive workers.':'No active workers added yet.');
- const q=($('payrollSearch').value||'').toLowerCase(),status=$('payrollStatusFilter').value;
+ const q=($('payrollSearch').value||'').trim(),status=$('payrollStatusFilter').value;
  const rows=[['Pay period','Worker','Gross pay','NAPSA','Advance','Other deductions','Net pay','Method','Status','Actions']];
- payrollRecords.filter(r=>{const w=workers.find(x=>String(x.id)===String(r.worker_id));return (!q||(`${w?.full_name||'Worker'} ${r.pay_period||''}`).toLowerCase().includes(q))&&(!status||r.payment_status===status)}).forEach(r=>{const w=workers.find(x=>String(x.id)===String(r.worker_id));rows.push([esc(r.pay_period||''),esc(w?.full_name||`Worker #${r.worker_id}`),money(r.gross_pay??(Number(r.basic_pay||0)+Number(r.allowances||0)+Number(r.overtime_pay||0)+Number(r.bonus_pay||0)+Number(r.commission_pay||0))),money(r.napsa_amount),money(r.advance_deduction),money(r.other_deductions),`<b>${money(r.net_pay)}</b>`,esc(r.payment_method||''),`<button class="${r.payment_status==='Paid'?'soft':'primary'} small" onclick="togglePayrollStatus('${r.id}')">${esc(r.payment_status||'Pending Review')}</button>`,`<button type="button" class="worker-edit-icon" title="Edit payroll record" aria-label="Edit payroll record" onclick="editPayrollRecord('${r.id}')">✎</button> <button type="button" class="danger small payroll-delete-x" title="Delete payment record" aria-label="Delete payment record" onclick="deletePayrollRecord('${r.id}')">×</button>`])});
- $('payrollRows').innerHTML=tbl(rows,'No payroll records match your search.');
+ const filteredPayroll=payrollRecords.filter(r=>{const w=workers.find(x=>String(x.id)===String(r.worker_id));return (!q||gcSearchMatches([w?.full_name,w?.job_title,w?.department,w?.phone,r.pay_period,r.payment_status,r.payment_method,r.net_pay,r.basic_pay,r.notes],q))&&(!status||r.payment_status===status)});
+ filteredPayroll.forEach(r=>{const w=workers.find(x=>String(x.id)===String(r.worker_id));rows.push([esc(r.pay_period||''),esc(w?.full_name||`Worker #${r.worker_id}`),money(r.gross_pay??(Number(r.basic_pay||0)+Number(r.allowances||0)+Number(r.overtime_pay||0)+Number(r.bonus_pay||0)+Number(r.commission_pay||0))),money(r.napsa_amount),money(r.advance_deduction),money(r.other_deductions),`<b>${money(r.net_pay)}</b>`,esc(r.payment_method||''),`<button class="${r.payment_status==='Paid'?'soft':'primary'} small" onclick="togglePayrollStatus('${r.id}')">${esc(r.payment_status||'Pending Review')}</button>`,`<button type="button" class="worker-edit-icon" title="Edit payroll record" aria-label="Edit payroll record" onclick="editPayrollRecord('${r.id}')">✎</button> <button type="button" class="danger small payroll-delete-x" title="Delete payment record" aria-label="Delete payment record" onclick="deletePayrollRecord('${r.id}')">×</button>`])});
+ $('payrollRows').innerHTML=tbl(rows,'No payroll records match your search.');gcSetSearchFeedback('payrollSearch',q,filteredPayroll.length,payrollRecords.length,'payroll records');
 }
 window.deletePayrollRecord=async id=>{const r=payrollRecords.find(x=>String(x.id)===String(id));if(!r)return;if(userRole!=='administrator'){appAlert('Administrator access required to delete a payroll record.');return}if(!await themedConfirm('Delete this payroll payment record? This cannot be undone.'))return;try{const {data,error}=await sb.from('payroll_records').delete().eq('id',id).eq('user_id',user.id).select('id').maybeSingle();if(error){appAlert('Could not delete payroll record: '+error.message);return}if(!data){appAlert('No payroll record was deleted. Refresh the register and check your permissions.');return}await loadRecords();toast('Payroll payment record deleted')}catch(error){appAlert('Could not delete payroll record: '+(error?.message||String(error)))}};
 window.toggleWorkerActive=async id=>{
@@ -4457,7 +4597,7 @@ function gcRenderExtra(){
  if(typeof window.gcRefreshDashboardFinancials==='function')window.gcRefreshDashboardFinancials();
  $('gcAuditRows').innerHTML=tbl([['Timestamp','Table','Record','Action','Changed by','Previous values','New values'],...gcAudit.map(a=>[esc(String(a.changed_at||'').replace('T',' ').slice(0,19)),esc(a.table_name),esc(a.record_id||''),esc(a.action),esc(a.changed_by||''),`<details><summary>View old</summary><pre>${esc(JSON.stringify(a.old_values,null,2)||'—')}</pre></details>`,`<details><summary>View new</summary><pre>${esc(JSON.stringify(a.new_values,null,2)||'—')}</pre></details>`])],'No audit events yet.');
  const oldProd=$('gcMovementProduct').value;$('gcMovementProduct').innerHTML='<option value="">Select product</option>'+gcProducts.filter(p=>p.is_active!==false).map(p=>`<option value="${p.id}">${esc(gcAreaLabel(p.shop))} — ${esc(p.product_name)} (qty ${p.quantity})</option>`).join('');if(gcProducts.some(p=>String(p.id)===oldProd))$('gcMovementProduct').value=oldProd;
- const stockQ=($('gcStockSearch')?.value||'').toLowerCase().trim(),stockShop=$('gcStockShopFilter')?.value||'',stockStatus=$('gcStockStatusFilter')?.value||'';const filteredProducts=gcProducts.filter(p=>(!stockShop||p.shop===stockShop)&&(!stockStatus||(stockStatus==='out'?Number(p.quantity)<=0:Number(p.quantity)>0&&Number(p.quantity)<=Number(p.reorder_level||0)))&&(!stockQ||[p.product_name,p.product_code,p.barcode,p.category,p.supplier_name,p.shop].some(v=>String(v||'').toLowerCase().includes(stockQ))));$('gcStockRows').innerHTML=tbl([['Shop','Product / code','Category / supplier','Quantity','Alert at','Unit cost','Selling price','Stock value','Last movement','Last sale','Actions'],...filteredProducts.map(p=>[esc(p.shop),esc(p.product_name)+(p.product_code?`<div class="small muted">${esc(p.product_code)} ${p.barcode?'· '+esc(p.barcode):''}</div>`:''),esc(p.category||'—')+'<div class="small muted">'+esc(p.supplier_name||'')+'</div>',Number(p.quantity),Number(p.reorder_level||0),money(p.unit_cost),money(p.selling_price),money(Number(p.quantity)*Number(p.unit_cost)),esc(gcMovements.filter(m=>String(m.product_id)===String(p.id)).map(m=>m.movement_date).sort().slice(-1)[0]||'—'),esc(gcShopSales.filter(s=>s.status==='COMPLETED'&&gcShopSaleItems.some(i=>String(i.sale_id)===String(s.id)&&String(i.product_id)===String(p.id))).map(s=>s.sale_date).sort().slice(-1)[0]||'—'),`<button class="soft small" onclick="gcEditProduct(${p.id})">Edit</button> <button class="danger small" onclick="gcDeleteProduct(${p.id})">Delete</button> <button class="soft small" onclick="gcAdjustStock(${p.id},'DAMAGE')">Damage</button> <button class="soft small" onclick="gcAdjustStock(${p.id},'EXPIRED')">Expired</button>`])],'No stock items match this filter.');const low=gcProducts.filter(p=>Number(p.quantity)<=Number(p.reorder_level||0));$('gcLowStockRows').innerHTML=tbl([['Shop','Product','In stock','Alert at','Replenishment cost','Status'],...low.map(p=>[esc(p.shop),esc(p.product_name),Number(p.quantity),Number(p.reorder_level||0),money(Math.max(0,Number(p.reorder_level||0)-Number(p.quantity))*Number(p.unit_cost||0)),Number(p.quantity)<=0?'OUT OF STOCK':'LOW STOCK'])],'All products are above their low-stock threshold.');
+ const stockQ=($('gcStockSearch')?.value||'').toLowerCase().trim(),stockShop=$('gcStockShopFilter')?.value||'',stockStatus=$('gcStockStatusFilter')?.value||'';const filteredProducts=gcProducts.filter(p=>(!stockShop||p.shop===stockShop)&&(!stockStatus||(stockStatus==='out'?Number(p.quantity)<=0:Number(p.quantity)>0&&Number(p.quantity)<=Number(p.reorder_level||0)))&&(!stockQ||gcSearchMatches([p.product_name,p.product_code,p.barcode,p.category,p.supplier_name,p.shop,p.quantity,p.reorder_level,p.unit_cost,p.selling_price,p.is_active],stockQ)));$('gcStockRows').innerHTML=tbl([['Shop','Product / code','Category / supplier','Quantity','Alert at','Unit cost','Selling price','Stock value','Last movement','Last sale','Actions'],...filteredProducts.map(p=>[esc(p.shop),esc(p.product_name)+(p.product_code?`<div class="small muted">${esc(p.product_code)} ${p.barcode?'· '+esc(p.barcode):''}</div>`:''),esc(p.category||'—')+'<div class="small muted">'+esc(p.supplier_name||'')+'</div>',Number(p.quantity),Number(p.reorder_level||0),money(p.unit_cost),money(p.selling_price),money(Number(p.quantity)*Number(p.unit_cost)),esc(gcMovements.filter(m=>String(m.product_id)===String(p.id)).map(m=>m.movement_date).sort().slice(-1)[0]||'—'),esc(gcShopSales.filter(s=>s.status==='COMPLETED'&&gcShopSaleItems.some(i=>String(i.sale_id)===String(s.id)&&String(i.product_id)===String(p.id))).map(s=>s.sale_date).sort().slice(-1)[0]||'—'),`<button class="soft small" onclick="gcEditProduct(${p.id})">Edit</button> <button class="danger small" onclick="gcDeleteProduct(${p.id})">Delete</button> <button class="soft small" onclick="gcAdjustStock(${p.id},'DAMAGE')">Damage</button> <button class="soft small" onclick="gcAdjustStock(${p.id},'EXPIRED')">Expired</button>`])],'No stock items match this filter.');gcSetSearchFeedback('gcStockSearch',stockQ,filteredProducts.length,gcProducts.length,'products');const low=gcProducts.filter(p=>Number(p.quantity)<=Number(p.reorder_level||0));$('gcLowStockRows').innerHTML=tbl([['Shop','Product','In stock','Alert at','Replenishment cost','Status'],...low.map(p=>[esc(p.shop),esc(p.product_name),Number(p.quantity),Number(p.reorder_level||0),money(Math.max(0,Number(p.reorder_level||0)-Number(p.quantity))*Number(p.unit_cost||0)),Number(p.quantity)<=0?'OUT OF STOCK':'LOW STOCK'])],'All products are above their low-stock threshold.');
  const movementRows=[['Date','Shop','Product','Type','Quantity','Unit price / cost','Amount','Notes']];const mFrom=$('gcMovementFrom')?.value||'',mTo=$('gcMovementTo')?.value||'';if(mFrom&&mTo&&mFrom>mTo){$('gcMovementRows').innerHTML='<p class="hint">Start date must be on or before end date.</p>';return}gcMovements.filter(m=>(!mFrom||m.movement_date>=mFrom)&&(!mTo||m.movement_date<=mTo)).forEach(m=>{const p=gcProducts.find(x=>String(x.id)===String(m.product_id));movementRows.push([esc(m.movement_date),esc(m.shop),esc(p?.product_name||'Deleted product'),esc(m.movement_type),Number(m.quantity||0),money(m.unit_price),money(m.amount),esc(m.description||'')])});$('gcMovementRows').innerHTML=tbl(movementRows,'No stock movements recorded.');
  const activeStockValue=gcProducts.filter(p=>p.is_active!==false).reduce((n,p)=>n+Number(p.quantity||0)*Number(p.unit_cost||0),0),archivedStockValue=gcProducts.filter(p=>p.is_active===false).reduce((n,p)=>n+Number(p.quantity||0)*Number(p.unit_cost||0),0);const completedSales=gcShopSales.filter(s=>s.status==='COMPLETED');const sales=completedSales.reduce((a,s)=>a+Number(s.total||0),0),cost=gcShopSaleItems.filter(i=>completedSales.some(s=>String(s.id)===String(i.sale_id))).reduce((a,i)=>a+Number(i.quantity||0)*Number(i.unit_cost||0),0),shopExpenses=gcMovements.filter(m=>m.movement_type==='EXPENSE').reduce((a,m)=>a+Number(m.amount||0),0),stockLoss=gcMovements.filter(m=>['DAMAGE','EXPIRED'].includes(m.movement_type)).reduce((a,m)=>a+Number(m.amount||0),0);if($('gcProfitSummary'))$('gcProfitSummary').textContent=`Recorded completed-sale revenue: ${money(sales)} · Historical cost of goods sold: ${money(cost)} · Item-linked expenses: ${money(shopExpenses)} · Damage/expiry stock loss: ${money(stockLoss)} · Estimated gross profit after listed expenses and stock losses: ${money(sales-cost-shopExpenses-stockLoss)}. Cancelled sales are excluded. Active stock value: ${money(activeStockValue)} · Archived stock value: ${money(archivedStockValue)}.`;gcRenderShopAdvanced();
 }
@@ -4473,8 +4613,8 @@ function gcShopReceipt(s){const items=gcShopSaleItems.filter(i=>String(i.sale_id
 function gcRenderShopAdvanced(){
  if(!$('gcSalesRows'))return;
  const q=($('gcSalesSearch')?.value||'').toLowerCase().trim(),shop=$('gcSalesShopFilter')?.value||'';
- const sales=gcShopSales.filter(s=>(!shop||s.shop===shop)&&(!q||[s.receipt_number,s.shop,s.customer_name,s.customer_phone,s.sale_date,s.payment_method,s.status].some(v=>String(v||'').toLowerCase().includes(q))));
- $('gcSalesRows').innerHTML=tbl([['Date','Receipt','Shop','Customer','Total','Paid','Balance','Method','Status / cancellation','Actions'],...sales.map(s=>[esc(s.sale_date),esc(s.receipt_number||s.id),esc(s.shop),esc(s.customer_name||'Walk-in'),money(s.total),money(s.amount_paid),money(Math.max(0,Number(s.total||0)-Number(s.amount_paid||0))),esc(s.payment_method||''),esc(s.status==='CANCELLED'?(s.cancellation_reason?'CANCELLED — '+s.cancellation_reason:'CANCELLED'):(s.status||'COMPLETED')),`<button class="soft small" onclick="gcPrintReceipt(${s.id})">Receipt</button> ${s.status==='COMPLETED'?`<button class="soft small" onclick="gcCancelSale(${s.id})">Cancel</button>`:''}`])],'No sales recorded yet.');
+ const sales=gcShopSales.filter(s=>(!shop||s.shop===shop)&&(!q||gcSearchMatches([s.receipt_number,s.shop,s.customer_name,s.customer_phone,s.sale_date,s.payment_method,s.status,s.cancellation_reason,s.notes,gcShopSaleItems.filter(i=>String(i.sale_id)===String(s.id)).map(i=>i.product_name).join(' ')],q)));
+ $('gcSalesRows').innerHTML=tbl([['Date','Receipt','Shop','Customer','Total','Paid','Balance','Method','Status / cancellation','Actions'],...sales.map(s=>[esc(s.sale_date),esc(s.receipt_number||s.id),esc(s.shop),esc(s.customer_name||'Walk-in'),money(s.total),money(s.amount_paid),money(Math.max(0,Number(s.total||0)-Number(s.amount_paid||0))),esc(s.payment_method||''),esc(s.status==='CANCELLED'?(s.cancellation_reason?'CANCELLED — '+s.cancellation_reason:'CANCELLED'):(s.status||'COMPLETED')),`<button class="soft small" onclick="gcPrintReceipt(${s.id})">Receipt</button> ${s.status==='COMPLETED'?`<button class="soft small" onclick="gcCancelSale(${s.id})">Cancel</button>`:''}`])],'No sales recorded yet.');gcSetSearchFeedback('gcSalesSearch',q,sales.length,gcShopSales.length,'sales');
  $('gcCustomerRows').innerHTML=tbl([['Customer','Phone','Credit outstanding','Notes'],...gcShopCustomers.map(c=>{const due=gcShopSales.filter(s=>String(s.customer_id)===String(c.id)&&s.status==='COMPLETED'&&s.payment_method==='Credit').reduce((a,s)=>a+Math.max(0,Number(s.total||0)-Number(s.amount_paid||0)),0);return [esc(c.customer_name),esc(c.phone||''),money(due),esc(c.notes||'')]})],'No customers recorded.');
  const open=gcShopSales.filter(s=>s.status==='COMPLETED'&&s.payment_method==='Credit'&&Number(s.total||0)>Number(s.amount_paid||0));$('gcCreditSale').innerHTML='<option value="">Choose credit sale</option>'+open.map(s=>`<option value="${s.id}">${esc(s.receipt_number||s.id)} — ${esc(s.customer_name||'Customer')} — balance ${money(Number(s.total)-Number(s.amount_paid))}</option>`).join('');
  $('gcCreditRows').innerHTML=tbl([['Date','Customer','Receipt','Amount','Method','Sale status','Notes','Action'],...gcShopCustomerPayments.map(p=>{const s=gcShopSales.find(x=>String(x.id)===String(p.sale_id));return [esc(p.payment_date),esc(s?.customer_name||'Customer'),esc(s?.receipt_number||p.sale_id),money(p.amount),esc(p.payment_method||''),esc(s?.status==='CANCELLED'?'REFUNDED / CANCELLED':'COMPLETED'),esc(p.notes||''),userRole==='administrator'?`<button type="button" class="danger small" onclick="gcDeleteShopCreditPayment('${String(p.id).replace(/'/g,'&#39;')}')">Delete</button>`:'—']})],'No credit payments recorded.');
@@ -4662,7 +4802,18 @@ $('gcProductEditForm').addEventListener('submit',async e=>{
  catch(err){appAlert('Product details could not be updated: '+(err.message||String(err)))}
  finally{save.disabled=false;save.textContent='Save changes'}
 });
-window.gcAdjustStock=async(id,kind)=>{const p=gcProducts.find(x=>String(x.id)===String(id));if(!p)return;const entry=await window.gcThemedForm({title:`RECORD STOCK ${String(kind).toUpperCase()}`,description:`${p.product_name} · Current quantity ${p.quantity}`,submitText:'CONTINUE',fields:[{id:'qty',label:'QUANTITY',type:'number',value:'1',min:'0.001',max:String(p.quantity),step:'0.001',required:true},{id:'note',label:'REASON / NOTES',type:'textarea',value:'',required:true,placeholder:'Explain the stock loss or damage',hint:'A reason is required for the stock movement.'}]});if(!entry)return;const qty=Number(entry.qty);if(!Number.isFinite(qty)||qty<=0||qty>Number(p.quantity)){appAlert('Enter a quantity above zero and no greater than current stock.');return}const note=entry.note.trim();if(!note){appAlert('A reason is required for stock loss.');return}const estimatedLoss=qty*Number(p.unit_cost||0);if(!await themedConfirm(`This will remove ${qty} units valued at ${money(estimatedLoss)} from stock. Continue?`))return;const {error}=await sb.rpc('gc_record_stock_movement',{p_product_id:Number(id),p_movement_date:today,p_movement_type:kind,p_quantity:qty,p_unit_price:Number(p.unit_cost||0),p_amount:qty*Number(p.unit_cost||0),p_description:note});if(error){appAlert(error.message);return}await gcLoadExtra();gcRenderExtra();toast(`${kind} adjustment and stock quantity updated together`)};
+window.gcStockAdjustmentLocksV126=window.gcStockAdjustmentLocksV126||new Set();
+window.gcAdjustStock=async(id,kind)=>{
+ const lockKey=String(id)+':'+String(kind);if(window.gcStockAdjustmentLocksV126.has(lockKey))return;window.gcStockAdjustmentLocksV126.add(lockKey);
+ try{
+  const p=gcProducts.find(x=>String(x.id)===String(id));if(!p)return;
+  const entry=await window.gcThemedForm({title:`RECORD STOCK ${String(kind).toUpperCase()}`,description:`${p.product_name} · Current quantity ${p.quantity}. Complete the quantity and reason in this single form.`,submitText:'CONTINUE',fields:[{id:'qty',label:'QUANTITY',type:'number',value:'1',min:'0.001',max:String(p.quantity),step:'0.001',required:true},{id:'note',label:'REASON / NOTES',type:'textarea',value:'',required:true,placeholder:'Explain the stock loss or damage',hint:'A reason is required for this stock movement.'}],validate:v=>{const qty=Number(v.qty);if(!Number.isFinite(qty)||qty<=0||qty>Number(p.quantity))return 'Enter a quantity above zero and no greater than the current stock.';if(!String(v.note||'').trim())return 'A reason is required for this stock movement.';return true;}});
+  if(!entry)return;const qty=Number(entry.qty),note=entry.note.trim(),estimatedLoss=qty*Number(p.unit_cost||0);
+  if(!await themedConfirm(`This will remove ${qty} units valued at ${money(estimatedLoss)} from stock. Continue?`))return;
+  const {error}=await sb.rpc('gc_record_stock_movement',{p_product_id:Number(id),p_movement_date:today,p_movement_type:kind,p_quantity:qty,p_unit_price:Number(p.unit_cost||0),p_amount:qty*Number(p.unit_cost||0),p_description:note});if(error)throw error;
+  try{await gcLoadExtra();gcRenderExtra();toast(`${kind} adjustment and stock quantity updated together`)}catch(refreshError){appAlert('The stock adjustment was recorded, but the stock register did not refresh. Do not record it again; refresh the page. '+(refreshError?.message||''))}
+ }catch(error){appAlert('Stock adjustment could not be saved or confirmed: '+(error?.message||String(error)))}finally{window.gcStockAdjustmentLocksV126.delete(lockKey)}
+};
 window.gcDeleteProduct=async id=>{if(userRole!=='administrator'){appAlert('Administrator access required to delete stock items.');return}if(!await themedConfirm('Delete this stock item? Items with movements cannot be deleted.'))return;try{const {data,error}=await sb.from('gc_shop_products').delete().eq('id',id).eq('user_id',user.id).select('id').maybeSingle();if(error){appAlert('Could not delete item: '+error.message);return}if(!data){appAlert('No stock item was deleted. It may have movements, may already be removed, or your account may not have permission.');return}await gcLoadExtra();gcRenderExtra();toast('Stock item deleted')}catch(error){appAlert('Could not delete item: '+(error?.message||String(error)))}};
 $('run').onclick=runReport;
 $('gcRefreshAudit').onclick=async()=>{await gcLoadExtra();gcRenderExtra();toast('Audit trail refreshed')};
@@ -4849,15 +5000,16 @@ $('gcRestoreButton').onclick=()=>{if(!confirm('Restore will upsert records from 
   const month=todayISO().slice(0,7),paidMonth=tradeReceivablePayments.filter(p=>String(p.payment_date||'').slice(0,7)===month).reduce((s,p)=>s+Number(p.amount||0),0);
   const all=tradeReceivables.reduce((s,r)=>s+Number(r.amount||0),0),details=tradeReceivables.map(r=>recBreakdown(r)),outstanding=details.reduce((s,b)=>s+b.total,0),interest=details.reduce((s,b)=>s+b.interest,0),overdue=tradeReceivables.filter(r=>r.due_date<todayISO()&&recBalance(r)>0).reduce((s,r)=>s+recBalance(r),0);
   $('recTotal').textContent=money(all);$('recOutstanding').textContent=money(outstanding);$('recInterest').textContent=money(interest);$('recOverdue').textContent=money(overdue);$('recPaidMonth').textContent=money(paidMonth);
-  const q=($('receivableSearch')?.value||'').trim().toLowerCase(),statusFilter=$('receivableStatusFilter')?.value||'';
+  const q=($('receivableSearch')?.value||'').trim(),statusFilter=$('receivableStatusFilter')?.value||'';
   const rows=[['Customer','Reference','Invoice date','Due date','Original amount','Paid','Daily increase','Balance','Status','Actions']];
-  tradeReceivables.slice().sort((a,b)=>String(b.invoice_date||'').localeCompare(String(a.invoice_date||''))).filter(r=>{const status=recStatus(r),s=`${r.customer_name||''} ${r.invoice_number||''} ${r.description||''}`.toLowerCase();return(!q||s.includes(q))&&(!statusFilter||status===statusFilter)}).forEach(r=>{
+  const filteredReceivables=tradeReceivables.slice().sort((a,b)=>String(b.invoice_date||'').localeCompare(String(a.invoice_date||''))).filter(r=>{const status=recStatus(r);return(!q||gcSearchMatches([r.customer_name,r.invoice_number,r.description,r.invoice_date,r.due_date,r.amount,r.notes,status,r.daily_rate_percent,r.accrual_start_date],q))&&(!statusFilter||status===statusFilter)});
+  filteredReceivables.forEach(r=>{
    const t=r,rate=Number(t.daily_rate_percent||0),period=Number(t.accrual_days||0),b=recBreakdown(t);
    const interestLabel=rate>0&&period>0?`${fmtRate(rate)} / day · from ${t.accrual_start_date||t.invoice_date} · ${period} days · ${t.accrual_method==='compound'?'Compound':'Simple'}`:'None';
    const actions=`<button class="soft small" type="button" onclick="editTradeReceivable('${String(t.id).replace(/'/g,'')}')">Edit</button> ${b.total>0?`<button class="primary small" type="button" onclick="recordTradeReceivablePayment('${String(t.id).replace(/'/g,'')}')">Record payment</button>`:''} <button class="soft small" type="button" onclick="viewTradeReceivablePayments('${String(t.id).replace(/'/g,'')}')">Payments</button>`;
    rows.push([recEsc(t.customer_name),recEsc(t.invoice_number),recEsc(t.invoice_date),recEsc(t.due_date),money(t.amount),money(recPaid(t)),recEsc(interestLabel),money(b.total),`<span class="pill">${recStatus(t)}</span>`,actions]);
   });
-  $('receivableRows').innerHTML=tbl(rows,'No trade receivables match these filters.');
+  $('receivableRows').innerHTML=tbl(rows,'No trade receivables match these filters.');gcSetSearchFeedback('receivableSearch',q,filteredReceivables.length,tradeReceivables.length,'receivables');
   const recent=[['Date','Customer','Reference','Amount','Method','Reference / notes','Action'],...tradeReceivablePayments.slice().sort((a,b)=>String(b.payment_date||'').localeCompare(String(a.payment_date||''))).slice(0,100).map(p=>{const r=tradeReceivables.find(x=>String(x.id)===String(p.receivable_id));return [recEsc(p.payment_date),recEsc(r?.customer_name||'Customer unavailable'),recEsc(r?.invoice_number||''),money(p.amount),recEsc(p.method||''),recEsc(p.reference||'—'),userRole==='administrator'?`<button type="button" class="danger small" onclick="gcDeleteReceivablePayment('${String(p.id).replace(/'/g,'&#39;')}')">Delete</button>`:'—']})];
   $('receivablePaymentRows').innerHTML=tbl(recent,'No receivable collections recorded yet.');
  }
@@ -4872,18 +5024,32 @@ $('gcRestoreButton').onclick=()=>{if(!confirm('Restore will upsert records from 
    if(!sb||!user?.id)throw new Error('Your session has expired. Sign in again.');
    const {data:latest,error}=await sb.from('trade_receivables').select('*').eq('id',id).eq('user_id',user.id).maybeSingle();if(error)throw error;if(!latest)throw new Error('This receivable was not found in your account. Refresh the register.');
    const {data:payments,error:payErr}=await sb.from('trade_receivable_payments').select('*').eq('user_id',user.id).eq('receivable_id',id).order('payment_date',{ascending:true});if(payErr)throw payErr;
-   const selectedDate=await window.gcThemedForm({title:'RECORD RECEIVABLE PAYMENT',description:`${latest.customer_name} · Invoice ${latest.invoice_number||''}`,submitText:'CONTINUE',fields:[{id:'date',label:'PAYMENT DATE',type:'date',value:todayISO(),min:String(latest.invoice_date||''),max:todayISO(),required:true,hint:'Enter the actual date money was received.'}]});if(!selectedDate)return;
-   const date=selectedDate.date;if(!validDate(date)||date>todayISO()||date<String(latest.invoice_date||''))throw new Error('Enter a valid payment date on or after the invoice date and no later than today.');
-   const balance=accruedBreakdown(latest.amount,latest,payments||[],date).total,limit=cents(balance);if(limit<=0)throw new Error('This receivable is already fully paid as at the selected date.');
-   const methods=['Bank','Cash','Airtel Money','MTN MoMo','Other'];
-   const entry=await window.gcThemedForm({title:'RECEIPT DETAILS',description:`Balance on ${date}: ${money(balance)}`,submitText:'RECORD RECEIPT',fields:[
-    {id:'amount',label:'AMOUNT RECEIVED (ZMW)',type:'number',value:balance.toFixed(2),min:'0.01',max:balance.toFixed(2),step:'0.01',required:true},
-    {id:'method',label:'MONEY ACCOUNT / CHANNEL',type:'select',value:'Bank',options:methods.map(v=>({value:v,label:v})),required:true},
-    {id:'reference',label:'PAYMENT REFERENCE (OPTIONAL)',type:'text',value:'',required:false,placeholder:'Receipt or transaction reference'}
-   ]});if(!entry)return;
-   const amount=Number(entry.amount),amountCents=cents(amount);if(!Number.isFinite(amount)||amountCents<=0||Math.abs(amount*100-amountCents)>1e-7||amountCents>limit)throw new Error('Enter a positive amount to two decimal places, no greater than the balance on the payment date.');
-   const method=methods.find(x=>x===entry.method);if(!method)throw new Error('Choose a valid money account or payment channel.');
-   const reference=(entry.reference||'').trim();
+   const paymentRows=payments||[],methods=['Bank','Cash','Airtel Money','MTN MoMo','Other'],minDate=String(latest.invoice_date||''),todayDate=todayISO();
+   const balanceOnDate=date=>accruedBreakdown(latest.amount,latest,paymentRows,date).total;
+   const initialBalance=balanceOnDate(todayDate),initialLimit=cents(initialBalance);
+   if(initialLimit<=0)throw new Error('This receivable has no outstanding balance today.');
+   const entry=await window.gcThemedForm({
+    title:'RECORD RECEIVABLE PAYMENT',
+    description:`${latest.customer_name} · Invoice ${latest.invoice_number||'—'} · Current balance ${money(initialBalance)}. Complete all payment details below in one step.`,
+    submitText:'RECORD RECEIPT',
+    fields:[
+     {id:'date',label:'PAYMENT DATE',type:'date',value:todayDate,min:minDate,max:todayDate,required:true,hint:'Enter the actual date money was received.'},
+     {id:'amount',label:'AMOUNT RECEIVED (ZMW)',type:'number',value:(initialLimit/100).toFixed(2),min:'0.01',max:(initialLimit/100).toFixed(2),step:'0.01',required:true,hint:`Maximum on selected date: ${money(initialBalance)}.`},
+     {id:'method',label:'MONEY ACCOUNT / CHANNEL',type:'select',value:'Bank',options:methods.map(v=>({value:v,label:v})),required:true},
+     {id:'reference',label:'PAYMENT REFERENCE (OPTIONAL)',type:'text',value:'',required:false,placeholder:'Receipt or transaction reference'}
+    ],
+    onChange:values=>{if(!validDate(values.date))return null;const balance=Math.max(0,balanceOnDate(values.date)),limit=cents(balance);return {amount:{max:(limit/100).toFixed(2),hint:`Outstanding balance on ${values.date}: ${money(limit/100)}. The payment cannot exceed this amount.`}}},
+    validate:values=>{
+     const date=String(values.date||'');if(!validDate(date)||date>todayDate||date<minDate)return 'Enter a valid payment date on or after the invoice date and no later than today.';
+     const limit=cents(balanceOnDate(date));if(limit<=0)return 'This receivable has no outstanding balance on the selected payment date.';
+     const amount=Number(values.amount),amountCents=cents(amount);if(!Number.isFinite(amount)||amountCents<=0||Math.abs(amount*100-amountCents)>1e-7||amountCents>limit)return `Enter a positive amount to two decimal places, not exceeding ${money(limit/100)} on the selected date.`;
+     if(!methods.includes(values.method))return 'Choose a valid money account or payment channel.';
+     return true;
+    }
+   });
+   if(!entry)return;
+   const date=entry.date,limit=cents(balanceOnDate(date)),amount=Number(entry.amount),amountCents=cents(amount),method=methods.find(x=>x===entry.method),reference=(entry.reference||'').trim();
+   if(!method||amountCents<=0||amountCents>limit)throw new Error('The payment details changed unexpectedly. Refresh the register and check the balance before trying again.');
    const transactionPayload={user_id:user.id,date,type:'Income',area:'Receivables',category:'Trade receivable collection',description:`Receivable collection — ${latest.customer_name} — ${latest.invoice_number}`,amount:amountCents/100,method,notes:reference||`Receivable ID: ${latest.id}`};
    const txDuplicate=await window.gcAskDuplicatePaymentV107('transactions',transactionPayload,'trade receivable collection');if(!txDuplicate.proceed)return;
    const txResult=await sb.from('transactions').insert(transactionPayload).select('id').maybeSingle();let transactionId=txResult.data?.id||null;
@@ -4893,7 +5059,7 @@ $('gcRestoreButton').onclick=()=>{if(!confirm('Restore will upsert records from 
    const duplicate=await window.gcAskDuplicatePaymentV107('trade_receivable_payments',paymentPayload,'trade receivable payment');if(!duplicate.proceed){await sb.from('transactions').delete().eq('id',transactionId).eq('user_id',user.id);return;}
    const saved=await sb.from('trade_receivable_payments').insert(paymentPayload);
    if(saved.error){const check=await sb.from('trade_receivable_payments').select('id').eq('user_id',user.id).eq('transaction_id',transactionId).maybeSingle();if(check.error)throw new Error('Payment status is uncertain. Do not enter it again until you check the receivables register. '+saved.error.message);if(!check.data?.id){const cleanup=await sb.from('transactions').delete().eq('id',transactionId).eq('user_id',user.id).select('id').maybeSingle();if(cleanup.error||!cleanup.data?.id)throw new Error('The payment receipt failed and its temporary income entry could not be removed. Do not retry yet. '+saved.error.message);throw saved.error;}}
-   await loadRecords();toast('Trade receivable payment saved');
+   try{await loadRecords();toast('Trade receivable payment saved')}catch(refreshError){appAlert('Trade receivable payment was saved, but the register did not refresh. Do not record it again; refresh the page. '+(refreshError?.message||''))}
   }catch(err){appAlert('Receivable payment could not be saved or confirmed: '+(err?.message||String(err)))}finally{lock.delete(String(id))}
  };
 
@@ -4936,26 +5102,42 @@ $('gcRestoreButton').onclick=()=>{if(!confirm('Restore will upsert records from 
  // Ensure supplier payment collection uses the accrued amount as at the chosen payment date.
  window.recordPayablePayment=async function(id){
   const key=String(id),locks=window.gcPayablePaymentLocksV98||(window.gcPayablePaymentLocksV98=new Set());if(locks.has(key))return;locks.add(key);
-  try{const p=payables.find(x=>String(x.id)===key);if(!p)throw new Error('Invoice not found. Refresh the register.');if(!sb||!user?.id)throw new Error('Your session has expired. Sign in again.');
+  try{
+   const p=payables.find(x=>String(x.id)===key);if(!p)throw new Error('Invoice not found. Refresh the register.');if(!sb||!user?.id)throw new Error('Your session has expired. Sign in again.');
    const {data:latest,error}=await sb.from('trade_payables').select('id,amount,notes,invoice_date').eq('id',id).eq('user_id',user.id).maybeSingle();if(error)throw error;if(!latest)throw new Error('This invoice was not found in the current account.');
    const {data:payments,error:payErr}=await sb.from('trade_payable_payments').select('id,amount,payment_date,payment_source,scheduled_date,reference').eq('user_id',user.id).eq('payable_id',id).order('payment_date',{ascending:true});if(payErr)throw payErr;
-   const selectedDate=await window.gcThemedForm({title:'RECORD SUPPLIER PAYMENT',description:`Invoice ${p.invoice_number||''}. Enter the actual payment date first.`,submitText:'CONTINUE',fields:[{id:'date',label:'PAYMENT DATE',type:'date',value:todayISO(),min:String(latest.invoice_date||p.invoice_date||''),max:todayISO(),required:true,hint:'Date must be on or after the invoice date.'}]});
-   if(!selectedDate)return;
-   const date=selectedDate.date;if(!validDate(date)||date>todayISO()||date<String(latest.invoice_date||p.invoice_date||''))throw new Error('Enter a valid payment date on or after the invoice date and no later than today.');
-   const automaticOnDate=(payments||[]).filter(x=>x.payment_source==='scheduled_daily'&&String(x.scheduled_date||x.payment_date)===date).reduce((sum,x)=>sum+Number(x.amount||0),0);
-   if(automaticOnDate>0&&!await themedConfirm(`An automatic daily repayment of ${money(automaticOnDate)} is already recorded for ${date}. A manual payment on this date will be counted as an additional payment. Continue?`))return;
-   const meta=typeof gcReadInvoiceMetadata==='function'?gcReadInvoiceMetadata({...p,notes:latest.notes||p.notes}):{};const balance=accruedBreakdown(latest.amount,meta,payments||[],date).total,limit=cents(balance);if(limit<=0)throw new Error('This invoice has no outstanding balance as at the selected payment date.');
-   const methods=['Bank','Cash','Airtel Money','MTN MoMo','Other'];
-   const entry=await window.gcThemedForm({title:'PAYMENT DETAILS',description:`Invoice ${p.invoice_number||''} · Balance on ${date}: ${money(balance)}`,submitText:'RECORD PAYMENT',fields:[
-    {id:'amount',label:'PAYMENT AMOUNT (ZMW)',type:'number',value:balance.toFixed(2),min:'0.01',max:balance.toFixed(2),step:'0.01',required:true,hint:'Cannot exceed the balance shown above.'},
-    {id:'method',label:'MONEY ACCOUNT / CHANNEL',type:'select',value:'Bank',options:methods.map(v=>({value:v,label:v})),required:true},
-    {id:'reference',label:'PAYMENT REFERENCE (OPTIONAL)',type:'text',value:'',required:false,placeholder:'Receipt or transaction reference'}
-   ]});
+   const paymentRows=payments||[],methods=['Bank','Cash','Airtel Money','MTN MoMo','Other'],todayDate=todayISO(),minDate=String(latest.invoice_date||p.invoice_date||'');
+   const meta=typeof gcReadInvoiceMetadata==='function'?gcReadInvoiceMetadata({...p,notes:latest.notes||p.notes}):{};
+   const balanceOnDate=date=>accruedBreakdown(latest.amount,meta,paymentRows,date).total;
+   const initialBalance=balanceOnDate(todayDate),initialLimit=cents(initialBalance);if(initialLimit<=0)throw new Error('This invoice has no outstanding balance today.');
+   const entry=await window.gcThemedForm({
+    title:'RECORD SUPPLIER PAYMENT',
+    description:`${p.invoice_number||'Supplier invoice'} · Outstanding today ${money(initialBalance)}. Complete all payment details below in one step.`,
+    submitText:'RECORD PAYMENT',
+    fields:[
+     {id:'date',label:'PAYMENT DATE',type:'date',value:todayDate,min:minDate,max:todayDate,required:true,hint:'Enter the actual date the supplier was paid.'},
+     {id:'amount',label:'PAYMENT AMOUNT (ZMW)',type:'number',value:(initialLimit/100).toFixed(2),min:'0.01',max:(initialLimit/100).toFixed(2),step:'0.01',required:true,hint:`Maximum on selected date: ${money(initialBalance)}.`},
+     {id:'method',label:'MONEY ACCOUNT / CHANNEL',type:'select',value:'Bank',options:methods.map(v=>({value:v,label:v})),required:true},
+     {id:'reference',label:'PAYMENT REFERENCE (OPTIONAL)',type:'text',value:'',required:false,placeholder:'Receipt or transaction reference'}
+    ],
+    onChange:values=>{if(!validDate(values.date))return null;const balance=Math.max(0,balanceOnDate(values.date)),limit=cents(balance);return {amount:{max:(limit/100).toFixed(2),hint:`Outstanding balance on ${values.date}: ${money(limit/100)}. The payment cannot exceed this amount.`}}},
+    validate:values=>{
+     const date=String(values.date||'');if(!validDate(date)||date>todayDate||(minDate&&date<minDate))return 'Enter a valid payment date on or after the invoice date and no later than today.';
+     const limit=cents(balanceOnDate(date));if(limit<=0)return 'This invoice has no outstanding balance on the selected payment date.';
+     const amount=Number(values.amount),amountCents=cents(amount);if(!Number.isFinite(amount)||amountCents<=0||Math.abs(amount*100-amountCents)>1e-7||amountCents>limit)return `Enter an amount to two decimal places, greater than zero and no more than ${money(limit/100)}.`;
+     if(!methods.includes(values.method))return 'Choose a valid money account or payment channel.';
+     return true;
+    }
+   });
    if(!entry)return;
-   const amount=Number(entry.amount),amountCents=cents(amount);if(!Number.isFinite(amount)||amountCents<=0||Math.abs(amount*100-amountCents)>1e-7||amountCents>limit)throw new Error('Enter an amount to two decimal places, greater than zero and no more than the current balance.');
-   const method=methods.find(v=>v===entry.method);if(!method)throw new Error('Choose a valid money account or payment channel.');const reference=(entry.reference||'').trim();
-   const row={user_id:user.id,payable_id:id,payment_date:date,amount:amountCents/100,method,reference};const duplicate=await window.gcAskDuplicatePaymentV107('trade_payable_payments',row,'supplier invoice payment');if(!duplicate.proceed)return;const {error:saveError}=await sb.from('trade_payable_payments').insert(row);if(saveError){const count=await window.gcPaymentExactCountV107('trade_payable_payments',row);if(count<=duplicate.beforeCount)throw saveError;}
-   await loadRecords();toast('Supplier payment saved');
+   const date=entry.date,limit=cents(balanceOnDate(date)),amount=Number(entry.amount),amountCents=cents(amount),method=methods.find(v=>v===entry.method),reference=(entry.reference||'').trim();
+   if(!method||amountCents<=0||amountCents>limit)throw new Error('The payment details changed unexpectedly. Refresh the invoice and check the balance before trying again.');
+   const automaticOnDate=paymentRows.filter(x=>x.payment_source==='scheduled_daily'&&String(x.scheduled_date||x.payment_date)===date).reduce((sum,x)=>sum+Number(x.amount||0),0);
+   if(automaticOnDate>0&&!await themedConfirm(`An automatic daily repayment of ${money(automaticOnDate)} is already recorded for ${date}. A manual payment on this date will be counted as an additional payment. Continue?`))return;
+   const row={user_id:user.id,payable_id:id,payment_date:date,amount:amountCents/100,method,reference};
+   const duplicate=await window.gcAskDuplicatePaymentV107('trade_payable_payments',row,'supplier invoice payment');if(!duplicate.proceed)return;
+   const {error:saveError}=await sb.from('trade_payable_payments').insert(row);if(saveError){const count=await window.gcPaymentExactCountV107('trade_payable_payments',row);if(count<=duplicate.beforeCount)throw saveError;}
+   try{await loadRecords();toast('Supplier payment saved')}catch(refreshError){appAlert('Supplier payment was saved, but the register did not refresh. Do not record it again; refresh the page. '+(refreshError?.message||''))}
   }catch(err){appAlert('Supplier payment could not be saved or confirmed: '+(err?.message||String(err)))}finally{locks.delete(key)}
  };
  // Keep live payable table rendering, with rate details shown in the existing terms column.
@@ -5007,7 +5189,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 hr,.divider{border-color:#9CA3AF!important}
 </style>
 <script id="gc-school-expenses-functionality">
-function renderSchoolExpenses(){if(!$('schoolExpenseRows'))return;const search=($('schoolExpenseSearch')?.value||'').trim().toLowerCase(),cat=$('schoolExpenseCategory')?.value||'';const rows=transactions.filter(t=>t.area==='School'&&String(t.type).toLowerCase()==='expense'&&(!cat||t.category===cat)&&(!search||[t.description,t.category,t.notes,t.date].some(v=>String(v||'').toLowerCase().includes(search))));$('schoolExpenseTotal').textContent=money(rows.reduce((a,t)=>a+Number(t.amount||0),0));$('schoolExpenseCount').textContent=String(rows.length);$('schoolExpenseRows').innerHTML=tbl(txTable(rows,true),'No school expenses recorded yet. Use “Record school expense” to add chalk, pens, crayons, stationery, cleaning supplies and other costs.');}
+function renderSchoolExpenses(){if(!$('schoolExpenseRows'))return;const search=($('schoolExpenseSearch')?.value||'').trim(),cat=$('schoolExpenseCategory')?.value||'';const rows=transactions.filter(t=>t.area==='School'&&String(t.type).toLowerCase()==='expense'&&(!cat||t.category===cat)&&(!search||gcSearchMatches([t.description,t.category,t.notes,t.date,t.method,t.amount],search)));$('schoolExpenseTotal').textContent=money(rows.reduce((a,t)=>a+Number(t.amount||0),0));$('schoolExpenseCount').textContent=String(rows.length);gcSetSearchFeedback('schoolExpenseSearch',search,rows.length,transactions.filter(t=>t.area==='School'&&String(t.type).toLowerCase()==='expense').length,'expenses');$('schoolExpenseRows').innerHTML=tbl(txTable(rows,true),'No school expenses recorded yet. Use “Record school expense” to add chalk, pens, crayons, stationery, cleaning supplies and other costs.');}
 if($('schoolExpenseSearch'))$('schoolExpenseSearch').addEventListener('input',renderSchoolExpenses);if($('schoolExpenseCategory'))$('schoolExpenseCategory').addEventListener('change',renderSchoolExpenses);if($('exportSchoolExpenses'))$('exportSchoolExpenses').onclick=()=>{const rows=transactions.filter(t=>t.area==='School'&&String(t.type).toLowerCase()==='expense');const keys=['date','category','description','amount','method','notes'];const csv=[keys.join(','),...rows.map(t=>keys.map(k=>'"'+String(t[k]??'').replace(/"/g,'""')+'"').join(','))].join('\r\n');const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='grateful-academy-school-expenses.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 const gcOldLoadForSchool=loadRecords;loadRecords=async function(){await gcOldLoadForSchool();renderSchoolExpenses()};
 const gcOldPageForSchool=page;page=async function(p){if(p==='school-expenses'&&!allowedPages().has(p)){appAlert('Your account does not have access to this section.');return}const r=await gcOldPageForSchool(p);if(p==='school-expenses')renderSchoolExpenses();return r};
@@ -5117,8 +5299,8 @@ async function gcRenderFixedAssets(forceRefresh=false){
   gcFixedAssetRows=data||[];gcFixedAssetRowsLoaded=true;
  }
  const q=(document.getElementById('gcAssetSearch')?.value||'').trim().toLowerCase();
- const filtered=gcFixedAssetRows.filter(a=>[a.asset_name,a.category,a.location,a.condition,a.notes].some(v=>String(v||'').toLowerCase().includes(q)));
- host.innerHTML=tbl([['Asset name','Category','Purchase date','Unit cost (ZMW)','Quantity','Total cost (ZMW)','Condition','Location','Notes','Action'],...filtered.map(a=>[esc(a.asset_name),esc(a.category),esc(a.purchase_date||''),money(a.purchase_cost),String(a.quantity),money(Number(a.purchase_cost||0)*Number(a.quantity||0)),esc(a.condition||''),esc(a.location||''),esc(a.notes||''),`<button class="danger small" type="button" onclick="gcDeleteFixedAsset('${a.id}')">Delete</button>`])],'No fixed assets match your search.');
+ const filtered=gcFixedAssetRows.filter(a=>gcSearchMatches([a.asset_name,a.category,a.location,a.condition,a.notes,a.purchase_date,a.purchase_cost,a.quantity],q));
+ host.innerHTML=tbl([['Asset name','Category','Purchase date','Unit cost (ZMW)','Quantity','Total cost (ZMW)','Condition','Location','Notes','Action'],...filtered.map(a=>[esc(a.asset_name),esc(a.category),esc(a.purchase_date||''),money(a.purchase_cost),String(a.quantity),money(Number(a.purchase_cost||0)*Number(a.quantity||0)),esc(a.condition||''),esc(a.location||''),esc(a.notes||''),`<button class="danger small" type="button" onclick="gcDeleteFixedAsset('${a.id}')">Delete</button>`])],'No fixed assets match your search.');gcSetSearchFeedback('gcAssetSearch',q,filtered.length,gcFixedAssetRows.length,'assets');
 }
 document.getElementById('gcFixedAssetForm')?.addEventListener('submit',async e=>{e.preventDefault();if(userRole!=='administrator'||!sb||!user){appAlert('Administrator access required.');return;}const row={user_id:user.id,asset_name:document.getElementById('gcAssetName').value.trim(),category:document.getElementById('gcAssetCategory').value,purchase_date:document.getElementById('gcAssetPurchaseDate').value,purchase_cost:Number(document.getElementById('gcAssetCost').value),quantity:Number(document.getElementById('gcAssetQuantity').value),condition:document.getElementById('gcAssetCondition').value,location:document.getElementById('gcAssetLocation').value.trim()||null,notes:document.getElementById('gcAssetNotes').value.trim()||null};const {error}=await sb.from('gc_fixed_assets').insert(row);if(error){appAlert('Fixed asset could not be saved: '+error.message);return;}e.target.reset();document.getElementById('gcAssetQuantity').value='1';document.getElementById('gcAssetPurchaseDate').value=typeof today==='string'?today:new Date().toISOString().slice(0,10);await gcRenderFixedAssets(true);toast('Fixed asset saved');});
 document.getElementById('gcAssetSearch')?.addEventListener('input',()=>gcRenderFixedAssets(false));
@@ -5135,8 +5317,23 @@ document.getElementById('gcAssetExport')?.addEventListener('click',()=>window.gc
 #workerRows .tablewrap,#payrollRows .tablewrap{overflow-x:auto}
 </style>
 <script>
-window.editWorker=async function(id){const w=workers.find(x=>String(x.id)===String(id));if(!w)return;const overlay=document.createElement('div');overlay.className='gc-payroll-modal-overlay';overlay.innerHTML=`<form class="gc-payroll-modal"><h2>EDIT WORKER</h2><div class="gc-payroll-modal-grid"><label>Worker full name<input name="name" required maxlength=160 value="${esc(w.full_name||'')}"></label><label>Job title<input name="title" maxlength=120 value="${esc(w.job_title||'')}"></label><label>Basic salary (ZMW)<input name="salary" type="number" min="0" step=".01" required value="${Number(w.basic_salary||0)}"></label><label>Mobile number / contact<input name="phone" type="tel" maxlength=40 value="${esc(w.phone||'')}"></label><label>Department / business area<select name="department">${['Administration','School','TUCK SHOP','SALOON','GROCERY','Rentals','Other'].map(v=>`<option value="${esc(v)}" ${String(w.department||'Administration')===v?'selected':''}>${esc(gcAreaLabel(v))}</option>`).join('')}</select></label><label>Employment type<select name="employment">${['Permanent','Contract','Part-time','Casual','Hourly'].map(v=>`<option ${String(w.employment_type||'Permanent')===v?'selected':''}>${v}</option>`).join('')}</select></label><label>Pay frequency<select name="frequency">${['Monthly','Weekly','Daily','Hourly'].map(v=>`<option ${String(w.pay_frequency||'Monthly')===v?'selected':''}>${v}</option>`).join('')}</select></label></div><div class="gc-payroll-modal-actions"><button type="button" class="soft" data-cancel>Cancel</button><button class="primary">Save changes</button></div></form>`;document.body.appendChild(overlay);const form=overlay.querySelector('form');overlay.querySelector('[data-cancel]').onclick=()=>overlay.remove();overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove()});form.addEventListener('submit',async e=>{e.preventDefault();const name=form.elements.name.value.trim(),salary=Number(form.elements.salary.value);if(!name)return appAlert('Worker name is required.');if(!Number.isFinite(salary)||salary<0)return appAlert('Enter a valid non-negative salary.');const save=form.querySelector('button[type=submit],button:not([type])');if(save){save.disabled=true;save.textContent='Saving…'}try{const {data,error}=await sb.from('workers').update({full_name:name,job_title:form.elements.title.value.trim()||null,basic_salary:salary,phone:form.elements.phone.value.trim()||null,department:form.elements.department.value||'Administration',employment_type:form.elements.employment.value||'Permanent',pay_frequency:form.elements.frequency.value||'Monthly'}).eq('id',id).eq('user_id',user.id).select('id').maybeSingle();if(error){appAlert('Worker could not be updated: '+error.message);return}if(!data){appAlert('No worker record was updated. Refresh the register and check your permissions.');return}overlay.remove();await loadRecords();toast('Worker updated')}catch(error){appAlert('Worker could not be updated: '+(error?.message||String(error)))}finally{if(save){save.disabled=false;save.textContent='Save changes'}}})};
-window.editPayrollRecord=async function(id){const r=payrollRecords.find(x=>String(x.id)===String(id));if(!r)return;const w=workers.find(x=>String(x.id)===String(r.worker_id))||{};const overlay=document.createElement('div');overlay.className='gc-payroll-modal-overlay';overlay.innerHTML=`<form class="gc-payroll-modal"><h2>EDIT PAYROLL RECORD</h2><p class="hint">${esc(w.full_name||'Worker')}</p><div class="gc-payroll-modal-grid"><label>Pay period<input name="period" type="date" required value="${esc(r.pay_period||today)}"></label><label>Basic pay<input name="basic_pay" type="number" min="0" step=".01" required value="${Number(r.basic_pay||0)}"></label><label>Allowances<input name="allowances" type="number" min="0" step=".01" value="${Number(r.allowances||0)}"></label><label>Overtime<input name="overtime_pay" type="number" min="0" step=".01" value="${Number(r.overtime_pay||0)}"></label><label>Bonus<input name="bonus_pay" type="number" min="0" step=".01" value="${Number(r.bonus_pay||0)}"></label><label>Commission<input name="commission_pay" type="number" min="0" step=".01" value="${Number(r.commission_pay||0)}"></label><label>Advance / loan deduction<input name="advance_deduction" type="number" min="0" step=".01" value="${Number(r.advance_deduction||0)}"></label><label>Other deductions<input name="other_deductions" type="number" min="0" step=".01" value="${Number(r.other_deductions||0)}"></label><label>Status<select name="status"><option ${r.payment_status==='Pending Review'?'selected':''}>Pending Review</option><option ${r.payment_status==='Approved'?'selected':''}>Approved</option><option ${r.payment_status==='Paid'?'selected':''}>Paid</option></select></label><label>Payment method<input name="method" value="${esc(r.payment_method||'Cash')}"></label><label>Payment date<input name="payment_date" type="date" value="${esc(r.payment_date||'')}"></label><label>Payment reference<input name="reference" value="${esc(r.payment_reference||'')}"></label></div><div class="gc-payroll-modal-actions"><button type="button" class="soft" data-cancel>Cancel</button><button class="primary">Save changes</button></div></form>`;document.body.appendChild(overlay);const form=overlay.querySelector('form');const teacherRecord=String(w.job_title||'').trim().toLowerCase().includes('teacher');overlay.querySelector('[data-cancel]').onclick=()=>overlay.remove();form.addEventListener('submit',async e=>{e.preventDefault();const period=form.elements.period.value,teacher=String(w.job_title||'').toLowerCase().includes('teacher'),month=Number(period.slice(5,7)),status=form.elements.status.value,paymentDate=form.elements.payment_date.value;const vals={};['basic_pay','allowances','overtime_pay','bonus_pay','commission_pay','advance_deduction','other_deductions'].forEach(k=>vals[k]=Number(form.elements[k].value)||0);vals.napsa_amount=teacher?Math.round((vals.basic_pay*0.05)*100)/100:0;const gross=vals.basic_pay+vals.allowances+vals.overtime_pay+vals.bonus_pay+vals.commission_pay,net=gross-vals.napsa_amount-vals.advance_deduction-vals.other_deductions;if(teacher&&[4,8,12].includes(month)&&status==='Paid'){appAlert('Teachers are not paid in April, August, or December.');return}const dueMonth=({3:5,7:9,11:1})[month];if(teacher&&dueMonth&&status==='Paid'&&paymentDate&&Number(paymentDate.slice(5,7))!==dueMonth){appAlert('Teacher contract: March pay is paid in May, July pay in September, and November pay in January.');return}if(net<0)return appAlert('Deductions cannot exceed gross pay.');const row={pay_period:period,...vals,gross_pay:gross,net_pay:net,payment_status:status,payment_method:form.elements.method.value.trim()||'Cash',payment_date:paymentDate||null,payment_reference:form.elements.reference.value.trim()||null,approved_at:status==='Approved'||status==='Paid'?new Date().toISOString():null};const {data,error}=await sb.from('payroll_records').update(row).eq('id',id).eq('user_id',user.id).select('id').maybeSingle();if(error)return appAlert('Payroll record could not be updated: '+error.message);if(!data)return appAlert('No payroll record was updated. Refresh the register and check your permissions.');overlay.remove();await loadRecords();toast('Payroll record updated')});};
+window.editWorker=async function(id){
+ const w=workers.find(x=>String(x.id)===String(id));if(!w)return;
+ const departments=['Administration','School','TUCK SHOP','SALOON','GROCERY','Rentals','Other'];if(w.department&&!departments.includes(w.department))departments.push(w.department);
+ const employments=['Permanent','Contract','Part-time','Casual','Hourly'],frequencies=['Monthly','Weekly','Daily','Hourly'];
+ const entry=await window.gcThemedForm({title:'EDIT WORKER DETAILS',description:`Update the employment details for ${w.full_name||'this worker'}. All fields are on this single form.`,submitText:'SAVE CHANGES',fields:[
+  {id:'name',label:'WORKER FULL NAME',type:'text',value:w.full_name||'',maxlength:'160',required:true},
+  {id:'title',label:'JOB TITLE',type:'text',value:w.job_title||'',maxlength:'120'},
+  {id:'salary',label:'BASIC SALARY (ZMW)',type:'number',value:Number(w.basic_salary||0).toFixed(2),min:'0',step:'0.01',required:true},
+  {id:'phone',label:'MOBILE NUMBER / CONTACT',type:'tel',value:w.phone||'',maxlength:'40'},
+  {id:'department',label:'DEPARTMENT / BUSINESS AREA',type:'select',value:w.department||'Administration',options:departments.map(v=>({value:v,label:gcAreaLabel(v)}))},
+  {id:'employment',label:'EMPLOYMENT TYPE',type:'select',value:w.employment_type||'Permanent',options:employments},
+  {id:'frequency',label:'PAY FREQUENCY',type:'select',value:w.pay_frequency||'Monthly',options:frequencies}
+ ],validate:v=>{const salary=Number(v.salary);if(!v.name.trim())return 'Worker full name is required.';if(!Number.isFinite(salary)||salary<0||Math.abs(salary*100-Math.round(salary*100))>1e-7)return 'Enter a non-negative salary with no more than two decimal places.';return true;}});
+ if(!entry)return;
+ try{const salary=Number(entry.salary);const {data,error}=await sb.from('workers').update({full_name:entry.name.trim(),job_title:entry.title.trim()||null,basic_salary:salary,phone:entry.phone.trim()||null,department:entry.department||'Administration',employment_type:entry.employment||'Permanent',pay_frequency:entry.frequency||'Monthly'}).eq('id',id).eq('user_id',user.id).select('id').maybeSingle();if(error)throw error;if(!data)throw new Error('No worker record was updated. Refresh the register and check your permissions.');try{await loadRecords();toast('Worker updated')}catch(refreshError){appAlert('Worker was updated, but the register did not refresh. Do not edit it again; refresh the page. '+(refreshError?.message||''))}}catch(error){appAlert('Worker could not be updated: '+(error?.message||String(error)))}
+};
+// Payroll editing is registered later through the shared V126 single-card form.
 </script>
 <style id="gc-palette-modal-styles">.gc-payroll-modal-overlay{position:fixed;inset:0;z-index:99999;background:rgba(0,32,76,.72);display:flex;align-items:center;justify-content:center;padding:16px}.gc-payroll-modal{width:min(680px,100%);max-height:90vh;overflow:auto;background:#eaf3ff;color:#16283d;border:2px solid #00509e;border-radius:18px;padding:22px;box-shadow:0 20px 60px #001b3860}.gc-payroll-modal h2{margin:0 0 8px;color:#003366;font-size:18px}.gc-payroll-modal .hint{color:#315a85}.gc-payroll-modal-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.gc-payroll-modal-grid label{font-size:12px;font-weight:700;color:#003366}.gc-payroll-modal-grid input,.gc-payroll-modal-grid select{display:block;width:100%;margin-top:5px;padding:10px;border:1px solid #8bb8e8;border-radius:8px;background:#f8fbff;color:#16283d;accent-color:#00509e}.gc-payroll-modal-grid input:focus,.gc-payroll-modal-grid select:focus{outline:2px solid #007acc;outline-offset:1px;border-color:#00509e}.gc-payroll-modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}.gc-payroll-modal-actions button{min-height:38px;padding:8px 12px;line-height:1;border-radius:9px;border:1px solid #00509e}.gc-payroll-modal-actions button.primary{background:#00509e;color:#fff}.gc-payroll-modal-actions button.soft{background:#cce0ff;color:#003366}@media(max-width:480px){.gc-payroll-modal-grid{grid-template-columns:1fr}}.actions button,.bar button,.gc-exp-tools button{min-height:36px;align-self:center;line-height:1.15;padding-top:8px;padding-bottom:8px}</style><style id="gc-teacher-return-styles">.gc-teacher-return-header{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff;color:#003366;border:1px solid #e2eaf4;border-radius:10px;padding:14px 16px;margin-bottom:14px}.gc-teacher-return-header h3{color:#003366;margin:0;font-size:16px}.gc-teacher-return-header p{margin:3px 0 0;color:#00509e;font-size:11px;font-weight:800;letter-spacing:.7px}.gc-teacher-return-header .primary{background:#cce0ff;color:#003366;border:1px solid #8bb8e8}.gc-teacher-return-panel th{background:#cce0ff;color:#003366}.gc-teacher-return-panel .worker-edit-icon{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;background:#cce0ff;color:#003366;border:1px solid #8bb8e8;border-radius:7px;font-size:18px}.gc-teacher-return-panel .worker-edit-icon:hover{background:#66a3ff}@media(max-width:650px){.gc-teacher-return-header{align-items:flex-start}.gc-teacher-return-header h3{padding-right:0}.gc-teacher-return-header button{white-space:nowrap;padding:8px 10px}} .gc-return-actions{display:inline-flex;gap:5px;align-items:center}.gc-teacher-return-panel .gc-return-delete{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;background:#ffe3e6;color:#b42332;border:1px solid #e5484d;border-radius:7px;font-size:22px;line-height:1;font-weight:800}.gc-teacher-return-panel .gc-return-delete:hover,.gc-return-confirm-delete:hover{background:#f8bfc6}.gc-return-confirm-delete{background:#c62828;color:#fff;border:1px solid #a71922;border-radius:9px;padding:8px 12px;min-height:38px;font-weight:700}</style>
 <script id="gc-teacher-return-script">
@@ -7836,7 +8033,7 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
  }
  function tableColumns(table){
   const cells=[...(table.tHead?.rows?.[0]?.cells||[])];
-  return cells.map((th,index)=>({index:originalIndex(th,index),label:labelOf(th,index),hidden:th.hidden||getComputedStyle(th).display==='none'})).sort((a,b)=>a.index-b.index);
+  return cells.map((th,index)=>({index:originalIndex(th,index),label:labelOf(th,index),hidden:(th.hidden||getComputedStyle(th).display==='none')&&th.dataset.gcCompactHidden!=='true'})).sort((a,b)=>a.index-b.index);
  }
  function rowCellMap(table,row){
   const cells=[...(row?.cells||[])];
@@ -7850,7 +8047,7 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
   const controlValues=controls.map(control=>String(control.value??'').trim()).filter(value=>value!=='');
   if(controlValues.length)return controlValues.join(' · ');
   const clone=cell.cloneNode(true);
-  clone.querySelectorAll('.gc-bulk-cell-control,.gc-bulk-review-badge,.gc-row-detail-trigger,.gc-col-resizer,.gc-sort-indicator,button,input,select,textarea').forEach(el=>el.remove());
+  clone.querySelectorAll('.gc-bulk-cell-control,.gc-bulk-review-badge,.gc-row-detail-trigger,.gc-col-resizer,.gc-sort-indicator,button,input,select,textarea,[data-gc-compact-hidden="true"]').forEach(el=>el.remove());
   const text=String(clone.textContent||'').replace(/\s+/g,' ').trim();
   if(text)return text;
   const semantic=clone.querySelector('[title],[aria-label]');
@@ -13544,32 +13741,50 @@ html body #app #page-pupils #pupilRows .gc-table-shell .tablewrap > table[data-g
  // Safer payroll editing: validate paid dates, preserve cents, and block duplicate pay periods.
  window.editPayrollRecord=async function(id){
   const r=payrollRecords.find(x=>String(x.id)===String(id));if(!r)return;
-  const w=workers.find(x=>String(x.id)===String(r.worker_id))||{};
-  const overlay=document.createElement('div');overlay.className='gc-payroll-modal-overlay';
-  overlay.innerHTML=`<form class="gc-payroll-modal"><h2>EDIT PAYROLL RECORD</h2><p class="hint">${esc(w.full_name||'Worker')}</p><div class="gc-payroll-modal-grid"><label>Pay period<input name="period" type="date" required value="${esc(r.pay_period||today)}"></label><label>Basic pay<input name="basic_pay" type="number" min="0" step=".01" required value="${Number(r.basic_pay||0)}"></label><label>Allowances<input name="allowances" type="number" min="0" step=".01" value="${Number(r.allowances||0)}"></label><label>Overtime<input name="overtime_pay" type="number" min="0" step=".01" value="${Number(r.overtime_pay||0)}"></label><label>Bonus<input name="bonus_pay" type="number" min="0" step=".01" value="${Number(r.bonus_pay||0)}"></label><label>Commission<input name="commission_pay" type="number" min="0" step=".01" value="${Number(r.commission_pay||0)}"></label><label>Advance / loan deduction<input name="advance_deduction" type="number" min="0" step=".01" value="${Number(r.advance_deduction||0)}"></label><label>Other deductions<input name="other_deductions" type="number" min="0" step=".01" value="${Number(r.other_deductions||0)}"></label><label>Status<select name="status"><option ${r.payment_status==='Pending Review'?'selected':''}>Pending Review</option><option ${r.payment_status==='Approved'?'selected':''}>Approved</option><option ${r.payment_status==='Paid'?'selected':''}>Paid</option></select></label><label>Payment method<input name="method" value="${esc(r.payment_method||'Cash')}"></label><label>Payment date<input name="payment_date" type="date" value="${esc(r.payment_date||'')}"></label><label>Payment reference<input name="reference" value="${esc(r.payment_reference||'')}"></label></div><div class="gc-payroll-modal-actions"><button type="button" class="soft" data-cancel>Cancel</button><button class="primary" type="submit">Save changes</button></div></form>`;
-  document.body.appendChild(overlay);const form=overlay.querySelector('form');overlay.querySelector('[data-cancel]').onclick=()=>overlay.remove();
-  form.addEventListener('submit',async e=>{
-   e.preventDefault();if(form.dataset.saving==='true')return;form.dataset.saving='true';const button=form.querySelector('button[type="submit"]');if(button){button.disabled=true;button.textContent='Saving…'}
-   try{
-    const period=form.elements.period.value,teacher=String(w.job_title||'').toLowerCase().includes('teacher'),month=Number(period.slice(5,7)),status=form.elements.status.value,paymentDate=form.elements.payment_date.value;
-    if(!window.gcIsValidIsoDateV98(period))throw new Error('Enter a valid pay period date.');
-    if(teacher&&[4,8,12].includes(month))throw new Error('Teachers are not paid in April, August, or December.');
-    const keys=['basic_pay','allowances','overtime_pay','bonus_pay','commission_pay','advance_deduction','other_deductions'],v={};
-    for(const k of keys){const n=Number(form.elements[k].value||0);if(!Number.isFinite(n)||n<0||Math.abs(n*100-Math.round(n*100))>1e-7)throw new Error('Payroll amounts must be non-negative and no more than two decimal places.');v[k]=Math.round(n*100)}
-    const grossC=v.basic_pay+v.allowances+v.overtime_pay+v.bonus_pay+v.commission_pay,napsaC=teacher?Math.round(v.basic_pay*0.05):0,netC=grossC-napsaC-v.advance_deduction-v.other_deductions;
-    if(netC<0)throw new Error('Deductions cannot exceed gross pay.');
-    if(paymentDate&&!window.gcIsValidIsoDateV98(paymentDate))throw new Error('Enter a valid payment date.');
-    if(status==='Paid'&&!paymentDate)throw new Error('Enter the actual payment date before marking payroll as Paid.');
-    if(paymentDate&&paymentDate<period)throw new Error('Payment date cannot be earlier than the pay period date.');
-    if(status==='Paid'&&paymentDate>today)throw new Error('A record marked Paid cannot have a future payment date.');
-    const dueMonth=({3:5,7:9,11:1})[month],dueYear=Number(period.slice(0,4))+(month===11?1:0);if(teacher&&dueMonth&&paymentDate&&(Number(paymentDate.slice(5,7))!==dueMonth||Number(paymentDate.slice(0,4))!==dueYear))throw new Error('Teacher contract: March pay is paid in May, July pay in September, and November pay in January of the following year.');
-    const duplicate=payrollRecords.find(x=>String(x.id)!==String(id)&&String(x.worker_id)===String(r.worker_id)&&String(x.pay_period)===String(period));if(duplicate)throw new Error('A payroll record already exists for this worker and pay period. Edit that record instead.');
-    const row={pay_period:period,basic_pay:v.basic_pay/100,allowances:v.allowances/100,overtime_pay:v.overtime_pay/100,bonus_pay:v.bonus_pay/100,commission_pay:v.commission_pay/100,gross_pay:grossC/100,napsa_rate:teacher?5:0,napsa_amount:napsaC/100,advance_deduction:v.advance_deduction/100,other_deductions:v.other_deductions/100,net_pay:netC/100,payment_status:status,payment_method:form.elements.method.value.trim()||'Cash',payment_date:paymentDate||null,payment_reference:form.elements.reference.value.trim()||null,approved_at:status==='Approved'||status==='Paid'?new Date().toISOString():null};
-    const {data,error}=await sb.from('payroll_records').update(row).eq('id',id).eq('user_id',user.id).select('id').maybeSingle();if(error)throw error;if(!data)throw new Error('No payroll record was updated. Refresh the register and check your permissions.');
-    overlay.remove();try{await loadRecords();toast('Payroll record updated')}catch(refreshError){appAlert('Payroll record was updated, but the register did not refresh. Do not edit it again until you refresh. '+(refreshError?.message||''))}
-   }catch(error){appAlert('Payroll record could not be updated: '+(error?.message||String(error)))}
-   finally{form.dataset.saving='false';if(button){button.disabled=false;button.textContent='Save changes'}}
-  });
+  const w=workers.find(x=>String(x.id)===String(r.worker_id))||{},teacher=String(w.job_title||'').toLowerCase().includes('teacher');
+  const statusOptions=['Pending Review','Approved','Paid'];
+  const entry=await window.gcThemedForm({title:'EDIT PAYROLL RECORD',description:`${w.full_name||'Worker'} · Update payroll amounts, status and payment details in this single form.`,submitText:'SAVE CHANGES',fields:[
+   {id:'period',label:'PAY PERIOD',type:'date',value:r.pay_period||today,required:true},
+   {id:'basic_pay',label:'BASIC PAY (ZMW)',type:'number',value:Number(r.basic_pay||0).toFixed(2),min:'0',step:'0.01',required:true},
+   {id:'allowances',label:'ALLOWANCES (ZMW)',type:'number',value:Number(r.allowances||0).toFixed(2),min:'0',step:'0.01'},
+   {id:'overtime_pay',label:'OVERTIME (ZMW)',type:'number',value:Number(r.overtime_pay||0).toFixed(2),min:'0',step:'0.01'},
+   {id:'bonus_pay',label:'BONUS (ZMW)',type:'number',value:Number(r.bonus_pay||0).toFixed(2),min:'0',step:'0.01'},
+   {id:'commission_pay',label:'COMMISSION (ZMW)',type:'number',value:Number(r.commission_pay||0).toFixed(2),min:'0',step:'0.01'},
+   {id:'advance_deduction',label:'ADVANCE / LOAN DEDUCTION (ZMW)',type:'number',value:Number(r.advance_deduction||0).toFixed(2),min:'0',step:'0.01'},
+   {id:'other_deductions',label:'OTHER DEDUCTIONS (ZMW)',type:'number',value:Number(r.other_deductions||0).toFixed(2),min:'0',step:'0.01'},
+   {id:'status',label:'PAYMENT STATUS',type:'select',value:r.payment_status||'Pending Review',options:statusOptions},
+   {id:'method',label:'PAYMENT METHOD',type:'text',value:r.payment_method||'Cash',required:true},
+   {id:'payment_date',label:'ACTUAL PAYMENT DATE',type:'date',value:r.payment_date||'',min:r.pay_period||today,max:today,hint:'Required when the record is marked Paid.'},
+   {id:'reference',label:'PAYMENT REFERENCE',type:'text',value:r.payment_reference||''}
+  ],
+  onChange:v=>({payment_date:{min:v.period||''}}),
+  validate:v=>{
+   const period=v.period,month=Number(String(period).slice(5,7)),status=v.status,paymentDate=v.payment_date;
+   if(!window.gcIsValidIsoDateV98(period))return 'Enter a valid pay period date.';
+   if(teacher&&[4,8,12].includes(month))return 'Teachers are not paid in April, August, or December.';
+   const keys=['basic_pay','allowances','overtime_pay','bonus_pay','commission_pay','advance_deduction','other_deductions'],amounts={};
+   for(const k of keys){const n=Number(v[k]||0);if(!Number.isFinite(n)||n<0||Math.abs(n*100-Math.round(n*100))>1e-7)return 'Payroll amounts must be non-negative and have no more than two decimal places.';amounts[k]=Math.round(n*100)}
+   const grossC=amounts.basic_pay+amounts.allowances+amounts.overtime_pay+amounts.bonus_pay+amounts.commission_pay,napsaC=teacher?Math.round(amounts.basic_pay*0.05):0,netC=grossC-napsaC-amounts.advance_deduction-amounts.other_deductions;
+   if(netC<0)return 'Deductions cannot exceed gross pay.';
+   if(paymentDate&&!window.gcIsValidIsoDateV98(paymentDate))return 'Enter a valid actual payment date.';
+   if(status==='Paid'&&!paymentDate)return 'Enter the actual payment date before marking payroll as Paid.';
+   if(paymentDate&&paymentDate<period)return 'Payment date cannot be earlier than the pay period date.';
+   if(status==='Paid'&&paymentDate>today)return 'A record marked Paid cannot have a future payment date.';
+   const dueMonth=({3:5,7:9,11:1})[month],dueYear=Number(period.slice(0,4))+(month===11?1:0);
+   if(teacher&&dueMonth&&paymentDate&&(Number(paymentDate.slice(5,7))!==dueMonth||Number(paymentDate.slice(0,4))!==dueYear))return 'Teacher contract: March pay is paid in May, July pay in September, and November pay in January of the following year.';
+   const duplicate=payrollRecords.find(x=>String(x.id)!==String(id)&&String(x.worker_id)===String(r.worker_id)&&String(x.pay_period)===String(period));
+   if(duplicate)return 'A payroll record already exists for this worker and pay period. Edit the existing record instead.';
+   return true;
+  }});
+  if(!entry)return;
+  try{
+   const period=entry.period,month=Number(period.slice(5,7)),keys=['basic_pay','allowances','overtime_pay','bonus_pay','commission_pay','advance_deduction','other_deductions'],v={};
+   for(const k of keys)v[k]=Math.round(Number(entry[k]||0)*100);
+   const grossC=v.basic_pay+v.allowances+v.overtime_pay+v.bonus_pay+v.commission_pay,napsaC=teacher?Math.round(v.basic_pay*0.05):0,netC=grossC-napsaC-v.advance_deduction-v.other_deductions;
+   const row={pay_period:period,basic_pay:v.basic_pay/100,allowances:v.allowances/100,overtime_pay:v.overtime_pay/100,bonus_pay:v.bonus_pay/100,commission_pay:v.commission_pay/100,gross_pay:grossC/100,napsa_rate:teacher?5:0,napsa_amount:napsaC/100,advance_deduction:v.advance_deduction/100,other_deductions:v.other_deductions/100,net_pay:netC/100,payment_status:entry.status,payment_method:entry.method.trim()||'Cash',payment_date:entry.payment_date||null,payment_reference:entry.reference.trim()||null,approved_at:entry.status==='Approved'||entry.status==='Paid'?new Date().toISOString():null};
+   const {data,error}=await sb.from('payroll_records').update(row).eq('id',id).eq('user_id',user.id).select('id').maybeSingle();if(error)throw error;if(!data)throw new Error('No payroll record was updated. Refresh the register and check your permissions.');
+   try{await loadRecords();toast('Payroll record updated')}catch(refreshError){appAlert('Payroll record was updated, but the register did not refresh. Do not edit it again until you refresh. '+(refreshError?.message||''))}
+  }catch(error){appAlert('Payroll record could not be updated: '+(error?.message||String(error)))}
  };
 })();
 </script>
@@ -14117,98 +14332,116 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
 }
 </style>
 
-<script id="gc-themed-input-helper-v117">(function(){
+<script id="gc-themed-input-helper-v126">(function(){
  'use strict';
- if(window.gcThemedForm)return;
- const escAttr=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ if(window.gcThemedForm&&window.gcThemedForm.__v126)return;
  const style=document.createElement('style');
- style.id='gc-themed-input-styles-v117';
+ style.id='gc-themed-input-styles-v126';
  style.textContent=`
- .gc-input-modal-overlay{position:fixed;inset:0;z-index:100500;display:flex;align-items:center;justify-content:center;padding:clamp(10px,3vw,24px);background:rgba(0,32,76,.62)}
- .gc-input-modal{width:min(600px,100%);max-height:min(92vh,900px);overflow:auto;background:#fff;color:#003366;border:1px solid #b5d0f2;border-radius:16px;box-shadow:0 22px 70px rgba(0,24,56,.3);padding:clamp(16px,3vw,24px);font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif}
- .gc-input-modal-header{margin:0 0 16px;padding:0 0 12px;border-bottom:1px solid #e5edf7}
- .gc-input-modal-title{margin:0;color:#003366;font-size:17px;line-height:1.3;font-weight:850;letter-spacing:.025em}
- .gc-input-modal-description{margin:6px 0 0;color:#315b82;font-size:13px;line-height:1.45}
+ .gc-input-modal-overlay{position:fixed;inset:0;z-index:100500;display:flex;align-items:center;justify-content:center;padding:clamp(10px,3vw,24px);background:rgba(15,23,42,.66)}
+ .gc-input-modal{width:min(640px,100%);max-height:min(92vh,900px);overflow:auto;background:#FFFFFF;color:#0F172A;border:1px solid #9CA3AF;border-top:5px solid #003366;border-radius:14px;box-shadow:0 22px 70px rgba(15,23,42,.3);padding:clamp(16px,3vw,24px);font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif}
+ .gc-input-modal-header{margin:0 0 16px;padding:0 0 12px;border-bottom:1px solid #E5E7EB}
+ .gc-input-modal-title{margin:0;color:#003366;font-size:17px;line-height:1.3;font-weight:850;letter-spacing:.025em;text-transform:uppercase}
+ .gc-input-modal-description{margin:6px 0 0;color:#4B5563;font-size:13px;line-height:1.5}
  .gc-input-modal-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
- .gc-input-modal-field{display:block;min-width:0;margin:0!important;color:#003366;font-size:12px!important;font-weight:800!important;line-height:1.35}
+ .gc-input-modal-field{display:block;min-width:0;margin:0!important;color:#003366;font-size:12px!important;font-weight:800!important;line-height:1.35;text-transform:uppercase}
  .gc-input-modal-field.gc-input-full{grid-column:1/-1}
- .gc-input-modal-field>input,.gc-input-modal-field>select,.gc-input-modal-field>textarea{display:block;width:100%;min-width:0;min-height:44px;margin-top:6px;padding:10px 12px;border:1px solid #b5d0f2;border-radius:9px;background:#fff;color:#003366;font:500 15px/1.4 system-ui,-apple-system,Segoe UI,Arial,sans-serif;box-shadow:0 1px 2px rgba(0,38,77,.04);outline:none}
+ .gc-input-modal-field>input,.gc-input-modal-field>select,.gc-input-modal-field>textarea{display:block;width:100%;min-width:0;min-height:44px;margin-top:6px;padding:10px 12px;border:1px solid #9CA3AF;border-radius:8px;background:#FFFFFF;color:#0F172A;font:500 15px/1.4 system-ui,-apple-system,Segoe UI,Arial,sans-serif;box-shadow:none;outline:none;text-transform:none}
  .gc-input-modal-field>textarea{min-height:88px;resize:vertical}
- .gc-input-modal-field>input:focus,.gc-input-modal-field>select:focus,.gc-input-modal-field>textarea:focus{border-color:#007acc;box-shadow:0 0 0 3px rgba(0,122,204,.14)}
- .gc-input-modal-field>input::placeholder,.gc-input-modal-field>textarea::placeholder{color:#7187a0;opacity:1}
- .gc-input-modal-hint{display:block;margin-top:5px;color:#52708e;font-size:11px;font-weight:500;line-height:1.4}
- .gc-input-modal-error{display:none;margin:12px 0 0;padding:9px 11px;border:1px solid #f0b9bf;border-radius:8px;background:#fff2f3;color:#a12332;font-size:12px;font-weight:650}
+ .gc-input-modal-field>input:focus,.gc-input-modal-field>select:focus,.gc-input-modal-field>textarea:focus{border-color:#003366;box-shadow:0 0 0 3px rgba(0,51,102,.13)}
+ .gc-input-modal-field>input::placeholder,.gc-input-modal-field>textarea::placeholder{color:#6B7280;opacity:1}
+ .gc-input-modal-hint{display:block;margin-top:5px;color:#4B5563;font-size:11px;font-weight:500;line-height:1.4;text-transform:none}
+ .gc-input-modal-error{display:none;margin:12px 0 0;padding:9px 11px;border:1px solid #DC2626;border-radius:8px;background:#FEF2F2;color:#991B1B;font-size:12px;font-weight:650}
  .gc-input-modal-error.show{display:block}
- .gc-input-modal-actions{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin-top:19px;padding-top:13px;border-top:1px solid #e5edf7}
- .gc-input-modal-actions button{min-height:40px;padding:9px 15px;border:1px solid transparent;border-radius:9px;font-size:12px;font-weight:800;letter-spacing:.02em}
- .gc-input-modal-cancel{background:#e5edf7!important;color:#003366!important;border-color:#c7d8eb!important}
- .gc-input-modal-submit{background:#007acc!important;color:#fff!important;border-color:#005f9e!important}
- .gc-input-modal-actions button:disabled{opacity:.55;cursor:not-allowed}
- @media(max-width:520px){.gc-input-modal{border-radius:13px}.gc-input-modal-fields{grid-template-columns:1fr}.gc-input-modal-field.gc-input-full{grid-column:auto}.gc-input-modal-actions{display:grid;grid-template-columns:1fr 1fr}.gc-input-modal-actions button{width:100%}}
+ .gc-input-modal-actions{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin-top:19px;padding-top:13px;border-top:1px solid #E5E7EB}
+ .gc-input-modal-actions button{min-height:40px;padding:9px 15px;border:1px solid transparent;border-radius:8px;font-size:12px;font-weight:800;letter-spacing:.02em}
+ .gc-input-modal-cancel{background:#E5E7EB!important;color:#0F172A!important;border-color:#9CA3AF!important}
+ .gc-input-modal-submit{background:#003366!important;color:#FFFFFF!important;border-color:#003366!important}
+ .gc-input-modal-actions button:disabled{opacity:.55;cursor:wait}
+ @media(max-width:520px){.gc-input-modal{border-radius:12px}.gc-input-modal-fields{grid-template-columns:1fr}.gc-input-modal-field.gc-input-full{grid-column:auto}.gc-input-modal-actions{display:grid;grid-template-columns:1fr 1fr}.gc-input-modal-actions button{width:100%}}
  `;
  document.head.appendChild(style);
+ const esc=v=>String(v??'');
  window.gcThemedForm=function(config={}){
+  if(window.gcThemedFormActive)return Promise.resolve(null);
+  window.gcThemedFormActive=true;
   return new Promise(resolve=>{
+   const previousFocus=document.activeElement;
    const overlay=document.createElement('div');overlay.className='gc-input-modal-overlay';overlay.setAttribute('data-gc-input-modal','true');
-   const dialog=document.createElement('section');dialog.className='gc-input-modal';dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');
+   const dialog=document.createElement('section');dialog.className='gc-input-modal';dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',String(config.title||'ENTER DETAILS'));
    const heading=document.createElement('header');heading.className='gc-input-modal-header';
-   const title=document.createElement('h2');title.className='gc-input-modal-title';title.textContent=String(config.title||'ENTER DETAILS');
-   heading.appendChild(title);
-   if(config.description){const desc=document.createElement('p');desc.className='gc-input-modal-description';desc.textContent=String(config.description);heading.appendChild(desc)}
+   const title=document.createElement('h2');title.className='gc-input-modal-title';title.textContent=esc(config.title||'ENTER DETAILS');heading.appendChild(title);
+   if(config.description){const desc=document.createElement('p');desc.className='gc-input-modal-description';desc.textContent=esc(config.description);heading.appendChild(desc)}
    dialog.appendChild(heading);
-   const form=document.createElement('form');form.noValidate=true;
+   const form=document.createElement('form');form.noValidate=true;form.autocomplete='off';
    const grid=document.createElement('div');grid.className='gc-input-modal-fields';
    const controls=new Map();
    (Array.isArray(config.fields)?config.fields:[]).forEach((field,index)=>{
-    const wrap=document.createElement('label');wrap.className='gc-input-modal-field'+(field.full?' gc-input-full':'');wrap.textContent=String(field.label||field.id||'VALUE');
+    const id=String(field.id||`field${index}`);
+    const wrap=document.createElement('label');wrap.className='gc-input-modal-field'+(field.full?' gc-input-full':'');wrap.appendChild(document.createTextNode(esc(field.label||id)));
     let control;
     if(field.type==='select'){
      control=document.createElement('select');
-     (field.options||[]).forEach(option=>{const item=typeof option==='string'?{value:option,label:option}:option;const opt=document.createElement('option');opt.value=String(item.value??'');opt.textContent=String(item.label??item.value??'');control.appendChild(opt)});
-    }else if(field.type==='textarea'){
-     control=document.createElement('textarea');control.rows=3;
-    }else{
-     control=document.createElement('input');control.type=['text','number','date','email','tel'].includes(field.type)?field.type:'text';
-    }
-    control.id='gcInputField_'+String(field.id||index).replace(/[^a-zA-Z0-9_-]/g,'_');control.name=String(field.id||`field${index}`);control.value=field.value==null?'':String(field.value);
-    control.autocomplete='off';
-    if(field.placeholder)control.placeholder=String(field.placeholder);
+     (field.options||[]).forEach(option=>{const item=typeof option==='string'?{value:option,label:option}:option;const opt=document.createElement('option');opt.value=esc(item.value);opt.textContent=esc(item.label??item.value);control.appendChild(opt)});
+    }else if(field.type==='textarea'){control=document.createElement('textarea');control.rows=3;}
+    else{control=document.createElement('input');control.type=['text','number','date','email','tel'].includes(field.type)?field.type:'text';}
+    control.id='gcInputField_'+id.replace(/[^a-zA-Z0-9_-]/g,'_');control.name=id;control.value=field.value==null?'':String(field.value);control.autocomplete='off';
+    if(field.placeholder)control.placeholder=esc(field.placeholder);
     if(field.required)control.required=true;
-    ['min','max','step','minlength','maxlength'].forEach(k=>{if(field[k]!==undefined&&field[k]!==null)control.setAttribute(k,String(field[k]))});
+    if(field.readonly)control.readOnly=true;
+    if(field.disabled)control.disabled=true;
+    ['min','max','step','minlength','maxlength','pattern'].forEach(k=>{if(field[k]!==undefined&&field[k]!==null&&field[k]!=='')control.setAttribute(k,String(field[k]))});
     wrap.appendChild(control);
-    if(field.hint){const hint=document.createElement('small');hint.className='gc-input-modal-hint';hint.textContent=String(field.hint);wrap.appendChild(hint)}
-    grid.appendChild(wrap);controls.set(String(field.id||index),{control,field,wrap});
+    let hintNode=null;if(field.hint){hintNode=document.createElement('small');hintNode.className='gc-input-modal-hint';hintNode.textContent=esc(field.hint);wrap.appendChild(hintNode)}
+    grid.appendChild(wrap);controls.set(id,{control,field,wrap,hintNode});
    });
    form.appendChild(grid);
    const error=document.createElement('div');error.className='gc-input-modal-error';error.setAttribute('role','alert');error.setAttribute('aria-live','polite');form.appendChild(error);
    const actions=document.createElement('div');actions.className='gc-input-modal-actions';
-   const cancel=document.createElement('button');cancel.type='button';cancel.className='gc-input-modal-cancel';cancel.textContent=String(config.cancelText||'CANCEL');
-   const submit=document.createElement('button');submit.type='submit';submit.className='gc-input-modal-submit';submit.textContent=String(config.submitText||'SAVE');
+   const cancel=document.createElement('button');cancel.type='button';cancel.className='gc-input-modal-cancel';cancel.textContent=esc(config.cancelText||'CANCEL');
+   const submit=document.createElement('button');submit.type='submit';submit.className='gc-input-modal-submit';submit.textContent=esc(config.submitText||'SAVE');
    actions.append(cancel,submit);form.appendChild(actions);dialog.appendChild(form);overlay.appendChild(dialog);document.body.appendChild(overlay);
-   let done=false;
-   const finish=value=>{if(done)return;done=true;document.removeEventListener('keydown',onKey);overlay.removeEventListener('mousedown',onBackdrop);overlay.remove();resolve(value)};
+   let done=false,submitting=false;
+   const valuesNow=()=>{const out={};for(const [id,entry] of controls)out[id]=entry.control.value;return out};
+   const showError=message=>{error.textContent=esc(message||'Please check the information entered.');error.classList.add('show')};
+   const applyDynamic=updates=>{if(!updates||typeof updates!=='object')return;for(const [id,change] of Object.entries(updates)){const entry=controls.get(id);if(!entry||!change||typeof change!=='object')continue;for(const key of ['min','max','step'])if(Object.prototype.hasOwnProperty.call(change,key)){if(change[key]===null||change[key]==='')entry.control.removeAttribute(key);else entry.control.setAttribute(key,String(change[key]));}if(Object.prototype.hasOwnProperty.call(change,'hint')){const message=String(change.hint||'');if(message&&!entry.hintNode){entry.hintNode=document.createElement('small');entry.hintNode.className='gc-input-modal-hint';entry.wrap.appendChild(entry.hintNode)}if(entry.hintNode){entry.hintNode.textContent=message;entry.hintNode.hidden=!message;}}}};
+   const runOnChange=()=>{if(typeof config.onChange!=='function')return;try{applyDynamic(config.onChange(valuesNow())||null)}catch(err){console.warn('The form could not refresh a field hint:',err)}};
+   const finish=value=>{if(done)return;done=true;document.removeEventListener('keydown',onKey);overlay.removeEventListener('mousedown',onBackdrop);window.gcThemedFormActive=false;overlay.remove();if(previousFocus&&typeof previousFocus.focus==='function')setTimeout(()=>previousFocus.focus({preventScroll:true}),0);resolve(value)};
    const onKey=e=>{if(e.key==='Escape'){e.preventDefault();finish(null)}};
-   const onBackdrop=e=>{if(e.target===overlay)finish(null)};
-   cancel.addEventListener('click',()=>finish(null));overlay.addEventListener('mousedown',onBackdrop);document.addEventListener('keydown',onKey);
-   form.addEventListener('submit',e=>{
-    e.preventDefault();error.textContent='';error.classList.remove('show');
-    for(const [id,entry] of controls){const v=entry.control.value,field=entry.field,c=entry.control;
-     if(field.required&&!String(v).trim()){error.textContent=`${field.label||id} is required.`;error.classList.add('show');c.focus();return}
-     if(c.type==='number'&&String(v).trim()!==''&&!Number.isFinite(Number(v))){error.textContent=`Enter a valid number for ${field.label||id}.`;error.classList.add('show');c.focus();return}
-     if(c.type==='number'&&String(v).trim()!==''&&field.min!==undefined&&Number(v)<Number(field.min)){error.textContent=`${field.label||id} must be at least ${field.min}.`;error.classList.add('show');c.focus();return}
-     if(c.type==='number'&&String(v).trim()!==''&&field.max!==undefined&&Number(v)>Number(field.max)){error.textContent=`${field.label||id} cannot exceed ${field.max}.`;error.classList.add('show');c.focus();return}
-     if(c.type==='number'&&String(v).trim()!==''&&field.step){const base=Number(field.min||0),step=Number(field.step),n=(Number(v)-base)/step;if(Math.abs(n-Math.round(n))>1e-7){error.textContent=`${field.label||id} must use increments of ${field.step}.`;error.classList.add('show');c.focus();return}}
+   const onBackdrop=e=>{if(e.target===overlay&&!submitting)finish(null)};
+   cancel.addEventListener('click',()=>{if(!submitting)finish(null)});overlay.addEventListener('mousedown',onBackdrop);document.addEventListener('keydown',onKey);
+   controls.forEach(entry=>{entry.control.addEventListener('input',runOnChange);entry.control.addEventListener('change',runOnChange)});
+   form.addEventListener('submit',async e=>{
+    e.preventDefault();if(done||submitting)return;
+    error.textContent='';error.classList.remove('show');const values=valuesNow();
+    for(const [id,entry] of controls){const v=entry.control.value,field=entry.field,c=entry.control,label=field.label||id;
+     if(field.required&&!String(v).trim()){showError(`${label} is required.`);c.focus();return}
+     if(c.type==='date'&&String(v).trim()){
+      const d=new Date(`${v}T00:00:00Z`);if(Number.isNaN(d.getTime())||d.toISOString().slice(0,10)!==v){showError(`Enter a valid date for ${label}.`);c.focus();return}
+      if(c.min&&v<c.min){showError(`${label} cannot be earlier than ${c.min}.`);c.focus();return}
+      if(c.max&&v>c.max){showError(`${label} cannot be later than ${c.max}.`);c.focus();return}
+     }
+     if(c.type==='number'&&String(v).trim()!==''&&!Number.isFinite(Number(v))){showError(`Enter a valid number for ${label}.`);c.focus();return}
+     if(c.type==='number'&&String(v).trim()!==''&&c.min!==''&&c.min!==undefined&&Number(v)<Number(c.min)){showError(`${label} must be at least ${c.min}.`);c.focus();return}
+     if(c.type==='number'&&String(v).trim()!==''&&c.max!==''&&c.max!==undefined&&Number(v)>Number(c.max)){showError(`${label} cannot exceed ${c.max}.`);c.focus();return}
+     if(c.type==='number'&&String(v).trim()!==''&&c.step&&c.step!=='any'){const base=Number(c.min||0),step=Number(c.step),n=(Number(v)-base)/step;if(Math.abs(n-Math.round(n))>1e-7){showError(`${label} must use increments of ${c.step}.`);c.focus();return}}
     }
-    const values={};for(const [id,entry] of controls)values[id]=entry.control.value;
-    finish(values);
+    submitting=true;submit.disabled=true;cancel.disabled=true;submit.textContent='CHECKING…';
+    try{
+     if(typeof config.validate==='function'){
+      const verdict=await config.validate(values);
+      if(verdict!==true&&verdict!==undefined&&verdict!==null&&verdict!==''){
+       submitting=false;submit.disabled=false;cancel.disabled=false;submit.textContent=esc(config.submitText||'SAVE');showError(typeof verdict==='string'?verdict:'Please correct the information entered.');return;
+      }
+     }
+     finish(values);
+    }catch(err){submitting=false;submit.disabled=false;cancel.disabled=false;submit.textContent=esc(config.submitText||'SAVE');showError(err?.message||String(err))}
    });
-   const first=controls.values().next().value?.control;if(first)setTimeout(()=>first.focus(),30);else submit.focus();
+   runOnChange();const first=controls.values().next().value?.control;if(first)setTimeout(()=>first.focus(),30);else submit.focus();
   });
  };
- window.gcThemedInput=async function(options={}){
-  const result=await window.gcThemedForm({title:options.title||'ENTER DETAILS',description:options.description||'',submitText:options.submitText||'CONTINUE',fields:[{id:'value',label:options.label||'VALUE',type:options.type||'text',value:options.value??'',placeholder:options.placeholder||'',required:!!options.required,min:options.min,max:options.max,step:options.step,options:options.options,hint:options.hint,full:true}]});
-  return result?result.value:null;
- };
+ window.gcThemedForm.__v126=true;
+ window.gcThemedInput=async function(options={}){const result=await window.gcThemedForm({title:options.title||'ENTER DETAILS',description:options.description||'',submitText:options.submitText||'CONTINUE',fields:[{id:'value',label:options.label||'VALUE',type:options.type||'text',value:options.value??'',placeholder:options.placeholder||'',required:!!options.required,min:options.min,max:options.max,step:options.step,options:options.options,hint:options.hint,full:true}]});return result?result.value:null;};
 })();</script>
 <script id="gc-v120-payment-deletion">
 (function(){
@@ -14320,5 +14553,352 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
  }
 })();
 </script>
+<style id="gc-v123-table-search-results">
+.gc-table-tools .gc-table-count{display:block;min-width:150px;white-space:normal;line-height:1.45;text-align:right;color:#334155;font-size:12px;font-weight:800}
+.gc-table-shell tbody>tr[hidden],.gc-table-shell tbody>tr[data-gc-filter-hidden="true"]{display:none!important}
+.gc-table-shell tbody>tr.gc-filter-empty-row{display:table-row!important}
+@media(max-width:650px){.gc-table-tools .gc-table-count{width:100%;margin-left:0;text-align:left}}
+</style>
+<style id="gc-v123-register-search-feedback">
+.gc-search-feedback{display:block;flex:1 0 100%;width:100%;min-width:0;margin:2px 0 0;color:#334155;font-size:11px;font-weight:850;line-height:1.45;overflow-wrap:anywhere}
+.gc-search-feedback[hidden]{display:none!important}
+</style>
+
+<style id="gc-v124-compact-record-rows">
+#payableRows .gc-compact-row-note,
+#receivableRows .gc-compact-row-note{
+  margin:0 0 9px;padding:8px 10px;border:1px solid #DCE5EF;border-radius:8px;
+  background:#F7FAFD;color:#526579;font-size:11px;font-weight:750;line-height:1.45;
+}
+#payableRows .gc-table-shell.gc-compact-details-mode,
+#receivableRows .gc-table-shell.gc-compact-details-mode{min-width:0}
+#payableRows .gc-table-shell [data-gc-compact-hidden="true"],
+#receivableRows .gc-table-shell [data-gc-compact-hidden="true"]{display:none!important}
+@media(max-width:650px){
+  #payableRows .gc-compact-row-note,
+  #receivableRows .gc-compact-row-note{font-size:10.5px;padding:7px 9px}
+}
+</style>
+<script id="gc-v124-compact-record-rows-js">
+(function(){
+ 'use strict';
+ if(window.gcV124CompactRowsInstalled)return;
+ window.gcV124CompactRowsInstalled=true;
+ const registerRules={
+  payableRows:{
+   whole:['area','invoice date','payment terms','paid'],
+   stack:['area','invoice date','payment terms','paid'],
+   note:'Showing key invoice information only. Select RECORD DETAILS on an invoice row to see all dates, terms, amounts, area and other saved information.'
+  },
+  receivableRows:{
+   whole:['invoice date','paid','daily increase'],
+   stack:['invoice date','paid','daily increase'],
+   note:'Showing the customer, reference, due date and financial position. Select RECORD DETAILS to see the full receivable information and increase terms.'
+  }
+ };
+ function normalized(value){return String(value||'').replace(/[↕↑↓]/g,'').replace(/\s+/g,' ').trim().toLowerCase()}
+ function hideForDetails(node){
+  if(!node)return;
+  node.dataset.gcCompactHidden='true';
+  node.style.setProperty('display','none','important');
+ }
+ function addNote(host,rule){
+  const panel=host.closest('.panel');if(!panel)return;
+  let note=panel.querySelector(':scope > .gc-compact-row-note');
+  if(!note){
+   note=document.createElement('p');note.className='gc-compact-row-note';
+   const tools=panel.querySelector(':scope > .bar');
+   const tableHost=host;
+   if(tools&&tools.nextSibling)panel.insertBefore(note,tableHost);
+   else panel.insertBefore(note,tableHost);
+  }
+  note.textContent=rule.note;
+ }
+ function compactTable(hostId,rule){
+  const host=document.getElementById(hostId);if(!host)return;
+  const table=host.querySelector('table[data-gc-table]');if(!table)return;
+  const shell=table.closest('.gc-table-shell');if(!shell)return;
+  shell.classList.add('gc-compact-details-mode');
+  const kind=String(table.dataset.gcLayoutKind||'').toLowerCase();
+  const isGrouped=(hostId==='payableRows'&&kind==='payables')||(hostId==='receivableRows'&&kind==='receivables');
+  if(isGrouped){
+   // Laptop grouped layouts retain each original field inside labelled stack items.
+   // Hide only secondary items; Phase 9 Record Details deliberately reads all items.
+   table.querySelectorAll('.gc-table-stack-item').forEach(item=>{
+    const label=normalized(item.querySelector('.gc-table-stack-label')?.textContent||'');
+    if(rule.stack.some(name=>label===name||label.startsWith(name+' ')))hideForDetails(item);
+   });
+   if(hostId==='receivableRows'){
+    [...(table.tHead?.rows?.[0]?.cells||[])].forEach((th,index)=>{
+     if(normalized(th.textContent)==='daily increase'){
+      hideForDetails(th);
+      [...(table.tBodies[0]?.rows||[])].forEach(row=>hideForDetails(row.cells[index]));
+     }
+    });
+   }
+  }else{
+   const headers=[...(table.tHead?.rows?.[0]?.cells||[])];
+   headers.forEach((th,index)=>{
+    const label=normalized(th.textContent);
+    if(rule.whole.some(name=>label===name||label.startsWith(name+' '))){
+     hideForDetails(th);
+     [...(table.tBodies[0]?.rows||[])].forEach(row=>{if(row.cells[index])hideForDetails(row.cells[index])});
+    }
+   });
+  }
+  addNote(host,rule);
+ }
+ function applyAll(){
+  Object.entries(registerRules).forEach(([id,rule])=>compactTable(id,rule));
+ }
+ let scheduled=false;
+ function scheduleApply(){
+  if(scheduled)return;scheduled=true;
+  requestAnimationFrame(()=>{scheduled=false;applyAll()});
+ }
+ applyAll();
+ // Registers are rebuilt after saves, edits, search and filter changes.
+ // Reapply compaction after each rebuild or column reorder without changing records.
+ const observer=new MutationObserver(records=>{
+  if(records.some(record=>{
+   const target=record.target;
+   return target?.closest?.('#payableRows')||target?.closest?.('#receivableRows')||
+    [...(record.addedNodes||[])].some(node=>node.nodeType===1&&(node.matches?.('#payableRows,#receivableRows')||node.querySelector?.('#payableRows table,#receivableRows table')));
+  }))scheduleApply();
+ });
+ observer.observe(document.getElementById('app')||document.body,{childList:true,subtree:true});
+ // Column customisation reorders table cells. Apply again after a user changes a layout.
+ document.addEventListener('click',event=>{
+  if(event.target.closest('.gc-column-settings,[data-gc-column-reset],[data-gc-column-move]'))scheduleApply();
+ });
+ document.addEventListener('change',event=>{
+  if(event.target.closest('.gc-column-settings,[data-gc-column-visible]'))scheduleApply();
+ });
+})();
+</script>
+
+
+<style id="gc-v125-compact-all-table-rows-style">
+/* V125: compact every data table while retaining the complete original values
+   in the universal RECORD DETAILS panel. */
+#app .gc-table-shell th[data-gc-compact-hidden="true"],
+#app .gc-table-shell td[data-gc-compact-hidden="true"],
+#app .gc-table-shell .gc-table-stack-item[data-gc-compact-hidden="true"]{
+  display:none!important;
+}
+#app .gc-table-shell.gc-v125-compact-table .gc-v125-cell-preview{
+  display:-webkit-box!important;
+  -webkit-box-orient:vertical!important;
+  -webkit-line-clamp:2!important;
+  max-height:2.8em!important;
+  overflow:hidden!important;
+  overflow-wrap:anywhere!important;
+  line-height:1.4!important;
+  white-space:normal!important;
+}
+#app .gc-table-shell.gc-v125-compact-table tbody td{vertical-align:middle}
+</style>
+<script id="gc-v125-compact-all-table-rows-js">
+(function(){
+ 'use strict';
+ if(window.gcV125CompactAllTablesInstalled)return;
+ window.gcV125CompactAllTablesInstalled=true;
+ const app=document.getElementById('app')||document.body;
+
+ // These are supporting columns rather than the key identity/financial fields.
+ // They remain in the row's original DOM and are shown in RECORD DETAILS.
+ const globalHiddenLabels=[
+  'notes','previous values','new values','reference / notes','narrative',
+  'comments','remarks'
+ ];
+ const hostHiddenLabels={
+  recent:['method'],
+  allTx:['category','method'],
+  shopTx:['category','method'],
+  reportRows:['category','method'],
+  schoolReportRows:['method'],
+  tenantRows:['rental start date'],
+  workerRows:['department','employment','frequency','added'],
+  payrollRows:['gross pay','napsa','advance','other deductions','method'],
+  rentSchedule:['period start','paid'],
+  rentPaymentRows:['period start'],
+  lunchRows:['class'],
+  testPaymentRows:['class','method / reference'],
+  payableRows:['area','invoice date','payment terms','paid'],
+  receivableRows:['invoice date','paid','daily increase'],
+  gcRecRows:['frequency'],
+  gcTransferRows:['reference / notes'],
+  gcReconcileRows:['movement dated on/after opening date','opening balance','opening date'],
+  gcPettyRows:['reference'],
+  gcAuditRows:['previous values','new values'],
+  gcStockRows:['category / supplier','alert at','stock value','last movement','last sale'],
+  gcSalesRows:['paid','method'],
+  gcCustomerRows:['notes'],
+  gcCreditRows:['notes'],
+  gcLossRows:['notes'],
+  gcMovementRows:['unit price / cost','notes'],
+  schoolExpenseRows:['method'],
+  gcAdvanceRows:['purpose','repaid'],
+  gcPayrollAttendanceRows:['notes'],
+  gcFixedAssetRows:['unit cost (zmw)','quantity','location','notes']
+ };
+ const groupedStackHidden={
+  pupils:['date / school term / year','requirements received'],
+  workers:['department','employment','frequency','added'],
+  payroll:['gross pay','napsa','advance','other deductions','method'],
+  rentals:['rental start date'],
+  rents:['period start','paid'],
+  stock:['category / supplier','alert at','stock value','last movement','last sale'],
+  payables:['area','invoice date','payment terms','paid'],
+  receivables:['invoice date','paid','daily increase']
+ };
+ const groupedWholeHidden={
+  pupils:[],workers:[],payroll:[],rentals:[],rents:[],stock:[],payables:[],receivables:[]
+ };
+ function normalize(value){
+  return String(value??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'')
+   .replace(/[↕↑↓]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
+ }
+ function sameLabel(actual,rule){
+  const a=normalize(actual),r=normalize(rule);
+  return a===r || a.startsWith(r+' ');
+ }
+ function addMarker(element){
+  if(!element)return;
+  element.dataset.gcCompactHidden='true';
+ }
+ function nearestHost(table){
+  let node=table.closest('.gc-table-shell')?.parentElement;
+  while(node&&node!==app&&node!==document.body){
+   if(node.id)return node.id;
+   node=node.parentElement;
+  }
+  return '';
+ }
+ function getColumnCells(table,index){
+  const out=[];
+  const header=table.tHead?.rows?.[0]?.cells?.[index];
+  if(header)out.push(header);
+  for(const row of [...(table.tBodies?.[0]?.rows||[])]){
+   if(row.classList.contains('gc-empty-row')||row.classList.contains('gc-filter-empty-row'))continue;
+   if(row.cells[index])out.push(row.cells[index]);
+  }
+  return out;
+ }
+ function hideColumn(table,index){
+  if(!Number.isInteger(index)||index<0)return false;
+  const cells=getColumnCells(table,index);
+  if(!cells.length)return false;
+  // Never hide the first identifying column; it is where RECORD DETAILS is placed.
+  if(index===0)return false;
+  cells.forEach(addMarker);
+  return true;
+ }
+ function markStackItem(item){addMarker(item)}
+ function compactGrouped(table,kind,host){
+  const rules=[...(groupedStackHidden[kind]||[]),...(host==='payableRows'?['area','invoice date','payment terms','paid']:[]),...(host==='receivableRows'?['invoice date','paid','daily increase']:[])];
+  const ruleSet=[...new Set(rules.map(normalize))];
+  table.querySelectorAll('tbody .gc-table-stack').forEach(stack=>{
+   const items=[...stack.querySelectorAll(':scope > .gc-table-stack-item')];
+   items.forEach(item=>{
+    const label=normalize(item.querySelector('.gc-table-stack-label')?.textContent||'');
+    if(ruleSet.some(rule=>label===rule||label.startsWith(rule+' ')))markStackItem(item);
+   });
+   if(items.length&&items.every(item=>item.dataset.gcCompactHidden==='true')){
+    const td=stack.closest('td');
+    if(td){const index=[...td.parentElement.cells].indexOf(td);hideColumn(table,index)}
+   }
+  });
+  // If a whole grouped column is configured as secondary, keep its original
+  // values available to the details panel while removing it from the row.
+  const hiddenGroups=groupedWholeHidden[kind]||[];
+  const headers=[...(table.tHead?.rows?.[0]?.cells||[])];
+  headers.forEach((th,index)=>{
+   if(hiddenGroups.some(rule=>sameLabel(th.textContent,rule)))hideColumn(table,index);
+  });
+ }
+ function compactNormalColumns(table,host,kind){
+  const rules=[...globalHiddenLabels,...(hostHiddenLabels[host]||[])];
+  // Very wide tables often contain extra descriptive fields. Keep the main
+  // identity, date, amount/balance, status and action columns; place only the
+  // recognised supporting fields in RECORD DETAILS.
+  const headers=[...(table.tHead?.rows?.[0]?.cells||[])];
+  headers.forEach((th,index)=>{
+   const label=normalize(th.textContent);
+   if(rules.some(rule=>sameLabel(label,rule)))hideColumn(table,index);
+  });
+ }
+ function compactLongText(table){
+  const rows=[...(table.tBodies?.[0]?.rows||[])];
+  rows.forEach(row=>{
+   if(row.classList.contains('gc-empty-row')||row.classList.contains('gc-filter-empty-row'))return;
+   [...row.cells].forEach(cell=>{
+    if(cell.querySelector('.gc-table-stack,.gc-v125-cell-preview,button,a,input,select,textarea,details,[contenteditable="true"]'))return;
+    const text=String(cell.textContent||'').replace(/\s+/g,' ').trim();
+    if(text.length<105)return;
+    const preview=document.createElement('div');preview.className='gc-v125-cell-preview';
+    preview.title=text;
+    while(cell.firstChild)preview.appendChild(cell.firstChild);
+    cell.appendChild(preview);
+   });
+  });
+ }
+ function compactTable(table){
+  if(!table||!table.tHead?.rows?.[0]||!table.tBodies?.[0])return;
+  const shell=table.closest('.gc-table-shell');if(!shell)return;
+  const host=nearestHost(table);
+  const kind=String(table.dataset.gcLayoutKind||'').toLowerCase();
+  shell.classList.add('gc-v125-compact-table');
+  compactNormalColumns(table,host,kind);
+  if(kind)compactGrouped(table,kind,host);
+  compactLongText(table);
+  table.dataset.gcV125Compacted='true';
+ }
+ function applyAll(root=app){
+  root.querySelectorAll?.('.gc-table-shell table[data-gc-table]').forEach(compactTable);
+ }
+ applyAll();
+ let queued=false;const pending=new Set();
+ function schedule(table){if(table)pending.add(table);if(queued)return;queued=true;
+  requestAnimationFrame(()=>{queued=false;const list=[...pending];pending.clear();list.forEach(compactTable)});
+ }
+ if(window.MutationObserver){
+  const observer=new MutationObserver(records=>{
+   for(const record of records){
+    const shell=record.target?.closest?.('.gc-table-shell');
+    if(shell){const table=shell.querySelector('table[data-gc-table]');if(table)schedule(table);}
+    for(const node of [...(record.addedNodes||[])]){
+     if(node.nodeType!==1)continue;
+     if(node.matches?.('.gc-table-shell table[data-gc-table]'))schedule(node);
+     node.querySelectorAll?.('.gc-table-shell table[data-gc-table]').forEach(schedule);
+    }
+   }
+  });
+  observer.observe(app,{childList:true,subtree:true});
+ }
+ document.addEventListener('click',event=>{
+  if(event.target.closest('.gc-column-settings,[data-gc-column-reset],[data-gc-column-move]')){
+   document.querySelectorAll('#app .gc-table-shell table[data-gc-table]').forEach(table=>schedule(table));
+  }
+ });
+ document.addEventListener('change',event=>{
+  if(event.target.closest('.gc-column-settings,[data-gc-column-visible]')){
+   const table=event.target.closest('.gc-table-shell')?.querySelector('table[data-gc-table]');schedule(table);
+  }
+ });
+})();
+</script>
+
+<style id="gc-v128-single-sort-selector">
+/* V128: one complete sort choice per table, rather than separate field/order controls. */
+.gc-table-sort-controls{display:flex!important;align-items:center!important;gap:8px!important;min-width:0!important;width:min(100%,390px)!important}
+.gc-table-sort-control{display:grid!important;grid-template-columns:auto minmax(220px,1fr)!important;align-items:center!important;gap:8px!important;min-width:0!important;color:#003366!important;font-size:10px!important;font-weight:900!important;letter-spacing:.05em!important;white-space:nowrap!important}
+.gc-table-sort-control>span{display:inline-block!important}
+.gc-table-tools .gc-table-sort-select{width:100%!important;min-width:0!important;max-width:100%!important;min-height:40px!important;padding:8px 34px 8px 11px!important;border:1px solid #9CA3AF!important;border-radius:8px!important;background:#FFFFFF!important;color:#0F172A!important;font-size:12px!important;font-weight:700!important;box-shadow:0 1px 2px rgba(15,23,42,.06)!important}
+.gc-table-sort-select:focus-visible{outline:3px solid #94A3B8!important;outline-offset:2px!important}
+.gc-custom-sort-tools{margin-bottom:8px!important}
+@media(max-width:900px){.gc-table-sort-controls{width:100%!important}.gc-table-sort-control{grid-template-columns:minmax(0,1fr)!important;gap:4px!important}.gc-table-tools .gc-table-sort-select{min-height:42px!important}}
+@media(min-width:901px){.gc-table-tools .gc-table-sort-select{max-width:370px!important}}
+</style>
 </body>
 </html>
