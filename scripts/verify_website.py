@@ -22,6 +22,10 @@ REQUIRED_FILES = [
     "search-bar-repair.js",
 ]
 CSS_URL_RE = re.compile(r"""url\(\s*['"]?([^)'"]+)['"]?\s*\)""", re.IGNORECASE)
+CSS_IMPORT_RE = re.compile(
+    r"""@import\s+["']([^"']+)["']""",
+    re.IGNORECASE,
+)
 
 
 DOM_ID_DEFINITION_PATTERNS = (
@@ -236,6 +240,10 @@ def main() -> int:
                 issue = local_file_reference(match.group(1), html_path, root)
                 if issue:
                     errors.append(issue)
+            for match in CSS_IMPORT_RE.finditer(css):
+                issue = local_file_reference(match.group(1), html_path, root)
+                if issue:
+                    errors.append(f"CSS @import: {issue}")
 
         for number, css in enumerate(parser.inline_style_attributes, 1):
             check_css(css, f"Inline style attribute {number}", errors)
@@ -243,6 +251,10 @@ def main() -> int:
                 issue = local_file_reference(match.group(1), html_path, root)
                 if issue:
                     errors.append(issue)
+            for match in CSS_IMPORT_RE.finditer(css):
+                issue = local_file_reference(match.group(1), html_path, root)
+                if issue:
+                    errors.append(f"CSS @import: {issue}")
 
     for css_path in sorted(root.glob("*.css")):
         css = css_path.read_text(encoding="utf-8")
@@ -251,6 +263,10 @@ def main() -> int:
             issue = local_file_reference(match.group(1), css_path, root)
             if issue:
                 errors.append(f"{css_path.name}: {issue}")
+        for match in CSS_IMPORT_RE.finditer(css):
+            issue = local_file_reference(match.group(1), css_path, root)
+            if issue:
+                errors.append(f"{css_path.name} @import: {issue}")
 
     manifest = root / "manifest.webmanifest"
     if manifest.is_file():
