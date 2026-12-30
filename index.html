@@ -6355,7 +6355,7 @@ h1,h2,h3,h4,#pageTitle,.head h2,.panel h3,.card h3{text-transform:uppercase!impo
  }
  const searchInput=byId('gcGlobalSearchInput'),searchResults=byId('gcGlobalSearchResults');
  let searchItems=[],searchActive=-1,searchTimer=null;
- function closeSearch(){if(searchResults)searchResults.hidden=true;if(searchInput)searchInput.setAttribute('aria-expanded','false');searchActive=-1;}
+ function closeSearch(){if(searchTimer!==null){clearTimeout(searchTimer);searchTimer=null;}if(searchResults)searchResults.hidden=true;if(searchInput)searchInput.setAttribute('aria-expanded','false');searchActive=-1;searchItems=[];}
  function selectSearchResult(item){
   closeSearch();if(searchInput)searchInput.blur();
   if(typeof window.page!=='function'){if(typeof page==='function')page(item.target);return}
@@ -6388,7 +6388,7 @@ h1,h2,h3,h4,#pageTitle,.head h2,.panel h3,.card h3{text-transform:uppercase!impo
  }
  function moveSearchSelection(delta){if(!searchItems.length)return;searchActive=Math.max(0,Math.min(searchItems.length-1,searchActive+delta));const nodes=[...searchResults.querySelectorAll('.gc-search-result')];nodes.forEach((n,i)=>{n.setAttribute('aria-selected',String(i===searchActive));if(i===searchActive)n.scrollIntoView({block:'nearest'})})}
  if(searchInput){
-  searchInput.addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(showSearchResults,90)});
+  searchInput.addEventListener('input',()=>{clearTimeout(searchTimer);searchItems=[];searchActive=-1;if(searchResults)searchResults.hidden=true;searchInput.setAttribute('aria-expanded','false');searchTimer=setTimeout(()=>{searchTimer=null;showSearchResults()},90)});
   searchInput.addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();moveSearchSelection(1)}else if(e.key==='ArrowUp'){e.preventDefault();moveSearchSelection(-1)}else if(e.key==='Enter'&&searchItems.length){e.preventDefault();selectSearchResult(searchItems[searchActive>=0?searchActive:0])}else if(e.key==='Escape')closeSearch()});
   searchInput.addEventListener('focus',()=>{if(searchInput.value.trim().length>=1)showSearchResults()});
  }
