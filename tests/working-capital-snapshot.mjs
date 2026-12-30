@@ -145,4 +145,8 @@ assert.ok(financialExtraScript.includes("Outstanding customer invoices"), 'The a
 assert.ok(financialExtraScript.includes("window.gcGetWorkingCapitalSnapshot"), 'The arrears row uses the canonical working-capital snapshot');
 assert.ok(financialExtraScript.includes("gcWorkingCapitalSourcesUpdated"), 'The arrears register refreshes after receivables finish loading');
 
+const dashboardScript = scripts[3]?.[1] || '';
+assert.ok(dashboardScript.includes('const residualDate=r.updated_at||r.created_at||isoToday()'), 'School fee residual movements use the pupil update date when available');
+assert.ok(source.includes('const fallback=dateOf(p.updated_at)||dateOf(p.created_at)||todayKey()'), 'Working-capital school fee reductions use the same residual date fallback');
+
 console.log('Working-capital snapshot calculation tests passed.');
