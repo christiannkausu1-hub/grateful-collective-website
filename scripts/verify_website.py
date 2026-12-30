@@ -31,7 +31,7 @@ SERVICE_WORKER_ASSETS_RE = re.compile(
     re.IGNORECASE,
 )
 JS_STRING_RE = re.compile(
-    r"'(?:\\\\.|[^'\\\\])*'|\\"(?:\\\\.|[^\\"\\\\])*\\""
+    r'''(?:'(?:\\\\.|[^'\\\\])*'|"(?:\\\\.|[^"\\\\])*")'''
 )
 
 
