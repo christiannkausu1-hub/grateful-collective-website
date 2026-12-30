@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+"""Static release gate for THE GRATEFUL COLLECTIVE website."""
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import tempfile
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+
+REQUIRED_FILES = [
+    "index.html",
+    "service-worker.js",
+    "manifest.webmanifest",
+    "gc-192.png",
+    "gc-512.png",
+    "gc-business-logo.png",
+    "school-logo.jpg",
+    "search-bar-repair.js",
+]
+CSS_URL_RE = re.compile(r"""url\(\s*['"]?([^)'"]+)['"]?\s*\)""", re.IGNORECASE)
+
+
+class PageParser(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=False)
+        self.ids: set[str] = set()
+        self.duplicates: set[str] = set()
+        self.references: list[str] = []
+        self.inline_scripts: list[tuple[str, str]] = []
+        self.inline_styles: list[str] = []
+        self._script_type: str | None = None
+        self._script_data: list[str] = []
+        self._in_style = False
+        self._style_data: list[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        values = dict(attrs)
+        ident = values.get("id")
+        if ident:
+            if ident in self.ids:
+                self.duplicates.add(ident)
+            self.ids.add(ident)
+
+        for key in ("src", "href", "poster"):
+            value = values.get(key)
+            if value:
+                self.references.append(value)
+
+        if tag.lower() == "script":
+            script_type = (values.get("type") or "").strip().lower()
+            if not values.get("src") and script_type not in (
+                "application/json", "application/ld+json",
+                "importmap", "speculationrules"
+            ):
+                self._script_type = script_type
+                self._script_data = []
+
+        if tag.lower() == "style":
+            self._in_style = True
+            self._style_data = []
+
+    def handle_data(self, data):
+        if self._script_type is not None:
+            self._script_data.append(data)
+        if self._in_style:
+            self._style_data.append(data)
+
+    def handle_endtag(self, tag):
+        if tag.lower() == "script" and self._script_type is not None:
+            body = "".join(self._script_data).strip()
+            if body:
+                self.inline_scripts.append((self._script_type, body))
+            self._script_type = None
+            self._script_data = []
+        if tag.lower() == "style" and self._in_style:
+            self.inline_styles.append("".join(self._style_data))
+            self._in_style = False
+            self._style_data = []
+
+
+def inside(path: Path, root: Path) -> bool:
+    try:
+        path.resolve(strict=False).relative_to(root.resolve())
+        return True
+    except ValueError:
+        return False
+
+
+def local_file_reference(raw: str, source: Path, root: Path) -> str | None:
+    raw = raw.strip()
+    parts = urlsplit(raw)
+    if parts.scheme or parts.netloc or parts.path.startswith("//") or not parts.path:
+        return None
+    decoded = unquote(parts.path)
+    if not Path(decoded).suffix:
+        return None
+    target = root / decoded.lstrip("/") if decoded.startswith("/") else source.parent / decoded
+    if not inside(target, root):
+        return f"Path escapes repository: {raw}"
+    if not target.is_file():
+        return f"Missing local asset reference: {raw}"
+    return None
+
+
+def check_css(css: str, label: str, errors: list[str]) -> None:
+    clean = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    if clean.count("{") != clean.count("}"):
+        errors.append(f"{label}: unbalanced CSS braces")
+
+
+def main() -> int:
+    root = Path(__file__).resolve().parents[1]
+    errors: list[str] = []
+
+    for name in REQUIRED_FILES:
+        path = root / name
+        if not path.is_file() or path.stat().st_size == 0:
+            errors.append(f"Required file missing or empty: {name}")
+
+    html_path = root / "index.html"
+    parser = PageParser()
+    if html_path.is_file():
+        try:
+            html = html_path.read_text(encoding="utf-8")
+            parser.feed(html)
+            parser.close()
+        except Exception as exc:
+            errors.append(f"HTML parser failed: {exc}")
+
+        for ident in sorted(parser.duplicates):
+            errors.append(f"Duplicate HTML id: {ident}")
+
+        for ref in parser.references:
+            issue = local_file_reference(ref, html_path, root)
+            if issue:
+                errors.append(issue)
+
+        for number, css in enumerate(parser.inline_styles, 1):
+            check_css(css, f"Inline CSS block {number}", errors)
+            for match in CSS_URL_RE.finditer(css):
+                issue = local_file_reference(match.group(1), html_path, root)
+                if issue:
+                    errors.append(issue)
+
+    for css_path in sorted(root.glob("*.css")):
+        css = css_path.read_text(encoding="utf-8")
+        check_css(css, css_path.name, errors)
+        for match in CSS_URL_RE.finditer(css):
+            issue = local_file_reference(match.group(1), css_path, root)
+            if issue:
+                errors.append(f"{css_path.name}: {issue}")
+
+    manifest = root / "manifest.webmanifest"
+    if manifest.is_file():
+        try:
+            json.loads(manifest.read_text(encoding="utf-8"))
+        except Exception as exc:
+            errors.append(f"Manifest JSON invalid: {exc}")
+
+    node_files = sorted(root.glob("*.js"))
+    with tempfile.TemporaryDirectory(prefix="gc-js-check-") as temp:
+        temp_root = Path(temp)
+        for js_path in node_files:
+            result = subprocess.run(
+                ["node", "--check", str(js_path)],
+                capture_output=True, text=True
+            )
+            if result.returncode:
+                errors.append(
+                    f"JavaScript syntax error in {js_path.name}: "
+                    f"{result.stderr.strip() or result.stdout.strip()}"
+                )
+
+        for index, (script_type, body) in enumerate(parser.inline_scripts, 1):
+            suffix = ".mjs" if script_type == "module" else ".js"
+            temp_file = temp_root / f"inline-{index:03}{suffix}"
+            temp_file.write_text(body + "\n", encoding="utf-8")
+            result = subprocess.run(
+                ["node", "--check", str(temp_file)],
+                capture_output=True, text=True
+            )
+            if result.returncode:
+                errors.append(
+                    f"Inline JavaScript block {index} syntax error: "
+                    f"{result.stderr.strip() or result.stdout.strip()}"
+                )
+
+    if errors:
+        print("WEBSITE VERIFICATION FAILED")
+        for issue in errors:
+            print("FAIL:", issue)
+        return 1
+
+    print("WEBSITE VERIFICATION PASSED")
+    print(f"Required assets checked: {len(REQUIRED_FILES)}")
+    print(f"Root JavaScript files checked: {len(node_files)}")
+    print(f"Inline JavaScript blocks checked: {len(parser.inline_scripts)}")
+    print(f"HTML IDs checked: {len(parser.ids)}")
+    print(f"Local HTML/CSS references checked: {len(parser.references)}")
+    print(f"Inline CSS blocks checked: {len(parser.inline_styles)}")
+    print("Manifest JSON is valid.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
