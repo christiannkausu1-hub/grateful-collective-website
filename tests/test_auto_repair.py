@@ -198,8 +198,8 @@ class CorrectReferenceTests(unittest.TestCase):
         (self.root / "Index.HTML").write_text("<html></html>", encoding="utf-8")
         worker = self.root / "service-worker.js"
         worker.write_text(
-            "const GC_CACHE = 'test-cache';\\n"
-            "const GC_ASSETS = ['./index.html', './missing.png'];\\n",
+            "const GC_CACHE = 'test-cache';\n"
+            "const GC_ASSETS = ['./index.html', './missing.png'];\n",
             encoding="utf-8",
         )
 
