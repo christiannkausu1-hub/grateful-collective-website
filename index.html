@@ -4625,29 +4625,49 @@ button:disabled{opacity:.58;cursor:not-allowed}
  function render(){if(!rows)return;const ym=today().slice(0,7),monthRows=rows.filter(r=>(r.expense_date||'').slice(0,7)===ym&&['Approved','Paid'].includes(r.status));$('gcExpMonth').textContent=safeMoney(monthRows.reduce((s,r)=>s+Number(r.amount),0));$('gcExpPending').textContent=safeMoney(rows.filter(r=>r.status==='Pending').reduce((s,r)=>s+Number(r.amount),0));$('gcExpOverdue').textContent=safeMoney(rows.filter(r=>r.status!=='Paid'&&r.due_date&&r.due_date<today()).reduce((s,r)=>s+Number(r.amount),0));$('gcExpPaid').textContent=safeMoney(rows.filter(r=>r.status==='Paid'&&String(r.paid_at||'').slice(0,7)===ym).reduce((s,r)=>s+Number(r.amount),0));renderRows();$('gcRecRows').innerHTML=tbl([['Next due','Area','Description','Amount','Frequency','End date','Auto pay','Status'],...recurring.map(r=>[esc(r.next_due_date),esc(r.business_area),esc(r.description),safeMoney(r.amount),esc(r.frequency),esc(r.end_date||'—'),r.auto_pay?'Yes':'No',r.active?'Active':'Inactive'])],'No recurring templates.');const sign=r=>r.entry_type==='Expense'?-1:1;const balance=petty.reduce((s,r)=>s+sign(r)*Number(r.amount),0);$('gcPettyBalance').textContent=safeMoney(balance);$('gcPettyRows').innerHTML=tbl([['Date','Type','Area','Description','Amount','Balance effect','Reference'],...petty.map(r=>[esc(r.entry_date),esc(r.entry_type),esc(r.business_area),esc(r.description),safeMoney(r.amount),(sign(r)<0?'−':' +')+safeMoney(r.amount),esc(r.reference||'')])],'No petty cash entries yet.');$('gcBudgetRows').innerHTML=tbl([['Month','Area','Category','Budget','Actual approved','Remaining','Status'],...budgets.map(b=>{const start=String(b.period_month).slice(0,7),actual=rows.filter(r=>(r.expense_date||'').slice(0,7)===start&&['Approved','Paid'].includes(r.status)&&r.business_area===b.business_area&&(b.category==='All categories'||r.category===b.category)).reduce((s,r)=>s+Number(r.amount),0),remaining=Number(b.budget_amount)-actual;return [start,esc(b.business_area),esc(b.category),safeMoney(b.budget_amount),safeMoney(actual),safeMoney(remaining),remaining<0?'<span class="gc-status Rejected">Over budget</span>':'<span class="gc-status Approved">Within budget</span>']})],'No budgets set.');renderReport()}
  function renderReport(){if(!$('gcExpReportRows'))return;const from=$('gcExpFrom').value||'0000-01-01',to=$('gcExpTo').value||'9999-12-31',area=$('gcExpReportArea').value;const data=rows.filter(r=>r.expense_date>=from&&r.expense_date<=to&&(!area||r.business_area===area)&&['Approved','Paid'].includes(r.status));$('gcExpReportTotal').textContent=safeMoney(data.reduce((s,r)=>s+Number(r.amount),0));$('gcExpReportCount').textContent=String(data.length);$('gcExpReportRows').innerHTML=tbl([['Date','Area','Category','Description','Supplier','Amount','Frequency','Due date','Auto pay','Status'],...data.map(r=>[esc(r.expense_date),esc(r.business_area),esc(r.category),esc(r.description),esc(r.supplier||''),safeMoney(r.amount),esc(r.frequency||'One-time'),esc(r.due_date||'—'),r.auto_pay?'Yes':'No',esc(r.status)])],'No approved expenses in this period.')}
  window.gcExpenseOpenFile=async id=>{const r=rows.find(x=>String(x.id)===String(id));if(!r?.attachment_path)return appAlert('No attachment is available for this expense.');const popup=window.open('about:blank','_blank');if(!popup)return appAlert('Your browser blocked the attachment window. Allow pop-ups for this website and try again.');try{const {data,error}=await sb.storage.from('gc-expense-attachments').createSignedUrl(r.attachment_path,60);if(error||!data?.signedUrl)throw error||new Error('A secure attachment link could not be created.');popup.location.href=data.signedUrl}catch(error){try{popup.close()}catch(_){}appAlert('Could not open attachment: '+(error?.message||String(error)))}};
+ window.gcExpenseStatusLocksV150=window.gcExpenseStatusLocksV150||new Set();
  window.gcExpenseStatus=async(id,status)=>{
- if(userRole!=='administrator'||!user?.id)return appAlert('Administrator approval required.');
- const r=rows.find(x=>String(x.id)===String(id));if(!r)return appAlert('This expense is no longer in the loaded register. Refresh and try again.');
- if(status==='Paid'&&r.status!=='Approved')return appAlert('Approve the expense before marking it paid.');
- const patch={status,approved_by:user.id,approved_at:new Date().toISOString(),updated_at:new Date().toISOString()};if(status==='Paid')patch.paid_at=new Date().toISOString();
- let createdTransactionId=null;
- try{
-  if(status==='Approved'&&!r.transaction_id){
-   const tx=await sb.from('transactions').insert({user_id:user.id,date:r.expense_date,type:'Expense',area:areaToTx(r.business_area),category:['TUCK SHOP','SALOON','GROCERY'].includes(r.business_area)?`${r.business_area} | ${r.category}`:r.category,description:r.description,amount:Number(r.amount),method:r.payment_method,notes:[r.invoice_reference?'Invoice '+r.invoice_reference:'',r.supplier?'Supplier '+r.supplier:'',r.notes||''].filter(Boolean).join(' | ')}).select('id').single();
-   if(tx.error||!tx.data?.id)return appAlert('Approval could not post to company accounts. '+(tx.error?.message||'No transaction was returned.'));
-   createdTransactionId=String(tx.data.id);patch.transaction_id=createdTransactionId;
-  }
-  const {data,error}=await sb.from('gc_expense_management').update(patch).eq('id',id).eq('user_id',user.id).select('id,status').maybeSingle();
-  if(error||!data||data.status!==status){
-   if(createdTransactionId){const rollback=await sb.from('transactions').delete().eq('id',createdTransactionId).eq('user_id',user.id).select('id').maybeSingle();if(rollback.error||!rollback.data)return appAlert('Expense status was not updated, and the newly posted accounting entry could not be removed automatically. Reconcile this entry manually. '+(error?.message||rollback.error?.message||''));}
-   return appAlert('Expense status was not updated: '+(error?.message||'No matching expense row was changed.'));
-  }
-  await refresh();toast('Expense '+status.toLowerCase());
- }catch(error){
-  if(createdTransactionId){try{await sb.from('transactions').delete().eq('id',createdTransactionId).eq('user_id',user.id)}catch(_){} }
-  appAlert('Expense status could not be updated: '+(error?.message||String(error)));
- }
-};
+  const key=String(id);if(window.gcExpenseStatusLocksV150.has(key))return;
+  window.gcExpenseStatusLocksV150.add(key);
+  let createdTransactionId=null,transactionLinked=false;
+  try{
+   if(userRole!=='administrator'||!user?.id)throw new Error('Administrator approval required.');
+   if(!['Approved','Rejected','Paid'].includes(status))throw new Error('Invalid expense status change.');
+   const latest=await sb.from('gc_expense_management').select('*').eq('id',id).eq('user_id',user.id).maybeSingle();
+   if(latest.error)throw latest.error;
+   if(!latest.data)throw new Error('This expense is no longer available in your account. Refresh the register.');
+   const r=latest.data;
+   if(status==='Paid'&&r.status!=='Approved')throw new Error('Approve the expense before marking it paid.');
+   if(['Approved','Rejected'].includes(status)&&r.status!=='Pending')throw new Error('This expense is no longer pending. Refresh the register before taking another action.');
+   if(status===r.status)throw new Error('This expense already has that status.');
+   if(status==='Approved'&&r.transaction_id)throw new Error('An accounting entry is already linked to this expense. Refresh and reconcile the record before approving again.');
+   const patch={status,approved_by:user.id,approved_at:status==='Approved'?new Date().toISOString():null,updated_at:new Date().toISOString()};
+   if(status==='Paid')patch.paid_at=new Date().toISOString();
+   if(status==='Approved'){
+    const tx=await sb.from('transactions').insert({user_id:user.id,date:r.expense_date,type:'Expense',area:areaToTx(r.business_area),category:['TUCK SHOP','SALOON','GROCERY'].includes(r.business_area)?`${r.business_area} | ${r.category}`:r.category,description:r.description,amount:Number(r.amount),method:r.payment_method,notes:[r.invoice_reference?'Invoice '+r.invoice_reference:'',r.supplier?'Supplier '+r.supplier:'',r.notes||''].filter(Boolean).join(' | ')}).select('id').single();
+    if(tx.error||!tx.data?.id)throw new Error('Approval could not post to company accounts. '+(tx.error?.message||'No transaction was returned.'));
+    createdTransactionId=String(tx.data.id);patch.transaction_id=createdTransactionId;
+   }
+   const update=await sb.from('gc_expense_management').update(patch).eq('id',id).eq('user_id',user.id).eq('status',r.status).select('id,status,transaction_id').maybeSingle();
+   if(update.error){
+    const check=await sb.from('gc_expense_management').select('id,status,transaction_id').eq('id',id).eq('user_id',user.id).maybeSingle();
+    if(check.error)throw new Error('The expense status update is uncertain. Refresh and check the expense before trying again. '+update.error.message+'; '+check.error.message);
+    const matches=check.data?.status===status&&(!createdTransactionId||String(check.data?.transaction_id)===createdTransactionId);
+    if(!matches)throw update.error;
+   }else if(!update.data?.id||update.data.status!==status||(createdTransactionId&&String(update.data.transaction_id)!==createdTransactionId)){
+    throw new Error('The expense status was not changed by this request. Another update may have happened; refresh the register.');
+   }
+   transactionLinked=!!createdTransactionId;
+   try{await refresh();toast('Expense '+status.toLowerCase())}
+   catch(refreshError){appAlert('Expense status was updated, but the register did not refresh. Do not repeat the action; refresh the page. '+(refreshError?.message||''))}
+  }catch(error){
+   if(createdTransactionId&&!transactionLinked){
+    const rollback=await sb.from('transactions').delete().eq('id',createdTransactionId).eq('user_id',user.id).select('id').maybeSingle();
+    if(rollback.error||!rollback.data?.id)appAlert('Expense status was not confirmed, and its temporary accounting entry could not be removed automatically. Reconcile this entry manually. '+(rollback.error?.message||''));
+   }
+   appAlert('Expense status could not be updated: '+(error?.message||String(error)));
+  }finally{window.gcExpenseStatusLocksV150.delete(key)}
+ };
  function areaToTx(a){return a==='School'?'School':a==='Rentals'?'Rent':(['TUCK SHOP','SALOON','GROCERY'].includes(a)?'Shop':'Other')}
  async function refresh(){if(!sb||!user||!$('gcExpensesWorkspace'))return;const [a,b,c,d]=await Promise.all([sb.from('gc_expense_management').select('*').order('expense_date',{ascending:false}),sb.from('gc_expense_recurring').select('*').order('next_due_date'),sb.from('gc_petty_cash').select('*').order('entry_date',{ascending:false}),sb.from('gc_expense_budgets').select('*').order('period_month',{ascending:false})]);const bad=[a,b,c,d].find(x=>x.error);if(bad){$('gcExpRows').innerHTML='<div class="empty">Expense management tables are not available yet. Back up the database, run GC_EXPENSES_UPGRADE.sql in Supabase SQL Editor, then refresh. '+esc(bad.error.message)+'</div>';return}rows=a.data||[];recurring=b.data||[];petty=c.data||[];budgets=d.data||[];window.gcExpenseManagementRows=rows;window.gcPettyCashRows=petty;window.gcPettyCashLoaded=true;window.dispatchEvent(new Event('gcWorkingCapitalSourcesUpdated'));render()}
  const oldPage=window.page;window.page=async function(p){const out=await oldPage(p);if(p==='transactions'&&userRole==='administrator')refresh();return out};
