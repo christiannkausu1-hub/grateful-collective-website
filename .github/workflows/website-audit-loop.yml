@@ -6,6 +6,8 @@ on:
     - cron: "3-58/5 * * * *"
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -17,7 +19,7 @@ concurrency:
 
 jobs:
   audit:
-    if: github.event_name == 'schedule' || github.event_name == 'push' || vars.AUDIT_LOOP_ENABLED == 'true' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || github.event_name == 'push' || github.event_name == 'pull_request' || vars.AUDIT_LOOP_ENABLED == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -243,6 +245,53 @@ jobs:
           sys.exit(1 if errors else 0)
           PY
 
+      - name: Check Supabase RPC coverage and SQL quoting
+        id: sql
+        continue-on-error: true
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          import sys
+
+          errors = []
+          html = Path("index.html").read_text(encoding="utf-8")
+          sql_files = sorted(Path(".").glob("*.sql"))
+          sql_text = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in sql_files)
+
+          calls = set(re.findall(r"\.rpc\(\s*['\"]([a-z0-9_]+)['\"]", html, flags=re.I))
+          definitions = set(re.findall(
+              r"create\s+or\s+replace\s+function\s+public\.([a-z0-9_]+)",
+              sql_text, flags=re.I
+          ))
+
+          missing = sorted(calls - definitions)
+          if missing:
+              errors.append("RPC functions missing from root SQL migrations: " + ", ".join(missing))
+          else:
+              print(f"PASS: all {len(calls)} page RPC calls have SQL function definitions")
+
+          tag_pattern = re.compile(r"\$[A-Za-z_][A-Za-z0-9_]*\$|\$\$")
+          for path in sql_files:
+              source = path.read_text(encoding="utf-8", errors="replace")
+              tags = tag_pattern.findall(source)
+              counts = {}
+              for tag in tags:
+                  counts[tag] = counts.get(tag, 0) + 1
+              unbalanced = sorted(tag for tag, count in counts.items() if count % 2)
+              if unbalanced:
+                  errors.append(f"{path}: unbalanced SQL dollar-quote tag(s): {', '.join(unbalanced)}")
+              else:
+                  print(f"PASS: {path} dollar-quote tags balanced")
+
+          Path("audit/sql.txt").write_text(
+              "\n".join(errors) if errors else "Supabase RPC coverage and SQL quote checks passed.",
+              encoding="utf-8"
+          )
+          sys.exit(1 if errors else 0)
+          PY
+
       - name: Check CSS files
         id: css
         continue-on-error: true
@@ -285,7 +334,7 @@ jobs:
             echo "Run: $GITHUB_RUN_NUMBER"
             echo "Commit: $GITHUB_SHA"
             echo
-            for f in audit/javascript.txt audit/css.txt audit/report.txt; do
+            for f in audit/javascript.txt audit/css.txt audit/sql.txt audit/report.txt; do
               if [ -f "$f" ]; then
                 echo "================================"
                 cat "$f"
@@ -297,6 +346,7 @@ jobs:
             echo "JavaScript: ${{ steps.js.outcome }}"
             echo "HTML/assets: ${{ steps.html.outcome }}"
             echo "CSS: ${{ steps.css.outcome }}"
+            echo "SQL/RPC: ${{ steps.sql.outcome }}"
           } > audit/complete-report.txt
 
       - name: Save audit report
@@ -309,7 +359,7 @@ jobs:
 
 
       - name: Package the seven-file website ZIP
-        if: steps.js.outcome == 'success' && steps.html.outcome == 'success' && steps.css.outcome == 'success'
+        if: steps.js.outcome == 'success' && steps.html.outcome == 'success' && steps.css.outcome == 'success' && steps.sql.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
@@ -341,3 +391,4 @@ jobs:
           test "${{ steps.js.outcome }}" = "success"
           test "${{ steps.html.outcome }}" = "success"
           test "${{ steps.css.outcome }}" = "success"
+          test "${{ steps.sql.outcome }}" = "success"
