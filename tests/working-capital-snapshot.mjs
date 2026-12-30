@@ -298,9 +298,9 @@ assert.ok(moneyChannelScript.includes('row?.accounting_transaction_id'),
   'Money-channel balances recognise explicit accounting transaction links');
 
 const payrollMirrorStart = html.indexOf('function gcPayrollLedgerMatchesTransaction(');
-const payrollMirrorEnd = html.indexOf('\\n window.gcPayrollLedgerMatchesTransaction', payrollMirrorStart);
+const payrollMirrorEnd = html.indexOf('\n window.gcPayrollLedgerMatchesTransaction', payrollMirrorStart);
 assert.ok(payrollMirrorStart >= 0 && payrollMirrorEnd > payrollMirrorStart, 'Worker-specific payroll mirror matcher exists');
-const payrollMirrorSource = html.slice(payrollMirrorStart, payrollMirrorEnd) + '\\nthis.matchPayrollLedger = gcPayrollLedgerMatchesTransaction;';
+const payrollMirrorSource = html.slice(payrollMirrorStart, payrollMirrorEnd) + '\nthis.matchPayrollLedger = gcPayrollLedgerMatchesTransaction;';
 const payrollMirrorSandbox = {};
 vm.runInNewContext(payrollMirrorSource, payrollMirrorSandbox, { filename: 'payroll-ledger-mirror.js' });
 const payrollPayment = {
@@ -327,9 +327,9 @@ assert.equal(payrollMirrorSandbox.matchPayrollLedger({...payrollPayment, account
   'An explicit payroll accounting link is authoritative without a worker lookup');
 
 const payableMirrorStart = html.indexOf('function gcPayableLedgerMatchesTransaction(');
-const payableMirrorEnd = html.indexOf('\\n window.gcPayableLedgerMatchesTransaction', payableMirrorStart);
+const payableMirrorEnd = html.indexOf('\n window.gcPayableLedgerMatchesTransaction', payableMirrorStart);
 assert.ok(payableMirrorStart >= 0 && payableMirrorEnd > payableMirrorStart, 'Invoice-specific supplier payment matcher exists');
-const payableMirrorSource = html.slice(payableMirrorStart, payableMirrorEnd) + '\\nthis.matchPayableLedger = gcPayableLedgerMatchesTransaction;';
+const payableMirrorSource = html.slice(payableMirrorStart, payableMirrorEnd) + '\nthis.matchPayableLedger = gcPayableLedgerMatchesTransaction;';
 const payableMirrorSandbox = {};
 vm.runInNewContext(payableMirrorSource, payableMirrorSandbox, { filename: 'supplier-payment-ledger-mirror.js' });
 const supplierPayment = {
