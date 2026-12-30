@@ -3296,7 +3296,7 @@ function tbl(rows,empty='No records yet.'){
  const colWeights={description:2.5,notes:1.45,actions:1.3,date:1.05,amount:1.4,status:1,quantity:.85,compact:1.1};
  const totalColWeight=colRoles.reduce((sum,role)=>sum+(colWeights[role]||.85),0)||1;
  const colGroup=`<colgroup>${colRoles.map(role=>`<col style="width:${((colWeights[role]||.85)/totalColWeight*100).toFixed(3)}%">`).join('')}</colgroup>`;
- const showFilter=body.length>=2,showSort=body.length>=2,hasTools=showFilter||showSort;
+ const showFilter=body.length>=1,showSort=body.length>=2,hasTools=showFilter||showSort;
  const sortGroups=[{label:'DATES',roles:['date'],directions:[['descending','Newest first'],['ascending','Oldest first']]},{label:'AMOUNTS AND QUANTITIES',roles:['amount','quantity'],directions:[['descending','Highest to lowest'],['ascending','Lowest to highest']]},{label:'NAMES AND OTHER FIELDS',roles:['description','status','notes','compact'],directions:[['ascending','A–Z'],['descending','Z–A']]}];
  const sortOptions=sortGroups.map(group=>{const options=headers.map((_,i)=>{if(!group.roles.includes(colRoles[i]))return '';return group.directions.map(([direction,caption])=>`<option value="${i}|${direction}">${esc(labels[i])} — ${caption}</option>`).join('')}).join('');return options?`<optgroup label="${group.label}">${options}</optgroup>`:''}).join('');
  const tools=hasTools?`<div class="gc-table-tools">${showFilter?`<label class="gc-table-search-label" for="${tableId}Filter">FILTER THIS TABLE</label><input id="${tableId}Filter" type="search" autocomplete="off" placeholder="Search name, phone, reference or any field…" data-gc-table-filter="${tableId}" aria-controls="${tableId}" aria-label="Search all fields in this table">`:''}${showSort?`<div class="gc-table-sort-controls"><label class="gc-table-sort-control" for="${tableId}Sort"><span>SORT RECORDS</span><select id="${tableId}Sort" class="gc-table-sort-select" data-gc-table-sort-option="${tableId}" aria-label="Choose how to sort this table"><option value="default">Default order (no sorting)</option>${sortOptions}</select></label></div>`:''}${showFilter?`<span class="gc-table-count" data-gc-table-count="${tableId}">Showing ${body.length} of ${body.length} records</span>`:''}</div>`:'';
@@ -6325,6 +6325,29 @@ h1,h2,h3,h4,#pageTitle,.head h2,.panel h3,.card h3{text-transform:uppercase!impo
   asArray(typeof payrollRecords!=='undefined'?payrollRecords:[]).forEach(r=>{const w=asArray(typeof workers!=='undefined'?workers:[]).find(x=>String(x.id)===String(r.worker_id));const title=w?.full_name||('Payroll #'+r.id);push(title,'PAYROLL','payroll',[r.pay_period,r.payment_status,safeMoney(r.net_pay),r.payment_date].filter(Boolean).join(' · '),title,[r.id,r.pay_period,r.payment_status,r.payment_reference,r.net_pay,w?.job_title])});
   
   asArray(typeof testPayments!=='undefined'?testPayments:[]).forEach(r=>{const p=asArray(typeof pupils!=='undefined'?pupils:[]).find(x=>String(x.id)===String(r.pupil_id));const test=asArray(typeof schoolTests!=='undefined'?schoolTests:[]).find(x=>String(x.id)===String(r.test_id));const title=p?.full_name||('Pupil #'+r.pupil_id);push(title,'TEST FEE','tests',[test?.test_name,r.payment_date,safeMoney(r.amount),r.payment_status].filter(Boolean).join(' · '),title,[r.id,r.payment_date,r.payment_status,r.amount,test?.test_name])});
+  // Extend global search to finance registers introduced after the original search index.
+  asArray(window.gcTradeReceivables).forEach(r=>{
+   const customer=r.customer_name||'Customer';
+   const title=r.invoice_number||customer||('Receivable #'+r.id);
+   push(title,'TRADE RECEIVABLE','receivables',[customer,r.description,r.invoice_date,r.due_date,safeMoney(r.amount)].filter(Boolean).join(' · '),title,[r.id,customer,r.customer_phone,r.invoice_number,r.description,r.invoice_date,r.due_date,r.amount,r.notes]);
+  });
+  asArray(window.gcTradeReceivablePayments).forEach(p=>{
+   const r=asArray(window.gcTradeReceivables).find(x=>String(x.id)===String(p.receivable_id));
+   const title=p.reference||('Collection #'+p.id);
+   push(title,'RECEIVABLE COLLECTION','receivables',[r?.customer_name,r?.invoice_number,p.payment_date,safeMoney(p.amount),p.method].filter(Boolean).join(' · '),title,[p.id,p.reference,p.payment_date,p.amount,p.method,r?.customer_name,r?.invoice_number]);
+  });
+  asArray(window.gcFixedAssetRows).forEach(a=>{
+   const title=a.asset_name||('Asset #'+a.id);
+   push(title,'FIXED ASSET','fixed-assets',[a.category,a.location,a.condition,a.purchase_date,safeMoney(a.purchase_cost),'Quantity '+a.quantity].filter(Boolean).join(' · '),title,[a.id,a.asset_name,a.category,a.location,a.condition,a.notes,a.purchase_date,a.purchase_cost,a.quantity]);
+  });
+  asArray(window.gcExpenseManagementRows).forEach(r=>{
+   const title=r.description||r.invoice_reference||('Expense #'+r.id);
+   push(title,'COMPANY EXPENSE','transactions',[gcAreaLabel(r.business_area),r.category,r.supplier,r.invoice_reference,r.expense_date,safeMoney(r.amount),r.status].filter(Boolean).join(' · '),title,[r.id,r.expense_date,r.business_area,r.category,r.description,r.supplier,r.invoice_reference,r.amount,r.status,r.notes]);
+  });
+  asArray(window.gcPettyCashRows).forEach(r=>{
+   const title=r.description||r.reference||('Petty cash #'+r.id);
+   push(title,'PETTY CASH','transactions',[r.entry_date,r.entry_type,r.business_area,r.reference,safeMoney(r.amount)].filter(Boolean).join(' · '),title,[r.id,r.entry_date,r.entry_type,r.business_area,r.reference,r.description,r.amount,r.notes]);
+  });
   asArray(typeof gcProducts!=='undefined'?gcProducts:[]).forEach(p=>push(p.product_name||('Product #'+p.id),'SHOP PRODUCT','shops',[gcAreaLabel(p.shop),'Stock: '+p.quantity,'Price: '+safeMoney(p.selling_price)].filter(Boolean).join(' · '),p.product_name||('Product #'+p.id),[p.id,p.shop,p.barcode,p.sku,p.quantity]));
   asArray(typeof gcShopSales!=='undefined'?gcShopSales:[]).forEach(s=>push(s.receipt_number||('Sale #'+s.id),'SHOP SALE','shops',[gcAreaLabel(s.shop),s.customer_name,s.sale_date,s.status,safeMoney(s.total)].filter(Boolean).join(' · '),s.receipt_number||('Sale #'+s.id),[s.id,s.customer_name,s.customer_phone,s.shop,s.sale_date,s.status]));
   asArray(typeof gcShopCustomers!=='undefined'?gcShopCustomers:[]).forEach(c=>push(c.customer_name||('Customer #'+c.id),'SHOP CUSTOMER','shops',[c.phone,c.notes].filter(Boolean).join(' · '),c.customer_name||('Customer #'+c.id),[c.id,c.phone,c.notes]));
@@ -6351,7 +6374,7 @@ h1,h2,h3,h4,#pageTitle,.head h2,.panel h3,.card h3{text-transform:uppercase!impo
   if(!searchInput||!searchResults)return;
   const query=searchInput.value.trim(),q=norm(query);
   searchResults.replaceChildren();searchActive=-1;
-  if(q.length<2){closeSearch();return}
+  if(!q){closeSearch();return}
   const index=buildSearchIndex();
   const matches=index.map(item=>{let score=0;if(item.search===q)score+=100;if(norm(item.title).startsWith(q))score+=35;if(item.search.includes(q))score+=20;const queryWords=q.split(' ').filter(Boolean);if(queryWords.length>1&&queryWords.every(w=>item.search.includes(w)))score+=10;return {...item,score}}).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||a.title.localeCompare(b.title)).slice(0,10);
   searchItems=matches;
@@ -6367,7 +6390,7 @@ h1,h2,h3,h4,#pageTitle,.head h2,.panel h3,.card h3{text-transform:uppercase!impo
  if(searchInput){
   searchInput.addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(showSearchResults,90)});
   searchInput.addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();moveSearchSelection(1)}else if(e.key==='ArrowUp'){e.preventDefault();moveSearchSelection(-1)}else if(e.key==='Enter'&&searchItems.length){e.preventDefault();selectSearchResult(searchItems[searchActive>=0?searchActive:0])}else if(e.key==='Escape')closeSearch()});
-  searchInput.addEventListener('focus',()=>{if(searchInput.value.trim().length>=2)showSearchResults()});
+  searchInput.addEventListener('focus',()=>{if(searchInput.value.trim().length>=1)showSearchResults()});
  }
  document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&searchInput){e.preventDefault();searchInput.focus();searchInput.select()}if(e.key==='Escape'){closeSearch();closeNotifications()}});
  document.addEventListener('click',e=>{if(!e.target.closest('#gcGlobalSearchWrap'))closeSearch();if(!e.target.closest('#gcNotificationWrap'))closeNotifications()});
