@@ -48,7 +48,7 @@ class CorrectReferenceTests(unittest.TestCase):
         page.write_text(
             '<script id="gc-expenses-upgrade">\n'
             '(()=>{\n'
-            ' const $=id=>document.getElementById(id);\n'
+            ' const $=id=>document.getElementById(id);let rows=[],recurring=[],petty=[],budgets=[];\n'
             ' const opts=x=>escv(x);\n'
             '})();\n'
             '</script>',
