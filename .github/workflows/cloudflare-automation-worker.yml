@@ -1,0 +1,52 @@
+name: Cloudflare automation Worker tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "cloudflare/automation-worker/**"
+      - ".github/workflows/cloudflare-automation-worker.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "cloudflare/automation-worker/**"
+      - ".github/workflows/cloudflare-automation-worker.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  worker-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Run Cloudflare scheduler tests
+        working-directory: cloudflare/automation-worker
+        run: npm test
+
+      - name: Validate Wrangler configuration
+        shell: python
+        run: |
+          import tomllib
+          from pathlib import Path
+
+          config = tomllib.loads(
+              Path("cloudflare/automation-worker/wrangler.toml").read_text(
+                  encoding="utf-8"
+              )
+          )
+          assert config["name"] == "grateful-collective-automation"
+          assert config["main"] == "src/index.js"
+          crons = config["triggers"]["crons"]
+          assert crons in ([], ["*/5 * * * *", "*/15 * * * *"]), crons
+          assert config["observability"]["enabled"] is True
+          print("PASS: Wrangler configuration is valid.")
