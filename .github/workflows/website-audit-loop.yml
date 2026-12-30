@@ -307,6 +307,33 @@ jobs:
           path: audit/
           retention-days: 14
 
+
+      - name: Package the seven-file website ZIP
+        if: steps.js.outcome == 'success' && steps.html.outcome == 'success' && steps.css.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s index.html
+          test -s service-worker.js
+          test -s manifest.webmanifest
+          test -s gc-192.png
+          test -s gc-512.png
+          test -s gc-business-logo.png
+          test -s school-logo.jpg
+          mkdir -p repair-package
+          zip -j "repair-package/GRATEFUL_COLLECTIVE_REPAIR_RUN_${GITHUB_RUN_NUMBER}.zip" \
+            index.html service-worker.js manifest.webmanifest \
+            gc-192.png gc-512.png gc-business-logo.png school-logo.jpg
+          unzip -t "repair-package/GRATEFUL_COLLECTIVE_REPAIR_RUN_${GITHUB_RUN_NUMBER}.zip"
+
+      - name: Preserve validated website ZIP
+        if: steps.js.outcome == 'success' && steps.html.outcome == 'success' && steps.css.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: grateful-collective-website-zip-run-${{ github.run_number }}
+          path: repair-package/*.zip
+          retention-days: 90
+
       - name: Fail if checks found defects
         if: always()
         shell: bash
