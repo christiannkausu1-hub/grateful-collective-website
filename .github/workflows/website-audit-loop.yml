@@ -363,11 +363,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -s GC_SHOPS_ATOMIC_OPERATIONS.sql
+          test -s GC_SHOP_CREDIT_PAYMENT_DELETE_FIX.sql
           test -s GC_TRADE_PAYABLES_AUTOMATIC_DAILY_REPAYMENTS.sql
           mkdir -p repair-sql-package
           zip -j "repair-sql-package/GRATEFUL_COLLECTIVE_DATABASE_REPAIRS_RUN_${GITHUB_RUN_NUMBER}.zip" \
-            GC_SHOPS_ATOMIC_OPERATIONS.sql GC_TRADE_PAYABLES_AUTOMATIC_DAILY_REPAYMENTS.sql
+            GC_SHOP_CREDIT_PAYMENT_DELETE_FIX.sql GC_TRADE_PAYABLES_AUTOMATIC_DAILY_REPAYMENTS.sql
           unzip -t "repair-sql-package/GRATEFUL_COLLECTIVE_DATABASE_REPAIRS_RUN_${GITHUB_RUN_NUMBER}.zip"
 
       - name: Preserve database repair migration ZIP
