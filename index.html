@@ -15301,13 +15301,14 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
     // Shop sale income mirrors do not carry a transaction_id on the sale row. Resolve
     // their receipt reference and category before allowing direct ledger deletion.
     const tx=(typeof transactions!=='undefined'?transactions:[]).find(row=>String(row.id)===String(id));
-    const saleMatch=tx&&tx.type==='Income'&&tx.area==='Shop'&&/ \| Sales$/.test(String(tx.category||''))
-      ?String(tx.description||'').match(/^Shop sale (.+?) — /):null;
-    if(saleMatch){
-     const shop=String(tx.category).replace(/ \| Sales$/,'');
-     const linkedSale=await sb.from('gc_shop_sales').select('id').eq('user_id',user.id).eq('shop',shop).eq('receipt_number',saleMatch[1]).limit(1);
-     if(linkedSale.error){window.appAlert?.('Could not verify the source shop sale. No transaction was deleted. '+linkedSale.error.message);return;}
-     if((linkedSale.data||[]).length){window.appAlert?.('This income entry belongs to a shop sale. Manage it from the Shop Sales register so its stock and paid totals remain consistent.');return;}
+    const category=String(tx?.category||'');
+    if(tx&&tx.type==='Income'&&tx.area==='Shop'&&category.endsWith(' | Sales')){
+     const shop=category.slice(0,-8);
+     const sales=await sb.from('gc_shop_sales').select('receipt_number').eq('user_id',user.id).eq('shop',shop);
+     if(sales.error){window.appAlert?.('Could not verify the source shop sale. No transaction was deleted. '+sales.error.message);return;}
+     const description=String(tx.description||'');
+     const linkedSale=(sales.data||[]).some(row=>description.startsWith('Shop sale '+String(row.receipt_number||'')+' — '));
+     if(linkedSale){window.appAlert?.('This income entry belongs to a shop sale. Manage it from the Shop Sales register so its stock and paid totals remain consistent.');return;}
     }
    }catch(error){window.appAlert?.('Could not verify linked source records. No transaction was deleted. '+(error?.message||String(error)));return;}
    return oldDeleteTransaction(id);
