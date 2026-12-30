@@ -69,6 +69,30 @@ class CorrectReferenceTests(unittest.TestCase):
         self.assertEqual(len(fixes), 1)
         self.assertEqual(fixes[0]["tag"], "inline-style-block")
 
+    def test_srcset_unique_case_mismatch_is_corrected(self):
+        (self.root / "Small.PNG").write_bytes(b"x")
+        (self.root / "Large.PNG").write_bytes(b"y")
+        self.page.write_text(
+            '<img srcset="small.png 1x, large.png 2x" alt="Brand">',
+            encoding="utf-8",
+        )
+
+        fixes = repair_html_file(self.page, self.root)
+
+        updated = self.page.read_text(encoding="utf-8")
+        self.assertIn("Small.PNG 1x, Large.PNG 2x", updated)
+        self.assertEqual([fix["tag"] for fix in fixes], ["srcset", "srcset"])
+
+    def test_srcset_with_data_uri_is_left_entirely_unchanged(self):
+        (self.root / "Small.PNG").write_bytes(b"x")
+        srcset = 'small.png 1x, data:image/png;base64,QUJD 2x'
+        self.page.write_text(f'<img srcset="{srcset}">', encoding="utf-8")
+
+        fixes = repair_html_file(self.page, self.root)
+
+        self.assertEqual(fixes, [])
+        self.assertIn(srcset, self.page.read_text(encoding="utf-8"))
+
     def test_inline_css_missing_or_ambiguous_asset_is_not_invented(self):
         (self.root / "Brand.PNG").write_bytes(b"x")
         (self.root / "BRAND.PNG").write_bytes(b"y")
