@@ -200,6 +200,8 @@ try {
     label: host.querySelector(".gc-search-select-input")?.value
   }));
   assert.deepEqual(selectedEntryState, { value: "apple", label: "Apple" }, "Selecting a searchable option did not update the underlying select.");
+  await page.locator("#gcSmokeSearchSelect").evaluate(host => host.remove());
+  await page.waitForTimeout(80);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(120);
