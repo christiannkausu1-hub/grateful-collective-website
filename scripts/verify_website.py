@@ -221,7 +221,7 @@ def main() -> int:
         for srcset in parser.srcsets:
             # Data URLs can contain commas. Skip these declarations rather than
             # applying a lossy comma split to an embedded image payload.
-            if re.search(r"\\bdata:", srcset, re.IGNORECASE):
+            if re.search(r"\bdata:", srcset, re.IGNORECASE):
                 continue
             for candidate in srcset.split(","):
                 url = candidate.strip().split(None, 1)[0] if candidate.strip() else ""
