@@ -273,8 +273,8 @@ def repair_expense_escape_helper(
 
 MANIFEST_ASSET_KEY = "src"
 GC_ASSETS_RE = re.compile(
-    r"(?P<prefix>\\b(?:const|let|var)\\s+GC_ASSETS\\s*=\\s*\\[)"
-    r"(?P<body>[\\s\\S]*?)(?P<suffix>\\])",
+    r"(?P<prefix>\b(?:const|let|var)\s+GC_ASSETS\s*=\s*\[)"
+    r"(?P<body>[\s\S]*?)(?P<suffix>\])",
     re.IGNORECASE,
 )
 JS_STRING_RE = re.compile(r"""(?P<quote>['"])(?P<url>[^'"]*)(?P=quote)""")
@@ -313,7 +313,7 @@ def repair_manifest_file(
     visit(data)
     if report and not dry_run:
         path.write_text(
-            json.dumps(data, indent=2, ensure_ascii=False) + "\\n",
+            json.dumps(data, indent=2, ensure_ascii=False) + "\n",
             encoding="utf-8",
             newline="",
         )
