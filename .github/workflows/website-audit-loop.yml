@@ -336,6 +336,15 @@ jobs:
           sys.exit(1 if errors else 0)
           PY
 
+      - name: Check HTML and CSS local asset references
+        id: asset
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p audit
+          python scripts/audit_local_assets.py --root . 2>&1 | tee audit/local-assets.txt
+
       - name: Build final audit report
         if: always()
         shell: bash
@@ -345,7 +354,7 @@ jobs:
             echo "Run: $GITHUB_RUN_NUMBER"
             echo "Commit: $GITHUB_SHA"
             echo
-            for f in audit/javascript.txt audit/css.txt audit/sql.txt audit/report.txt; do
+            for f in audit/javascript.txt audit/css.txt audit/sql.txt audit/report.txt audit/local-assets.txt; do
               if [ -f "$f" ]; then
                 echo "================================"
                 cat "$f"
@@ -358,6 +367,7 @@ jobs:
             echo "HTML/assets: ${{ steps.html.outcome }}"
             echo "CSS: ${{ steps.css.outcome }}"
             echo "SQL/RPC: ${{ steps.sql.outcome }}"
+            echo "Local assets: ${{ steps.asset.outcome }}"
           } > audit/complete-report.txt
 
       - name: Save audit report
@@ -419,7 +429,7 @@ jobs:
           retention-days: 90
 
       - name: Package the eight-file website ZIP
-        if: steps.js.outcome == 'success' && steps.html.outcome == 'success' && steps.css.outcome == 'success' && steps.sql.outcome == 'success'
+        if: steps.js.outcome == 'success' && steps.html.outcome == 'success' && steps.css.outcome == 'success' && steps.sql.outcome == 'success' && steps.asset.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
@@ -438,7 +448,7 @@ jobs:
           unzip -t "repair-package/GRATEFUL_COLLECTIVE_REPAIR_RUN_${GITHUB_RUN_NUMBER}.zip"
 
       - name: Preserve validated eight-file website ZIP
-        if: steps.js.outcome == 'success' && steps.html.outcome == 'success' && steps.css.outcome == 'success' && steps.sql.outcome == 'success'
+        if: steps.js.outcome == 'success' && steps.html.outcome == 'success' && steps.css.outcome == 'success' && steps.sql.outcome == 'success' && steps.asset.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: grateful-collective-website-zip-run-${{ github.run_number }}
@@ -453,3 +463,4 @@ jobs:
           test "${{ steps.html.outcome }}" = "success"
           test "${{ steps.css.outcome }}" = "success"
           test "${{ steps.sql.outcome }}" = "success"
+          test "${{ steps.asset.outcome }}" = "success"
