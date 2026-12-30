@@ -5091,7 +5091,7 @@ function gcAutomaticPayableChannelV121(payment){
  return allowed.includes(channel)&&/^\d{4}-\d{2}-\d{2}$/.test(startDate)&&effectiveDate>=startDate?channel:null;
 }
 function gcRecordedBalance(channel,sinceDate,throughDate){
- let n=0;const txRows=Array.isArray(transactions)?transactions:[],matched=new Set();
+ let n=0;const txRows=Array.isArray(transactions)?transactions:[],txIds=new Set(txRows.map(row=>String(row.id))),matched=new Set();
  const rows=name=>{try{return Array.isArray(window[name])?window[name]:[]}catch(_){return []}};
  const norm=v=>String(v||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,' ');
  const amt=(r,keys)=>{for(const k of keys){if(r&&r[k]!==undefined&&r[k]!==null&&r[k]!==''){const v=Number(r[k]);return Number.isFinite(v)?v:0}}return 0};
@@ -5107,8 +5107,9 @@ function gcRecordedBalance(channel,sinceDate,throughDate){
  function add(row,type,aliases,amount,d,sign=1,customMirror=null){
   const value=Number(amount||0),when=String(d||'').slice(0,10);
   if(!(value>0)||!Number.isFinite(value)||!inRange(when)||gcChannelKey(meth(row))!==channel)return;
-  // A transaction_id means the section record is already represented by its ledger entry.
-  if(row?.transaction_id)return;
+  // An explicit source link is authoritative when its accounting row is loaded.
+  const linkedTransactionId=row?.transaction_id||row?.accounting_transaction_id;
+  if(linkedTransactionId&&txIds.has(String(linkedTransactionId)))return;
   if(customMirror?customMirror(row):mirrored(aliases,type,when,value))return;
   n+=value*sign;
  }
@@ -5132,15 +5133,31 @@ function gcRecordedBalance(channel,sinceDate,throughDate){
   add(accountRow,'Expense',['trade payables','payables','supplier','suppliers'],amt(r,['amount','amount_paid','paid_amount']),date(r,['scheduled_date','payment_date','paid_at','created_at']),-1);
  });
  (payrollRecords||[]).filter(r=>/^(paid|complete|completed)$/i.test(String(r.payment_status||r.status||'').trim())).forEach(r=>add(r,'Expense',['payroll','workers payroll','workers and payroll'],amt(r,['net_pay','amount_paid','amount']),date(r,['payment_date','paid_date','pay_date','pay_period']),-1));
- const sales=rows('gcShopSales'),creditPayments=rows('gcShopCustomerPayments');
+ const sales=rows('gcShopSales'),creditPayments=rows('gcShopCustomerPayments'),refunds=rows('gcShopRefunds');
+ const hasShopSaleMirror=(sale,amount=amt(sale,['amount_paid','paid_amount']))=>{
+  const idx=txRows.findIndex((tx,i)=>!matched.has(i)&&window.gcShopLedgerTransactionMatchesTransaction(sale,sale,tx,'sale',amount));
+  if(idx>=0){matched.add(idx);return true}
+  return false;
+ };
+ const hasShopCreditMirror=(payment,sale)=>{
+  const idx=txRows.findIndex((tx,i)=>!matched.has(i)&&window.gcShopLedgerTransactionMatchesTransaction(payment,sale,tx,'credit-payment'));
+  if(idx>=0){matched.add(idx);return true}
+  return false;
+ };
+ const hasShopRefundMirror=refund=>{
+  const sale=sales.find(row=>String(row.id)===String(refund.sale_id));
+  const idx=txRows.findIndex((tx,i)=>!matched.has(i)&&window.gcShopLedgerTransactionMatchesTransaction(refund,sale,tx,'refund'));
+  if(idx>=0){matched.add(idx);return true}
+  return false;
+ };
  sales.filter(r=>String(r.status||'').toUpperCase()==='COMPLETED').forEach(s=>{
   if(String(s.payment_method||'').trim().toLowerCase()==='credit'){
    const related=creditPayments.filter(p=>String(p.sale_id)===String(s.id));
-   if(related.length)related.forEach(r=>add(r,'Income',['shop','shops'],amt(r,['amount','amount_paid','payment_amount']),date(r,['payment_date','created_at'])));
-   else add(s,'Income',['shop','shops'],amt(s,['amount_paid','paid_amount']),date(s,['sale_date','created_at']));
-  }else add(s,'Income',['shop','shops'],amt(s,['amount_paid','paid_amount']),date(s,['sale_date','created_at']));
+   if(related.length)related.forEach(r=>add(r,'Income',['shop','shops'],amt(r,['amount','amount_paid','payment_amount']),date(r,['payment_date','created_at']),1,p=>hasShopCreditMirror(p,s)));
+   else add(s,'Income',['shop','shops'],amt(s,['amount_paid','paid_amount']),date(s,['sale_date','created_at']),1,row=>hasShopSaleMirror(row));
+  }else add(s,'Income',['shop','shops'],amt(s,['amount_paid','paid_amount']),date(s,['sale_date','created_at']),1,row=>hasShopSaleMirror(row));
  });
- rows('gcShopRefunds').forEach(r=>add(r,'Expense',['shop','shops'],amt(r,['amount','refund_amount']),date(r,['refund_date','created_at']),-1));
+ refunds.forEach(r=>add(r,'Expense',['shop','shops'],amt(r,['amount','refund_amount']),date(r,['refund_date','created_at']),-1,hasShopRefundMirror));
  // Transfers alter the balance of individual channels, but are not company income or expenses.
  return n+gcTransferImpact(channel,sinceDate,throughDate);
 }
