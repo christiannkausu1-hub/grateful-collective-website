@@ -372,4 +372,95 @@ assert.ok(operationalChannelScript.includes('window.gcPayrollLedgerMatchesTransa
 assert.ok(operationalChannelScript.includes('window.gcPayableLedgerMatchesTransaction(payment,payable,supplier,tx,methodOverride)'),
   'Money-channel balances use invoice-aware supplier payment mirror matching');
 
+const shopCostHelperStart = html.indexOf('function gcShopCogsLedgerMatchesTransaction(');
+const shopCostHelperEnd = html.indexOf('\n function buildMovements()', shopCostHelperStart);
+assert.ok(shopCostHelperStart >= 0 && shopCostHelperEnd > shopCostHelperStart,
+  'Shop cost and stock-loss mirror matchers exist');
+const shopCostHelperSource = html.slice(shopCostHelperStart, shopCostHelperEnd)
+  + '\nthis.matchShopCogs = gcShopCogsLedgerMatchesTransaction;'
+  + '\nthis.matchShopStockLoss = gcShopStockLossMatchesTransaction;';
+const shopCostSandbox = {
+  dateOf(value) { return String(value || '').slice(0, 10); }
+};
+vm.runInNewContext(shopCostHelperSource, shopCostSandbox, { filename: 'shop-cost-stock-loss-mirrors.js' });
+
+const saleForCogs = {
+  id: 1101, receipt_number: 'GC-SHOP-2026-1101',
+  sale_date: '2026-12-30', amount_paid: 700
+};
+const matchingCogsTransaction = {
+  id: 'tx-cogs-1101', date: '2026-12-30', type: 'Expense', area: 'Shop',
+  category: 'TUCK SHOP | Cost of goods sold',
+  description: 'Shop cost of goods sold — GC-SHOP-2026-1101',
+  amount: 250, method: 'Other'
+};
+assert.equal(shopCostSandbox.matchShopCogs(saleForCogs, matchingCogsTransaction, 250), true,
+  'A COGS ledger entry matches only when it names the same unique sale receipt');
+assert.equal(shopCostSandbox.matchShopCogs(saleForCogs, {
+  ...matchingCogsTransaction,
+  description: 'Shop cost of goods sold — GC-SHOP-2026-1199'
+}, 250), false,
+  'An unrelated shop expense with the same date and amount cannot hide another sale COGS adjustment');
+assert.equal(shopCostSandbox.matchShopCogs(saleForCogs, {
+  ...matchingCogsTransaction,
+  description: 'Shop expense — GC-SHOP-2026-1101',
+  category: 'TUCK SHOP | Supplies'
+}, 250), false,
+  'A same-receipt expense without a cost-of-goods-sold marker is not a COGS mirror');
+assert.equal(shopCostSandbox.matchShopCogs(saleForCogs, {
+  ...matchingCogsTransaction, area: 'School'
+}, 250), false,
+  'A COGS mirror must belong to a shop area');
+
+const damageMovement = {
+  id: 1201, product_id: 12, movement_type: 'DAMAGE',
+  movement_date: '2026-12-30', amount: 90,
+  description: 'Broken jars during handling'
+};
+const damagedProduct = { id: 12, product_name: 'Glass jars' };
+const matchingStockLossTransaction = {
+  id: 'tx-damage-1201', date: '2026-12-30', type: 'Expense',
+  area: 'Shop', category: 'TUCK SHOP | Stock loss',
+  description: 'DAMAGE stock loss — Glass jars',
+  amount: 90, method: 'Other',
+  notes: 'Broken jars during handling'
+};
+assert.equal(shopCostSandbox.matchShopStockLoss(damageMovement, damagedProduct, matchingStockLossTransaction), true,
+  'A damage expense matches the same product, movement type, date, amount and reason');
+assert.equal(shopCostSandbox.matchShopStockLoss(damageMovement, damagedProduct, {
+  ...matchingStockLossTransaction,
+  description: 'DAMAGE stock loss — Plastic cups'
+}), false,
+  'An unrelated product loss with the same date and amount cannot hide this damage entry');
+assert.equal(shopCostSandbox.matchShopStockLoss(damageMovement, damagedProduct, {
+  ...matchingStockLossTransaction,
+  notes: 'Broken jars from another batch'
+}), false,
+  'A different stock-loss reason cannot be treated as the same movement');
+assert.equal(shopCostSandbox.matchShopStockLoss(damageMovement, damagedProduct, {
+  ...matchingStockLossTransaction,
+  method: 'Cash'
+}), false,
+  'A stock-loss transaction on a different method is not a mirror');
+assert.equal(shopCostSandbox.matchShopStockLoss(damageMovement, damagedProduct, {
+  ...matchingStockLossTransaction,
+  description: 'DAMAGE stock loss — Glass jars',
+  notes: 'Broken jars during handling'
+}), true, 'The exact stock-loss transaction remains recognised');
+assert.equal(shopCostSandbox.matchShopStockLoss({...damageMovement, transaction_id: 'tx-damage-1201'}, null, matchingStockLossTransaction), true,
+  'An explicit stock movement transaction_id is authoritative');
+assert.equal(shopCostSandbox.matchShopStockLoss({...damageMovement, movement_type: 'EXPENSE'}, damagedProduct, matchingStockLossTransaction), false,
+  'Legacy generic EXPENSE movements cannot be hidden by a broad date/amount match');
+
+const workingCapitalScript = allInlineScripts.find(code => code.includes('function buildMovements()')) || '';
+const accurateReportScript = allInlineScripts.find(code => code.includes('window.gcRunAccurateReportV98=function')) || '';
+assert.ok(workingCapitalScript.includes('window.gcShopCogsLedgerMatchesTransaction(sale,t,amount)'),
+  'Working-capital totals use receipt-specific COGS matching');
+assert.ok(workingCapitalScript.includes('window.gcShopStockLossMatchesTransaction(movement,product,t)'),
+  'Working-capital totals use product-specific stock-loss matching');
+assert.ok(accurateReportScript.includes('window.gcShopCogsLedgerMatchesTransaction(sale,tx,amount)'),
+  'Accurate report fallback uses receipt-specific COGS matching');
+assert.ok(accurateReportScript.includes('window.gcShopStockLossMatchesTransaction(movement,product,tx)'),
+  'Accurate report fallback uses product-specific stock-loss matching');
+
 console.log('Working-capital snapshot calculation tests passed.');
