@@ -510,4 +510,19 @@ assert.ok(rentDashboardScript.includes('window.gcRentalPaymentMatchesTransaction
 assert.ok(rentChannelScript.includes('window.gcRentalPaymentMatchesTransaction(payment,tenant,tx)'),
   'Money-channel balances use tenant- and period-specific rent matching');
 
+const tuitionResidualMatcher = rentDashboardScript.match(/if\(residual>0\)add\(r,'Income','School fees'[^;]+\);/);
+assert.ok(tuitionResidualMatcher, 'Legacy pupil tuition residual is still included in company movements');
+assert.match(tuitionResidualMatcher[0], /\[\],\(\)=>false\)/,
+  'Unlinked pupil tuition residuals must not be suppressed by a generic same-date/same-amount school transaction');
+const tuitionMirrorLoop = rentDashboardScript.slice(
+  rentDashboardScript.indexOf('(pupils||[]).filter(r=>Number(r.amount_paid||0)>0)'),
+  rentDashboardScript.indexOf('const hasPayrollMirror')
+);
+assert.ok(tuitionMirrorLoop.includes('pupilName&&norm([t.description,t.category,t.notes].join(\' \')).includes(pupilName)'),
+  'Tuition ledger mirrors are first matched to the pupil identity before residual totals are added');
+assert.ok(tuitionMirrorLoop.includes('fee|fees|tuition'),
+  'Only fee-related ledger transactions can reduce a pupil tuition residual');
+
+
+
 console.log('Working-capital snapshot calculation tests passed.');
