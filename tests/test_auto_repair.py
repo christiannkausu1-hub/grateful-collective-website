@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -198,25 +199,25 @@ class CorrectReferenceTests(unittest.TestCase):
         self.assertEqual(manifest.read_text(encoding="utf-8"), original)
 
     def test_service_worker_precache_asset_case_is_corrected(self):
-        (self.root / "Index.HTML").write_text("<html></html>", encoding="utf-8")
+        (self.root / "AppShell.HTML").write_text("<html></html>", encoding="utf-8")
         worker = self.root / "service-worker.js"
         worker.write_text(
             "const GC_CACHE = 'test-cache';\n"
-            "const GC_ASSETS = ['./index.html', './missing.png'];\n",
+            "const GC_ASSETS = ['./appshell.html', './missing.png'];\n",
             encoding="utf-8",
         )
 
         fixes = repair_service_worker_file(worker, self.root)
         updated = worker.read_text(encoding="utf-8")
 
-        self.assertIn("'./Index.HTML'", updated)
+        self.assertIn("'./AppShell.HTML'", updated)
         self.assertIn("'./missing.png'", updated)
         self.assertEqual([fix["tag"] for fix in fixes], ["service-worker-precache"])
 
     def test_service_worker_dry_run_does_not_write(self):
         (self.root / "Index.HTML").write_text("<html></html>", encoding="utf-8")
         worker = self.root / "service-worker.js"
-        original = "const GC_ASSETS = ['./index.html'];"
+        original = "const GC_ASSETS = ['./appshell.html'];"
         worker.write_text(original, encoding="utf-8")
 
         fixes = repair_service_worker_file(worker, self.root, dry_run=True)
