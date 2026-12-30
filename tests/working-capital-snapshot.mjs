@@ -174,4 +174,48 @@ assert.ok(pupilDetailsScript.includes('gcGetSchoolFeeArrearsForPupil'), 'Pupil d
 const calculationHelpScript = allInlineScripts.find(code => code.includes('gcDashOutstanding:{')) || '';
 assert.ok(calculationHelpScript.includes('matched tuition receipts through today'), 'Dashboard calculation help accurately describes matched tuition receipts');
 
+const testMirrorStart = html.indexOf('function gcSchoolTestPaymentMatchesTransaction(');
+const testMirrorEnd = html.indexOf('\\n window.gcSchoolTestPaymentMatchesTransaction', testMirrorStart);
+assert.ok(testMirrorStart >= 0 && testMirrorEnd > testMirrorStart, 'Identity-safe test-payment mirror matcher exists');
+const testMirrorSource = html.slice(testMirrorStart, testMirrorEnd) + '\\nthis.matchTestPayment = gcSchoolTestPaymentMatchesTransaction;';
+const mirrorSandbox = {};
+vm.runInNewContext(testMirrorSource, mirrorSandbox, { filename: 'school-test-payment-mirror.js' });
+const payment = {
+  pupil_id: 101, test_id: 31, payment_date: '2026-12-10',
+  amount: 300, payment_method: 'Cash'
+};
+const pupil = { id: 101, full_name: 'Ada Smoke' };
+const schoolTest = { id: 31, test_name: 'Term Three Assessment' };
+const unrelatedTuition = {
+  id: 'tx-tuition', date: '2026-12-10', type: 'Income', area: 'School',
+  category: 'School fees', description: 'Ada Smoke tuition payment',
+  amount: 300, method: 'Cash'
+};
+assert.equal(mirrorSandbox.matchTestPayment(payment, unrelatedTuition, pupil, schoolTest), false,
+  'An unrelated tuition transaction with the same date and amount must not suppress a test payment');
+const otherPupilTest = {
+  ...unrelatedTuition, description: 'Test fee — Brian Smoke — Term Three Assessment'
+};
+assert.equal(mirrorSandbox.matchTestPayment(payment, otherPupilTest, pupil, schoolTest), false,
+  'A test transaction for a different pupil must not suppress this pupil payment');
+const matchingTestTransaction = {
+  ...unrelatedTuition, category: 'School fees',
+  description: 'Test fee — Ada Smoke — Term Three Assessment'
+};
+assert.equal(mirrorSandbox.matchTestPayment(payment, matchingTestTransaction, pupil, schoolTest), true,
+  'A transaction that identifies the same pupil and test is recognised as a mirror');
+assert.equal(mirrorSandbox.matchTestPayment(payment, {...matchingTestTransaction, method: 'Bank'}, pupil, schoolTest), false,
+  'A different payment channel must not be treated as the same test-payment mirror');
+assert.equal(mirrorSandbox.matchTestPayment(payment, {...matchingTestTransaction, amount: 301}, pupil, schoolTest), false,
+  'A different payment amount must not be treated as the same test-payment mirror');
+assert.equal(mirrorSandbox.matchTestPayment({...payment, transaction_id: 'tx-tuition'}, unrelatedTuition, pupil, schoolTest), true,
+  'An explicit transaction ID is accepted as a definitive source link');
+
+const dashboardUpgradeScript = allInlineScripts.find(code => code.includes('function dashboardMovements()')) || '';
+assert.ok(dashboardUpgradeScript.includes('window.gcSchoolTestPaymentMatchesTransaction(payment,tx,pupil,test)'),
+  'Dashboard movements use identity-safe test-payment mirror matching');
+const accurateReportScript = allInlineScripts.find(code => code.includes('function hasSchoolPaymentMirror(r)')) || '';
+assert.ok(accurateReportScript.includes('window.gcSchoolTestPaymentMatchesTransaction(r,tx,pupil,test)'),
+  'School operations report uses the same identity-safe test-payment mirror matching');
+
 console.log('Working-capital snapshot calculation tests passed.');
