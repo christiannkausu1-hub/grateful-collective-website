@@ -134,7 +134,7 @@ const totals = window.gcWorkingCapitalCurrent;
 assert.equal(snapshot.schoolFees, 700, 'School arrears include matched tuition receipts even if pupil.amount_paid is stale');
 assert.equal(snapshot.rentArrears, 900, 'Rental arrears match the same due-period and receipt calculation as history');
 assert.equal(snapshot.shopCredit, 700, 'Shop credit balance reconciles initial deposits and linked instalments');
-assert.equal(snapshot.tradeReceivables, totals.assets['Trade Receivables'], 'Trade receivables snapshot matches accrued history');
+assert.equal(snapshot.tradeReceivables, Math.round(totals.assets['Trade Receivables'] * 100) / 100, 'Trade receivables snapshot matches accrued history to currency precision');
 assert.equal(snapshot.tradePayables, 1500, 'Trade payable snapshot matches invoices less recorded payments');
 assert.equal(snapshot.supplierOpening, 250, 'Supplier opening balance matches dated liability movements');
 assert.equal(snapshot.approvedPayroll, 0, 'Future pay-period payroll is not included in the current liability snapshot');
