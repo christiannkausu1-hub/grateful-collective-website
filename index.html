@@ -4345,6 +4345,25 @@ button:disabled{opacity:.58;cursor:not-allowed}
  const $=id=>document.getElementById(id);let dashFrom='',dashTo='',dashMode='all';
  function isoToday(){return typeof today==='string'?today:new Date().toISOString().slice(0,10)}
  function inRange(date){const d=String(date||'');return (!dashFrom||d>=dashFrom)&&(!dashTo||d<=dashTo)}
+ function gcSchoolTestPaymentMatchesTransaction(payment,transaction,pupil,test){
+  if(!payment||!transaction||!pupil?.full_name)return false;
+  const norm=value=>String(value??'').trim().toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+  if(payment.transaction_id&&String(payment.transaction_id)===String(transaction.id))return true;
+  if(String(transaction.type||'').trim().toLowerCase()!=='income')return false;
+  if(!['school','tests'].includes(norm(transaction.area)))return false;
+  if(String(transaction.date||'').slice(0,10)!==String(payment.payment_date||'').slice(0,10))return false;
+  const paymentCents=Math.round((Number(payment.amount||0)+Number.EPSILON)*100);
+  const transactionCents=Math.round((Number(transaction.amount||0)+Number.EPSILON)*100);
+  if(!Number.isFinite(paymentCents)||paymentCents<=0||paymentCents!==transactionCents)return false;
+  const paymentMethod=norm(payment.payment_method),transactionMethod=norm(transaction.method);
+  if(paymentMethod&&transactionMethod&&paymentMethod!==transactionMethod)return false;
+  const detail=norm([transaction.description,transaction.category,transaction.notes].filter(Boolean).join(' '));
+  const pupilName=norm(pupil.full_name),testName=norm(test?.test_name);
+  const identifiesPupil=pupilName.length>=3&&detail.includes(pupilName);
+  const identifiesTest=/\\b(test|tests|exam|exams|assessment)\\b/.test(detail)||(testName.length>=4&&detail.includes(testName));
+  return identifiesPupil&&identifiesTest;
+ }
+ window.gcSchoolTestPaymentMatchesTransaction=gcSchoolTestPaymentMatchesTransaction;
  function dashboardMovements(){
   const out=[],txRows=Array.isArray(transactions)?transactions:[],matched=new Set();
   const norm=v=>String(v||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,' ');
@@ -4355,14 +4374,21 @@ button:disabled{opacity:.58;cursor:not-allowed}
    if(idx>=0){matched.add(idx);return true}return false;
   }
   txRows.forEach(t=>out.push({date:t.date||'',type:String(t.type||''),amount:Number(t.amount||0),area:t.area||'Other',description:t.description||t.category||'Transaction'}));
-  const add=(row,type,area,date,amount,description,aliases)=>{
+  const add=(row,type,area,date,amount,description,aliases,customMirror=null)=>{
    const value=Number(amount||0);if(!(value>0)||!Number.isFinite(value)||(row?.transaction_id&&txIds.has(String(row.transaction_id))))return;
-   if(hasMirror(aliases||area,date,value,type))return;
+   if(customMirror?customMirror(row):hasMirror(aliases||area,date,value,type))return;
    out.push({date:date||'',type,amount:value,area,description});
   };
   (rentPayments||[]).forEach(r=>add(r,'Income','Rentals',r.payment_date||r.created_at,r.amount,'Rent payment',['rent','rentals']));
   
-  (testPayments||[]).filter(r=>String(r.payment_status||'Paid').toLowerCase()==='paid').forEach(r=>add(r,'Income','School',r.payment_date||r.created_at,r.amount,'Test payment',['school','tests']));
+  const hasTestMirror=payment=>{
+   const pupil=(pupils||[]).find(p=>String(p.id)===String(payment.pupil_id));
+   const test=(schoolTests||[]).find(t=>String(t.id)===String(payment.test_id));
+   const idx=txRows.findIndex((tx,i)=>!matched.has(i)&&window.gcSchoolTestPaymentMatchesTransaction(payment,tx,pupil,test));
+   if(idx>=0){matched.add(idx);return true}
+   return false;
+  };
+  (testPayments||[]).filter(r=>String(r.payment_status||'Paid').toLowerCase()==='paid').forEach(r=>add(r,'Income','School',r.payment_date||r.created_at,r.amount,'Test payment',['school','tests'],hasTestMirror));
   (pupils||[]).filter(r=>Number(r.amount_paid||0)>0).forEach(r=>{
    const pupilName=norm(r.full_name),feeTx=txRows.filter((t,i)=>!matched.has(i)&&String(t.type||'').toLowerCase()==='income'&&['school','school fees'].includes(norm(t.area))&&pupilName&&norm([t.description,t.category,t.notes].join(' ')).includes(pupilName)&&/fee|fees|tuition/i.test([t.description,t.category,t.notes].join(' ')));
    const covered=feeTx.reduce((sum,t)=>sum+Math.max(0,Number(t.amount||0)),0);feeTx.forEach(t=>{const idx=txRows.indexOf(t);if(idx>=0)matched.add(idx)});
@@ -14515,8 +14541,8 @@ html body #app #page-pupils #pupilRows .gc-table-shell .tablewrap > table[data-g
   const schoolTx=reportData.filter(t=>normArea(t.area)==='school'&&String(t.type||'').toLowerCase()==='income');
   const usedSchoolTx=new Set();
   function hasSchoolPaymentMirror(r){
-   if(r.transaction_id)return true;
-   const idx=schoolTx.findIndex((t,i)=>!usedSchoolTx.has(i)&&String(t.date||'').slice(0,10)===String(r.payment_date||'').slice(0,10)&&Math.round((Number(t.amount||0)+Number.EPSILON)*100)===Math.round((Number(r.amount||0)+Number.EPSILON)*100));
+   const pupil=pupils.find(p=>String(p.id)===String(r.pupil_id)),test=schoolTests.find(t=>String(t.id)===String(r.test_id));
+   const idx=schoolTx.findIndex((tx,i)=>!usedSchoolTx.has(i)&&window.gcSchoolTestPaymentMatchesTransaction(r,tx,pupil,test));
    if(idx>=0){usedSchoolTx.add(idx);return true}return false;
   }
   schoolTx.forEach(r=>schoolRows.push(['School payment',r.date,esc(r.description||r.category||'School receipt'),Number(r.amount||0),esc(r.type||'Income')]));
