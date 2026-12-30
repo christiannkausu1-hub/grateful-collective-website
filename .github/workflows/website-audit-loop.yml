@@ -259,7 +259,7 @@ jobs:
 
           errors = []
           html = Path("index.html").read_text(encoding="utf-8")
-          sql_files = sorted(Path(".").glob("*.sql"))
+          sql_files = sorted(list(Path(".").glob("*.sql")) + list(Path("supabase/migrations").glob("*.sql")))
           sql_text = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in sql_files)
 
           calls = set(re.findall(r"\.rpc\(\s*['\"]([a-z0-9_]+)['\"]", html, flags=re.I))
