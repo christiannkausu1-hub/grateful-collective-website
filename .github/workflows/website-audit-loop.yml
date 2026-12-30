@@ -358,6 +358,26 @@ jobs:
           retention-days: 14
 
 
+      - name: Package database repair migrations
+        if: steps.sql.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s GC_SHOPS_ATOMIC_OPERATIONS.sql
+          test -s GC_TRADE_PAYABLES_AUTOMATIC_DAILY_REPAYMENTS.sql
+          mkdir -p repair-sql-package
+          zip -j "repair-sql-package/GRATEFUL_COLLECTIVE_DATABASE_REPAIRS_RUN_${GITHUB_RUN_NUMBER}.zip" \
+            GC_SHOPS_ATOMIC_OPERATIONS.sql GC_TRADE_PAYABLES_AUTOMATIC_DAILY_REPAYMENTS.sql
+          unzip -t "repair-sql-package/GRATEFUL_COLLECTIVE_DATABASE_REPAIRS_RUN_${GITHUB_RUN_NUMBER}.zip"
+
+      - name: Preserve database repair migration ZIP
+        if: steps.sql.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: grateful-collective-database-repairs-run-${{ github.run_number }}
+          path: repair-sql-package/*.zip
+          retention-days: 90
+
       - name: Package the seven-file website ZIP
         if: steps.js.outcome == 'success' && steps.html.outcome == 'success' && steps.css.outcome == 'success' && steps.sql.outcome == 'success'
         shell: bash
