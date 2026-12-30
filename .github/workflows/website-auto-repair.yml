@@ -84,6 +84,9 @@ jobs:
       - name: Verify the complete website source
         run: python scripts/verify_website.py
 
+      - name: Test unified working-capital snapshot calculations
+        run: node tests/working-capital-snapshot.mjs
+
       - name: Start local website for browser smoke test
         shell: bash
         run: |
