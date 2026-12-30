@@ -14,20 +14,18 @@ on:
       - "scripts/**"
       - "tests/**"
       - ".github/workflows/website-auto-repair.yml"
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: grateful-collective-auto-repair-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: grateful-collective-auto-repair-${{ github.ref_name }}
+  cancel-in-progress: false
 
 jobs:
   verify-and-repair:
-    if: github.event_name != 'push' || github.actor != 'github-actions[bot]'
+    if: (github.event_name != 'push' || github.actor != 'github-actions[bot]') && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
 
@@ -35,7 +33,7 @@ jobs:
       - name: Check out website source
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          ref: ${{ github.ref_name }}
           persist-credentials: true
 
       - name: Set up Node.js
