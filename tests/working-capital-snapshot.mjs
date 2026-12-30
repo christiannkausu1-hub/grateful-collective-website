@@ -1,0 +1,143 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const scripts = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script\s*>/gi)];
+const source = scripts.map(match => match[1]).find(code =>
+  code.includes('window.gcGetWorkingCapitalSnapshot=currentSnapshot;')
+);
+assert.ok(source, 'Working-capital calculation script exists in index.html');
+
+const today = '2026-12-30';
+const window = {
+  addEventListener() {},
+  dispatchEvent() {},
+  gcTradeReceivablesLoaded: true,
+  gcTradeReceivables: [{
+    id: 'receivable-1',
+    invoice_number: 'TR-001',
+    customer_name: 'Customer One',
+    invoice_date: '2026-12-15',
+    amount: 1000,
+    daily_rate_percent: 1,
+    accrual_start_date: '2026-12-17',
+    accrual_days: 5,
+    accrual_method: 'simple'
+  }],
+  gcTradeReceivablePayments: [{
+    id: 'receipt-1',
+    receivable_id: 'receivable-1',
+    payment_date: '2026-12-19',
+    amount: 200
+  }],
+  gcPayrollAdvancesLoaded: false,
+  gcPettyCashLoaded: false,
+  gcFixedAssetRowsLoaded: false
+};
+const sandbox = {
+  window,
+  document: {
+    addEventListener() {},
+    getElementById() { return null; }
+  },
+  setTimeout() { return 0; },
+  console,
+  today,
+  transactions: [{
+    id: 'school-fee-1',
+    date: '2026-12-10',
+    type: 'Income',
+    area: 'School',
+    description: 'School fees — Ada One',
+    category: 'Tuition fee',
+    amount: 300
+  }],
+  pupils: [{
+    id: 1,
+    full_name: 'Ada One',
+    class_name: 'Grade 1',
+    amount_paid: 0,
+    enrollment_date: '2026-12-01',
+    created_at: '2026-12-01T00:00:00Z'
+  }],
+  gradeFees: [{ grade_name: 'Grade 1', fee_amount: 1000 }],
+  tenants: [{
+    id: 'tenant-1',
+    tenant_name: 'Tenant One',
+    monthly_rent: 500,
+    due_day: 1,
+    rent_start_date: '2026-11-01'
+  }],
+  rentPayments: [{
+    id: 'rent-payment-1',
+    rental_unit_id: 'tenant-1',
+    period_start: '2026-12-01',
+    payment_date: '2026-12-02',
+    amount: 100
+  }],
+  payables: [{
+    id: 'payable-1',
+    invoice_number: 'INV-001',
+    invoice_date: '2026-12-01',
+    amount: 2000,
+    daily_rate_percent: 0,
+    accrual_days: 0
+  }],
+  payablePayments: [{
+    id: 'payable-payment-1',
+    payable_id: 'payable-1',
+    payment_date: '2026-12-10',
+    amount: 500
+  }],
+  suppliers: [{
+    id: 'supplier-1',
+    name: 'Supplier One',
+    opening_balance: 250,
+    created_at: '2026-12-01T00:00:00Z'
+  }],
+  payrollRecords: [{
+    worker_id: 1,
+    payment_status: 'approved',
+    pay_period: '2026-12-31',
+    net_pay: 1000
+  }],
+  gcShopSales: [{
+    id: 'sale-1',
+    status: 'COMPLETED',
+    payment_method: 'credit',
+    sale_date: '2026-12-05',
+    total: 1000,
+    amount_paid: 300,
+    receipt_number: 'SHOP-001'
+  }],
+  gcShopCustomerPayments: [{
+    id: 'shop-payment-1',
+    sale_id: 'sale-1',
+    payment_date: '2026-12-12',
+    amount: 200
+  }],
+  gcShopSaleItems: [],
+  gcMovements: [],
+  gcProducts: [],
+  userRole: 'administrator',
+  sb: null,
+  user: null,
+  money(value) { return String(value); }
+};
+
+vm.runInNewContext(source, sandbox, { filename: 'working-capital-inline-script.js' });
+window.gcBuildWorkingCapitalMovements();
+const snapshot = window.gcGetWorkingCapitalSnapshot();
+const totals = window.gcWorkingCapitalCurrent;
+
+assert.equal(snapshot.schoolFees, 700, 'School arrears include matched tuition receipts even if pupil.amount_paid is stale');
+assert.equal(snapshot.rentArrears, 900, 'Rental arrears match the same due-period and receipt calculation as history');
+assert.equal(snapshot.shopCredit, 700, 'Shop credit balance reconciles initial deposits and linked instalments');
+assert.equal(snapshot.tradeReceivables, Math.round(totals.assets['Trade Receivables'] * 100) / 100, 'Trade receivables snapshot matches accrued history to currency precision');
+assert.equal(snapshot.tradePayables, 1500, 'Trade payable snapshot matches invoices less recorded payments');
+assert.equal(snapshot.supplierOpening, 250, 'Supplier opening balance matches dated liability movements');
+assert.equal(snapshot.approvedPayroll, 0, 'Future pay-period payroll is not included in the current liability snapshot');
+assert.equal(snapshot.assets, snapshot.receivables, 'Current assets include the same receivable balances shown in the snapshot');
+
+console.log('Working-capital snapshot calculation tests passed.');
