@@ -1,0 +1,141 @@
+
+name: Grateful Collective Automatic Website Repair
+
+on:
+  schedule:
+    - cron: "7,12,17,22,27,32,37,42,47,52,57,2 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: grateful-collective-automatic-repair
+  cancel-in-progress: false
+
+jobs:
+  audit-and-repair:
+    if: vars.AUDIT_LOOP_ENABLED == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Prepare persistent repair branch
+        run: |
+          git config user.name "Grateful Collective Repair Agent"
+          git config user.email "actions@users.noreply.github.com"
+          git fetch origin
+          if git ls-remote --exit-code --heads origin audit-agent >/dev/null 2>&1; then
+            git fetch origin audit-agent
+            git checkout -B audit-agent origin/audit-agent
+            git merge origin/main --no-edit
+          else
+            git checkout -b audit-agent
+          fi
+
+      - name: Run OpenAI Codex audit and repairs
+        uses: openai/codex-action@v1
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          prompt-file: .github/codex/website-audit.md
+          output-file: codex-report.md
+          permission-profile: ":workspace"
+          safety-strategy: drop-sudo
+
+      - name: Check whether genuine changes were made
+        id: changes
+        run: |
+          if git status --porcelain | grep -q .; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Validate website package
+        if: steps.changes.outputs.changed == 'true'
+        run: |
+          set -e
+          required=(
+            index.html
+            service-worker.js
+            manifest.webmanifest
+            gc-192.png
+            gc-512.png
+            gc-business-logo.png
+            school-logo.jpg
+          )
+
+          for file in "${required[@]}"; do
+            test -f "$file"
+          done
+
+          node --check service-worker.js
+
+          python - <<'PY'
+          import zipfile
+          import os
+
+          files = [
+              "index.html",
+              "service-worker.js",
+              "manifest.webmanifest",
+              "gc-192.png",
+              "gc-512.png",
+              "gc-business-logo.png",
+              "school-logo.jpg",
+          ]
+
+          for f in files:
+              if not os.path.isfile(f):
+                  raise SystemExit("Missing required website file: " + f)
+
+          print("All seven required website files exist.")
+          PY
+
+      - name: Commit and preserve successful repairs
+        if: steps.changes.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          git add -A
+          git commit -m "Automated website audit and verified repair"
+          git push origin HEAD:audit-agent
+
+          mkdir -p release
+          zip -j "release/GRATEFUL_COLLECTIVE_AUTO_${GITHUB_RUN_NUMBER}.zip" \
+            index.html \
+            service-worker.js \
+            manifest.webmanifest \
+            gc-192.png \
+            gc-512.png \
+            gc-business-logo.png \
+            school-logo.jpg
+
+          unzip -t "release/GRATEFUL_COLLECTIVE_AUTO_${GITHUB_RUN_NUMBER}.zip"
+
+          gh release create "auto-audit-${GITHUB_RUN_NUMBER}" \
+            "release/GRATEFUL_COLLECTIVE_AUTO_${GITHUB_RUN_NUMBER}.zip" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target audit-agent \
+            --title "Automatic Website Repair ${GITHUB_RUN_NUMBER}" \
+            --notes "Versioned website ZIP from a successful automated repair."
+
+          if ! gh pr list --repo "$GITHUB_REPOSITORY" \
+            --head audit-agent --state open --json number \
+            --jq 'length' | grep -q '^1$'; then
+            gh pr create \
+              --repo "$GITHUB_REPOSITORY" \
+              --base main \
+              --head audit-agent \
+              --title "Automated Grateful Collective website repairs" \
+              --body "Contains changes from the automated audit agent. Review before merging. No live deployment is authorized by this workflow."
+          fi
