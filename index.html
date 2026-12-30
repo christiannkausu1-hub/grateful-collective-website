@@ -4629,7 +4629,7 @@ button:disabled{opacity:.58;cursor:not-allowed}
  window.gcExpenseStatus=async(id,status)=>{
   const key=String(id);if(window.gcExpenseStatusLocksV150.has(key))return;
   window.gcExpenseStatusLocksV150.add(key);
-  let createdTransactionId=null,transactionLinked=false;
+  let createdTransactionId=null,transactionLinked=false,transactionOutcomeUncertain=false;
   try{
    if(userRole!=='administrator'||!user?.id)throw new Error('Administrator approval required.');
    if(!['Approved','Rejected','Paid'].includes(status))throw new Error('Invalid expense status change.');
@@ -4651,7 +4651,7 @@ button:disabled{opacity:.58;cursor:not-allowed}
    const update=await sb.from('gc_expense_management').update(patch).eq('id',id).eq('user_id',user.id).eq('status',r.status).select('id,status,transaction_id').maybeSingle();
    if(update.error){
     const check=await sb.from('gc_expense_management').select('id,status,transaction_id').eq('id',id).eq('user_id',user.id).maybeSingle();
-    if(check.error)throw new Error('The expense status update is uncertain. Refresh and check the expense before trying again. '+update.error.message+'; '+check.error.message);
+    if(check.error){transactionOutcomeUncertain=!!createdTransactionId;throw new Error('The expense status update is uncertain. Refresh and check the expense before trying again. '+update.error.message+'; '+check.error.message);}
     const matches=check.data?.status===status&&(!createdTransactionId||String(check.data?.transaction_id)===createdTransactionId);
     if(!matches)throw update.error;
    }else if(!update.data?.id||update.data.status!==status||(createdTransactionId&&String(update.data.transaction_id)!==createdTransactionId)){
@@ -4661,9 +4661,11 @@ button:disabled{opacity:.58;cursor:not-allowed}
    try{await refresh();toast('Expense '+status.toLowerCase())}
    catch(refreshError){appAlert('Expense status was updated, but the register did not refresh. Do not repeat the action; refresh the page. '+(refreshError?.message||''))}
   }catch(error){
-   if(createdTransactionId&&!transactionLinked){
+   if(createdTransactionId&&!transactionLinked&&!transactionOutcomeUncertain){
     const rollback=await sb.from('transactions').delete().eq('id',createdTransactionId).eq('user_id',user.id).select('id').maybeSingle();
     if(rollback.error||!rollback.data?.id)appAlert('Expense status was not confirmed, and its temporary accounting entry could not be removed automatically. Reconcile this entry manually. '+(rollback.error?.message||''));
+   }else if(createdTransactionId&&!transactionLinked&&transactionOutcomeUncertain){
+    appAlert('The status update outcome is uncertain, so the new accounting entry was deliberately retained. Check the expense record and its transaction link before retrying.');
    }
    appAlert('Expense status could not be updated: '+(error?.message||String(error)));
   }finally{window.gcExpenseStatusLocksV150.delete(key)}
