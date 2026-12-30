@@ -6651,6 +6651,14 @@ h1,h2,h3,h4,#pageTitle,.head h2,.panel h3,.card h3{text-transform:uppercase!impo
   });
   searchResults.hidden=false;searchInput.setAttribute('aria-expanded','true');
  }
+ function refreshSearchAfterDataLoad(){
+  if(!searchInput||!searchResults||!searchInput.value.trim())return;
+  if(searchTimer!==null){clearTimeout(searchTimer);searchTimer=null;}
+  showSearchResults();
+ }
+ window.gcRefreshGlobalSearch=refreshSearchAfterDataLoad;
+ window.addEventListener('gcWorkingCapitalSourcesUpdated',refreshSearchAfterDataLoad);
+ window.addEventListener('gcCompanyMovementsUpdated',refreshSearchAfterDataLoad);
  function moveSearchSelection(delta){if(!searchItems.length)return;searchActive=Math.max(0,Math.min(searchItems.length-1,searchActive+delta));const nodes=[...searchResults.querySelectorAll('.gc-search-result')];nodes.forEach((n,i)=>{n.setAttribute('aria-selected',String(i===searchActive));if(i===searchActive)n.scrollIntoView({block:'nearest'})})}
  if(searchInput){
   searchInput.addEventListener('input',()=>{clearTimeout(searchTimer);searchItems=[];searchActive=-1;if(searchResults)searchResults.hidden=true;searchInput.setAttribute('aria-expanded','false');searchTimer=setTimeout(()=>{searchTimer=null;showSearchResults()},90)});
