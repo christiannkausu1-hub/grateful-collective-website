@@ -62,6 +62,7 @@ class PageParser(HTMLParser):
         self.ids: set[str] = set()
         self.duplicates: set[str] = set()
         self.references: list[str] = []
+        self.srcsets: list[str] = []
         self.script_sources: list[str] = []
         self.fragment_references: list[str] = []
         self.label_references: list[str] = []
@@ -87,6 +88,9 @@ class PageParser(HTMLParser):
             value = values.get(key)
             if value:
                 self.references.append(value)
+
+        if values.get("srcset"):
+            self.srcsets.append(values["srcset"])
 
         if tag.lower() == "a" and values.get("href"):
             link = urlsplit(values["href"])
@@ -214,6 +218,18 @@ def main() -> int:
             if issue:
                 errors.append(issue)
 
+        for srcset in parser.srcsets:
+            # Data URLs can contain commas. Skip these declarations rather than
+            # applying a lossy comma split to an embedded image payload.
+            if re.search(r"\\bdata:", srcset, re.IGNORECASE):
+                continue
+            for candidate in srcset.split(","):
+                url = candidate.strip().split(None, 1)[0] if candidate.strip() else ""
+                if url:
+                    issue = local_file_reference(url, html_path, root)
+                    if issue:
+                        errors.append(f"srcset: {issue}")
+
         for number, css in enumerate(parser.inline_styles, 1):
             check_css(css, f"Inline CSS block {number}", errors)
             for match in CSS_URL_RE.finditer(css):
@@ -310,6 +326,7 @@ def main() -> int:
     print(f"Inline JavaScript blocks checked: {len(parser.inline_scripts)}")
     print(f"HTML IDs checked: {len(parser.ids)}")
     print(f"Local HTML/CSS references checked: {len(parser.references)}")
+    print(f"srcset attributes checked: {len(parser.srcsets)}")
     print(f"Same-page link fragments checked: {len(parser.fragment_references)}")
     print(f"Label references checked: {len(parser.label_references)}")
     print(f"ARIA ID references checked: {len(parser.aria_references)}")
