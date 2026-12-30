@@ -132,6 +132,9 @@ const snapshot = window.gcGetWorkingCapitalSnapshot();
 const totals = window.gcWorkingCapitalCurrent;
 
 assert.equal(snapshot.schoolFees, 700, 'School arrears include matched tuition receipts even if pupil.amount_paid is stale');
+const perPupilSchoolArrears = window.gcGetSchoolFeeArrearsByPupil();
+assert.equal(perPupilSchoolArrears[0]?.balance, 700, 'Per-pupil arrears use matched tuition receipts when pupil.amount_paid is stale');
+assert.equal(perPupilSchoolArrears.reduce((sum, row) => sum + row.balance, 0), snapshot.schoolFees, 'Per-pupil arrears reconcile exactly to the canonical school-fees snapshot');
 assert.equal(snapshot.rentArrears, 900, 'Rental arrears match the same due-period and receipt calculation as history');
 assert.equal(snapshot.shopCredit, 700, 'Shop credit balance reconciles initial deposits and linked instalments');
 assert.equal(snapshot.tradeReceivables, Math.round(totals.assets['Trade Receivables'] * 100) / 100, 'Trade receivables snapshot matches accrued history to currency precision');
@@ -142,6 +145,7 @@ assert.equal(snapshot.assets, snapshot.receivables, 'Current assets include the 
 
 const financialExtraScript = scripts[7]?.[1] || '';
 assert.ok(financialExtraScript.includes("Outstanding customer invoices"), 'The arrears register includes trade receivables');
+assert.ok(financialExtraScript.includes("gcGetSchoolFeeArrearsByPupil"), 'The arrears register uses the canonical per-pupil school-fee balance helper');
 assert.ok(financialExtraScript.includes("window.gcGetWorkingCapitalSnapshot"), 'The arrears row uses the canonical working-capital snapshot');
 assert.ok(financialExtraScript.includes("gcWorkingCapitalSourcesUpdated"), 'The arrears register refreshes after receivables finish loading');
 
