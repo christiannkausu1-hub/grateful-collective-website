@@ -140,4 +140,9 @@ assert.equal(snapshot.supplierOpening, 250, 'Supplier opening balance matches da
 assert.equal(snapshot.approvedPayroll, 0, 'Future pay-period payroll is not included in the current liability snapshot');
 assert.equal(snapshot.assets, snapshot.receivables, 'Current assets include the same receivable balances shown in the snapshot');
 
+const financialExtraScript = scripts[7]?.[1] || '';
+assert.ok(financialExtraScript.includes("Outstanding customer invoices"), 'The arrears register includes trade receivables');
+assert.ok(financialExtraScript.includes("window.gcGetWorkingCapitalSnapshot"), 'The arrears row uses the canonical working-capital snapshot');
+assert.ok(financialExtraScript.includes("gcWorkingCapitalSourcesUpdated"), 'The arrears register refreshes after receivables finish loading');
+
 console.log('Working-capital snapshot calculation tests passed.');
