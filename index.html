@@ -16085,7 +16085,7 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
   const grade=arr(gradeFees).find(f=>cleanName(f.grade_name)===cleanName(p?.class_name));
   const fee=round2(moneyNum(grade?.fee_amount));
   const issue=dateOf(p?.enrollment_date)||dateOf(p?.created_at)||todayKey();
-  if(!fee||!issue||issue>now)return {id:p?.id,name:p?.full_name||'Pupil',className:p?.class_name||'No grade',fee,paid:0,balance:0};
+  if(!issue||issue>now)return {id:p?.id,name:p?.full_name||'Pupil',className:p?.class_name||'No grade',fee,paid:0,balance:0};
   const payments=schoolPaymentsFor(p).filter(x=>validDate(x.payment_date)&&dateOf(x.payment_date)<=now&&moneyNum(x.amount)>0);
   const paid=round2(payments.reduce((sum,x)=>sum+moneyNum(x.amount),0));
   const prepaid=payments.filter(x=>dateOf(x.payment_date)<issue).reduce((sum,x)=>sum+moneyNum(x.amount),0);
