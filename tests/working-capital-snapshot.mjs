@@ -321,6 +321,8 @@ assert.equal(payrollMirrorSandbox.matchPayrollLedger(payrollPayment, worker, {..
   'An unrelated payroll expense with the same date, amount and channel cannot hide this worker payment');
 assert.equal(payrollMirrorSandbox.matchPayrollLedger(payrollPayment, worker, {...matchingPayrollTransaction, method: 'Bank'}), false,
   'A different payroll payment channel is not treated as the same transaction');
+assert.equal(payrollMirrorSandbox.matchPayrollLedger(payrollPayment, worker, {...matchingPayrollTransaction, description: 'Salary payment — Ada Worker — PAY-REF-999'}), false,
+  'A saved payroll reference must also agree when present; matching the worker name alone is not enough');
 assert.equal(payrollMirrorSandbox.matchPayrollLedger({...payrollPayment, payment_reference: 'PAY-REF-801'}, null, matchingPayrollTransaction), true,
   'A unique payroll reference can confirm the ledger link when the worker row is unavailable');
 assert.equal(payrollMirrorSandbox.matchPayrollLedger({...payrollPayment, accounting_transaction_id: 'tx-payroll-801'}, null, matchingPayrollTransaction), true,
@@ -354,6 +356,8 @@ assert.equal(payableMirrorSandbox.matchPayableLedger({...supplierPayment, refere
   'A scheduled daily supplier payment is matched by its invoice and supplier, not its generic reference');
 assert.equal(payableMirrorSandbox.matchPayableLedger({...supplierPayment, reference: 'Automatic daily repayment'}, {id: 92, invoice_number: ''}, supplier, {...matchingSupplierTransaction, description: 'Automatic daily repayment'}), false,
   'A generic automatic-repayment label alone is not sufficient identity to suppress a transaction');
+assert.equal(payableMirrorSandbox.matchPayableLedger({...supplierPayment, reference: 'Bank transfer'}, {id: 92, invoice_number: ''}, supplier, {...matchingSupplierTransaction, description: 'Bank transfer to supplier'}), false,
+  'A generic bank-transfer label is not sufficient identity to suppress a supplier payment');
 assert.equal(payableMirrorSandbox.matchPayableLedger({...supplierPayment, accounting_transaction_id: 'tx-supplier-901'}, null, null, matchingSupplierTransaction), true,
   'An explicit supplier accounting link is authoritative without invoice or supplier lookups');
 
