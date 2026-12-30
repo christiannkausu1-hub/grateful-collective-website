@@ -28,7 +28,7 @@ concurrency:
 jobs:
   verify-and-repair:
     if: github.event_name != 'push' || github.actor != 'github-actions[bot]'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
 
     steps:
