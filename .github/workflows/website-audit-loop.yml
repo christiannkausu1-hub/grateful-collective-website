@@ -118,7 +118,8 @@ jobs:
               "gc-192.png",
               "gc-512.png",
               "gc-business-logo.png",
-              "school-logo.jpg"
+              "school-logo.jpg",
+              "search-bar-repair.js"
           ]
 
           for name in required:
@@ -417,7 +418,7 @@ jobs:
           path: repair-sql-package/*.zip
           retention-days: 90
 
-      - name: Package the seven-file website ZIP
+      - name: Package the eight-file website ZIP
         if: steps.js.outcome == 'success' && steps.html.outcome == 'success' && steps.css.outcome == 'success' && steps.sql.outcome == 'success'
         shell: bash
         run: |
@@ -429,13 +430,14 @@ jobs:
           test -s gc-512.png
           test -s gc-business-logo.png
           test -s school-logo.jpg
+          test -s search-bar-repair.js
           mkdir -p repair-package
           zip -j "repair-package/GRATEFUL_COLLECTIVE_REPAIR_RUN_${GITHUB_RUN_NUMBER}.zip" \
             index.html service-worker.js manifest.webmanifest \
-            gc-192.png gc-512.png gc-business-logo.png school-logo.jpg
+            gc-192.png gc-512.png gc-business-logo.png school-logo.jpg search-bar-repair.js
           unzip -t "repair-package/GRATEFUL_COLLECTIVE_REPAIR_RUN_${GITHUB_RUN_NUMBER}.zip"
 
-      - name: Preserve validated website ZIP
+      - name: Preserve validated eight-file website ZIP
         if: steps.js.outcome == 'success' && steps.html.outcome == 'success' && steps.css.outcome == 'success' && steps.sql.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
