@@ -102,6 +102,10 @@ jobs:
       - name: Run unauthenticated browser smoke tests
         run: node tests/browser-smoke.mjs
 
+      - name: Remove temporary browser test dependencies
+        if: always()
+        run: rm -rf node_modules
+
       - name: Record repair and verification report
         if: always()
         shell: bash
@@ -130,7 +134,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          changed="$(git status --short)"
+          changed="$(git status --short --untracked-files=no)"
           if [ -z "$changed" ]; then
             echo "No eligible repair was needed."
             exit 0
@@ -144,7 +148,7 @@ jobs:
                 exit 1
                 ;;
             esac
-          done < <(git status --short | sed -E 's/^...//')
+          done < <(git status --short --untracked-files=no | sed -E 's/^...//')
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
