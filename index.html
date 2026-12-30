@@ -5054,12 +5054,12 @@ function gcRecordedBalance(channel,sinceDate,throughDate){
   const idx=txRows.findIndex((t,i)=>!matched.has(i)&&String(t.type||'').toLowerCase()===String(type).toLowerCase()&&aliasesMatch(t,aliases)&&String(t.date||'').slice(0,10)===keyDate&&gcChannelKey(t.method)===channel&&Math.abs(Number(t.amount||0)-Number(amount||0))<0.005);
   if(idx>=0){matched.add(idx);return true}return false;
  }
- function add(row,type,aliases,amount,d,sign=1){
+ function add(row,type,aliases,amount,d,sign=1,customMirror=null){
   const value=Number(amount||0),when=String(d||'').slice(0,10);
   if(!(value>0)||!Number.isFinite(value)||!inRange(when)||gcChannelKey(meth(row))!==channel)return;
   // A transaction_id means the section record is already represented by its ledger entry.
   if(row?.transaction_id)return;
-  if(mirrored(aliases,type,when,value))return;
+  if(customMirror?customMirror(row):mirrored(aliases,type,when,value))return;
   n+=value*sign;
  }
  // The general ledger is the primary source. Section records are added only when no linked
@@ -5067,7 +5067,14 @@ function gcRecordedBalance(channel,sinceDate,throughDate){
  txRows.forEach(t=>{const kind=String(t.type||'').toLowerCase(),value=Number(t.amount||0);if(inRange(t.date)&&gcChannelKey(t.method)===channel&&value>0){if(kind==='income')n+=value;else if(kind==='expense')n-=value}});
  (rentPayments||[]).forEach(r=>add(r,'Income',['rent','rental','rentals'],amt(r,['amount','amount_paid','paid_amount']),date(r,['payment_date','paid_at','created_at'])));
  
- (testPayments||[]).filter(r=>String(r.payment_status||'Paid').trim().toLowerCase()==='paid').forEach(r=>add(r,'Income',['school','tests','test fees'],amt(r,['amount','amount_paid']),date(r,['payment_date','paid_at','created_at'])));
+ function hasTestPaymentMirror(payment){
+  const pupil=(pupils||[]).find(p=>String(p.id)===String(payment.pupil_id));
+  const test=(schoolTests||[]).find(t=>String(t.id)===String(payment.test_id));
+  const idx=txRows.findIndex((tx,i)=>!matched.has(i)&&window.gcSchoolTestPaymentMatchesTransaction(payment,tx,pupil,test));
+  if(idx>=0){matched.add(idx);return true}
+  return false;
+ }
+ (testPayments||[]).filter(r=>String(r.payment_status||'Paid').trim().toLowerCase()==='paid').forEach(r=>add(r,'Income',['school','tests','test fees'],amt(r,['amount','amount_paid']),date(r,['payment_date','paid_at','created_at']),1,hasTestPaymentMirror));
  (payablePayments||[]).forEach(r=>{
   const effectiveChannel=gcAutomaticPayableChannelV121(r);
   const accountRow=effectiveChannel&&gcChannelKey(meth(r))!==effectiveChannel?{...r,method:effectiveChannel}:r;
