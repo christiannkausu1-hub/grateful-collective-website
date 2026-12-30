@@ -2,8 +2,9 @@
 """Apply only deterministic, case-only corrections to local asset references.
 
 No files are created or deleted. No application logic, database source, credentials,
-or business records are modified. Only existing HTML/CSS asset URL spellings may
-be corrected, and only when every path segment has one unambiguous match.
+or business records are modified. Only existing asset URL spellings in HTML, CSS,
+the web manifest and the service-worker precache list may be corrected, and only
+when every path segment has one unambiguous match.
 """
 from __future__ import annotations
 
@@ -270,6 +271,93 @@ def repair_expense_escape_helper(
     }]
 
 
+MANIFEST_ASSET_KEY = "src"
+GC_ASSETS_RE = re.compile(
+    r"(?P<prefix>\\b(?:const|let|var)\\s+GC_ASSETS\\s*=\\s*\\[)"
+    r"(?P<body>[\\s\\S]*?)(?P<suffix>\\])",
+    re.IGNORECASE,
+)
+JS_STRING_RE = re.compile(r"""(?P<quote>['"])(?P<url>[^'"]*)(?P=quote)""")
+
+
+def repair_manifest_file(
+    path: Path, root: Path, dry_run: bool = False
+) -> list[dict[str, str]]:
+    """Correct uniquely matched local asset paths in manifest src entries."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return []
+
+    report: list[dict[str, str]] = []
+
+    def visit(value: Any) -> None:
+        if isinstance(value, dict):
+            for key, child in value.items():
+                if key == MANIFEST_ASSET_KEY and isinstance(child, str):
+                    new_url = correct_reference(child, path, root)
+                    if new_url:
+                        value[key] = new_url
+                        report.append({
+                            "file": path.relative_to(root).as_posix(),
+                            "tag": "manifest-src",
+                            "from": child,
+                            "to": new_url,
+                        })
+                else:
+                    visit(child)
+        elif isinstance(value, list):
+            for child in value:
+                visit(child)
+
+    visit(data)
+    if report and not dry_run:
+        path.write_text(
+            json.dumps(data, indent=2, ensure_ascii=False) + "\\n",
+            encoding="utf-8",
+            newline="",
+        )
+    return report
+
+
+def repair_service_worker_file(
+    path: Path, root: Path, dry_run: bool = False
+) -> list[dict[str, str]]:
+    """Correct uniquely matched local paths inside the static GC_ASSETS list only."""
+    source = path.read_text(encoding="utf-8")
+    declaration = GC_ASSETS_RE.search(source)
+    if not declaration:
+        return []
+
+    body = declaration.group("body")
+    replacements: list[tuple[int, int, str]] = []
+    report: list[dict[str, str]] = []
+    for match in JS_STRING_RE.finditer(body):
+        old_url = match.group("url")
+        new_url = correct_reference(old_url, path, root)
+        if not new_url:
+            continue
+        replacements.append((match.start("url"), match.end("url"), new_url))
+        report.append({
+            "file": path.relative_to(root).as_posix(),
+            "tag": "service-worker-precache",
+            "from": old_url,
+            "to": new_url,
+        })
+
+    if replacements and not dry_run:
+        updated_body = body
+        for start, end, new_url in sorted(replacements, reverse=True):
+            updated_body = updated_body[:start] + new_url + updated_body[end:]
+        updated = (
+            source[:declaration.start("body")]
+            + updated_body
+            + source[declaration.end("body"):]
+        )
+        path.write_text(updated, encoding="utf-8", newline="")
+    return report
+
+
 def repair_css_file(path: Path, root: Path) -> list[dict[str, str]]:
     text = path.read_text(encoding="utf-8")
     report: list[dict[str, str]] = []
@@ -359,6 +447,16 @@ def run(root: Path, dry_run: bool = False) -> dict[str, Any]:
         else:
             fixes.extend(repair_css_file(path, root))
 
+    manifest = root / "manifest.webmanifest"
+    if manifest.is_file():
+        fixes.extend(repair_manifest_file(manifest, root, dry_run=dry_run))
+
+    service_worker = root / "service-worker.js"
+    if service_worker.is_file():
+        fixes.extend(
+            repair_service_worker_file(service_worker, root, dry_run=dry_run)
+        )
+
     return {
         "mode": "dry-run" if dry_run else "apply",
         "fixed_count": len(fixes),
@@ -366,7 +464,8 @@ def run(root: Path, dry_run: bool = False) -> dict[str, Any]:
         "scope": (
             "unique case-only local asset reference corrections in HTML attributes, "
             "srcset image candidates, inline CSS, root CSS url() and quoted @import "
-            "paths, plus restoration of the known missing expense HTML-escaping helper"
+            "paths, manifest src assets and the static service-worker GC_ASSETS list, "
+            "plus restoration of the known missing expense HTML-escaping helper"
         ),
         "changed_files": sorted({item["file"] for item in fixes}),
     }
