@@ -2,7 +2,7 @@ name: Grateful Collective guarded automatic repair
 
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "9,24,39,54 * * * *"
   push:
     branches: [main]
     paths:
