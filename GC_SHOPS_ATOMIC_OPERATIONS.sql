@@ -128,7 +128,7 @@ end; $$;
 
 create or replace function public.gc_record_shop_credit_payment(
  p_sale_id bigint,p_payment_date date,p_amount numeric,p_payment_method text,p_notes text default null
-) returns bigint language plpgsql security invoker set search_path=public as $$
+) returns bigint language plpgsql security invoker set search_path=public as $gc_credit_payment$
 declare v_uid uuid:=auth.uid(); v_sale public.gc_shop_sales%rowtype; v_payment_id bigint; v_tx_id uuid; v_balance_after numeric(12,2);
 begin
  if v_uid is null then raise exception 'Authentication required'; end if;
@@ -150,7 +150,7 @@ begin
  values(v_uid,p_payment_date,'Income','Shop',v_sale.shop||' | Credit sale payment','Credit payment for '||v_sale.receipt_number||' — '||coalesce(v_sale.customer_name,'Customer'),p_amount,p_payment_method,nullif(trim(p_notes),'')) returning id into v_tx_id;
  update public.gc_shop_customer_payments set accounting_transaction_id=v_tx_id,balance_after=v_balance_after where id=v_payment_id and user_id=v_uid;
  return v_payment_id;
-end; $;
+end; $gc_credit_payment$;
 
 -- Administrator-only deletion for a shop credit payment. The payment, its uniquely linked
 -- income transaction, and the sale's paid total are changed in one database transaction.
@@ -159,7 +159,7 @@ returns boolean
 language plpgsql
 security definer
 set search_path=public,pg_temp
-as $
+as $gc_shop_credit_delete$
 declare
  v_uid uuid:=auth.uid();
  v_role text;
@@ -268,7 +268,7 @@ begin
 
  return true;
 end;
-$;
+$gc_shop_credit_delete$;
 
 revoke all on function public.gc_delete_shop_credit_payment_v120(bigint) from public;
 grant execute on function public.gc_delete_shop_credit_payment_v120(bigint) to authenticated;
