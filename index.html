@@ -4531,7 +4531,7 @@ button:disabled{opacity:.58;cursor:not-allowed}
  if(userRole!=='administrator')return appAlert('Only an administrator can submit company expenses for approval.');
  form.dataset.saving='true';const button=form.querySelector('button[type=submit],button:not([type])');if(button){button.disabled=true;button.dataset.oldText=button.textContent;button.textContent='Saving expense…'}
  let saved=false,attachment_path=form.dataset.gcPendingAttachmentPath||null;
- const expenseId=form.dataset.gcPendingExpenseId||(crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(16).slice(2));
+ const expenseId=form.dataset.gcPendingExpenseId||(crypto.randomUUID?crypto.randomUUID():(()=>{const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;const h=[...bytes].map(v=>v.toString(16).padStart(2,'0')).join('');return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20)})());
  form.dataset.gcPendingExpenseId=expenseId;
  try{
   if(!user?.id||!sb)throw new Error('Your session has expired. Sign in again.');
