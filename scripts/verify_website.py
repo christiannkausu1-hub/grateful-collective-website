@@ -30,6 +30,11 @@ class PageParser(HTMLParser):
         self.ids: set[str] = set()
         self.duplicates: set[str] = set()
         self.references: list[str] = []
+        self.fragment_references: list[str] = []
+        self.label_references: list[str] = []
+        self.aria_references: list[tuple[str, str]] = []
+        self.inline_handlers: list[str] = []
+        self.inline_style_attributes: list[str] = []
         self.inline_scripts: list[tuple[str, str]] = []
         self.inline_styles: list[str] = []
         self._script_type: str | None = None
@@ -49,6 +54,29 @@ class PageParser(HTMLParser):
             value = values.get(key)
             if value:
                 self.references.append(value)
+
+        if tag.lower() == "a" and values.get("href"):
+            link = urlsplit(values["href"])
+            if not link.path and link.fragment:
+                self.fragment_references.append(unquote(link.fragment))
+
+        if tag.lower() == "label" and values.get("for"):
+            self.label_references.append(values["for"])
+
+        for key in (
+            "aria-labelledby", "aria-describedby", "aria-controls",
+            "aria-owns", "aria-flowto", "aria-details",
+        ):
+            value = values.get(key)
+            if value:
+                self.aria_references.extend((key, token) for token in value.split())
+
+        for key, value in attrs:
+            if key and key.lower().startswith("on") and value:
+                self.inline_handlers.append(value)
+
+        if values.get("style"):
+            self.inline_style_attributes.append(values["style"])
 
         if tag.lower() == "script":
             script_type = (values.get("type") or "").strip().lower()
@@ -134,6 +162,18 @@ def main() -> int:
         for ident in sorted(parser.duplicates):
             errors.append(f"Duplicate HTML id: {ident}")
 
+        for ident in parser.fragment_references:
+            if ident not in parser.ids:
+                errors.append(f"Broken same-page link fragment: #{ident}")
+
+        for ident in parser.label_references:
+            if ident not in parser.ids:
+                errors.append(f"Label references missing HTML id: {ident}")
+
+        for attribute, ident in parser.aria_references:
+            if ident not in parser.ids:
+                errors.append(f"{attribute} references missing HTML id: {ident}")
+
         for ref in parser.references:
             issue = local_file_reference(ref, html_path, root)
             if issue:
@@ -141,6 +181,13 @@ def main() -> int:
 
         for number, css in enumerate(parser.inline_styles, 1):
             check_css(css, f"Inline CSS block {number}", errors)
+            for match in CSS_URL_RE.finditer(css):
+                issue = local_file_reference(match.group(1), html_path, root)
+                if issue:
+                    errors.append(issue)
+
+        for number, css in enumerate(parser.inline_style_attributes, 1):
+            check_css(css, f"Inline style attribute {number}", errors)
             for match in CSS_URL_RE.finditer(css):
                 issue = local_file_reference(match.group(1), html_path, root)
                 if issue:
@@ -189,6 +236,23 @@ def main() -> int:
                     f"{result.stderr.strip() or result.stdout.strip()}"
                 )
 
+        for index, handler in enumerate(parser.inline_handlers, 1):
+            temp_file = temp_root / f"inline-handler-{index:03}.js"
+            temp_file.write_text(
+                "function __gc_inline_handler(event) {\n"
+                + handler + "\n}\n",
+                encoding="utf-8",
+            )
+            result = subprocess.run(
+                ["node", "--check", str(temp_file)],
+                capture_output=True, text=True
+            )
+            if result.returncode:
+                errors.append(
+                    f"Inline event handler {index} syntax error: "
+                    f"{result.stderr.strip() or result.stdout.strip()}"
+                )
+
     if errors:
         print("WEBSITE VERIFICATION FAILED")
         for issue in errors:
@@ -201,7 +265,12 @@ def main() -> int:
     print(f"Inline JavaScript blocks checked: {len(parser.inline_scripts)}")
     print(f"HTML IDs checked: {len(parser.ids)}")
     print(f"Local HTML/CSS references checked: {len(parser.references)}")
+    print(f"Same-page link fragments checked: {len(parser.fragment_references)}")
+    print(f"Label references checked: {len(parser.label_references)}")
+    print(f"ARIA ID references checked: {len(parser.aria_references)}")
+    print(f"Inline JavaScript event handlers checked: {len(parser.inline_handlers)}")
     print(f"Inline CSS blocks checked: {len(parser.inline_styles)}")
+    print(f"Inline style attributes checked: {len(parser.inline_style_attributes)}")
     print("Manifest JSON is valid.")
     return 0
 
