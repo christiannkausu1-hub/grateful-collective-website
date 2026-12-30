@@ -4346,9 +4346,10 @@ button:disabled{opacity:.58;cursor:not-allowed}
  function isoToday(){return typeof today==='string'?today:new Date().toISOString().slice(0,10)}
  function inRange(date){const d=String(date||'');return (!dashFrom||d>=dashFrom)&&(!dashTo||d<=dashTo)}
  function gcSchoolTestPaymentMatchesTransaction(payment,transaction,pupil,test){
-  if(!payment||!transaction||!pupil?.full_name)return false;
-  const norm=value=>String(value??'').trim().toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+  if(!payment||!transaction)return false;
   if(payment.transaction_id&&String(payment.transaction_id)===String(transaction.id))return true;
+  if(!pupil?.full_name)return false;
+  const norm=value=>String(value??'').trim().toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
   if(String(transaction.type||'').trim().toLowerCase()!=='income')return false;
   if(!['school','tests'].includes(norm(transaction.area)))return false;
   if(String(transaction.date||'').slice(0,10)!==String(payment.payment_date||'').slice(0,10))return false;
