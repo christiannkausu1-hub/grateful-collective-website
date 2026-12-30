@@ -132,6 +132,7 @@ begin
    from public.trade_payable_payments pp
    where pp.user_id=v_uid and pp.payable_id=v_invoice.id
      and coalesce(pp.scheduled_date,pp.payment_date)<v_loop_start
+     and pp.amount>0
    order by coalesce(pp.scheduled_date,pp.payment_date),pp.id
   loop
    v_remaining:=greatest(0,coalesce(v_payment.amount,0));
@@ -160,6 +161,7 @@ begin
     from public.trade_payable_payments pp
     where pp.user_id=v_uid and pp.payable_id=v_invoice.id
       and coalesce(pp.scheduled_date,pp.payment_date)=v_day
+      and pp.amount>0
     order by pp.id
    loop
     v_remaining:=greatest(0,coalesce(v_payment.amount,0));
@@ -175,6 +177,7 @@ begin
      select 1 from public.trade_payable_payments pp
      where pp.user_id=v_uid and pp.payable_id=v_invoice.id
        and coalesce(pp.scheduled_date,pp.payment_date)=v_day
+        and pp.amount>0
     ) into v_day_has_payment;
 
     if not v_day_has_payment then
