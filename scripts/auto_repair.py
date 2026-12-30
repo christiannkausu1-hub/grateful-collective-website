@@ -346,6 +346,16 @@ def run(root: Path, dry_run: bool = False) -> dict[str, Any]:
                         "from": old_url,
                         "to": new_url,
                     })
+            for match in CSS_IMPORT_RE.finditer(original):
+                old_url = match.group("url").strip()
+                new_url = correct_reference(old_url, path, root)
+                if new_url:
+                    fixes.append({
+                        "file": path.relative_to(root).as_posix(),
+                        "tag": "css-import",
+                        "from": old_url,
+                        "to": new_url,
+                    })
         else:
             fixes.extend(repair_css_file(path, root))
 
