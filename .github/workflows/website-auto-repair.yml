@@ -143,7 +143,7 @@ jobs:
 
           while IFS= read -r path; do
             case "$path" in
-              index.html|*.css) ;;
+              index.html|*.css|manifest.webmanifest|service-worker.js) ;;
               *)
                 echo "Blocked unexpected modified path: $path"
                 exit 1
@@ -153,7 +153,7 @@ jobs:
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- index.html
+          git add -- index.html manifest.webmanifest service-worker.js
           for path in ./*.css; do
             if [ -f "$path" ]; then git add -- "$path"; fi
           done
