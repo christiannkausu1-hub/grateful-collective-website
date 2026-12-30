@@ -1,3 +1,15 @@
+CURRENT DATABASE REPAIR MIGRATIONS — 30 DECEMBER 2026
+EASIEST DATABASE REPAIR — ONE SUPABASE RUN
+- Use GC_DATABASE_REPAIRS_ALL_IN_ONE.sql for the three new fixes in one paste/run. It checks prerequisites first, then applies recurring-expense repair, shop credit-payment deletion, and automatic daily supplier repayments in that order.
+- Prerequisites must already exist: GC_EXPENSES_UPGRADE.sql, GC_SHOPS_UPGRADE.sql, GC_SHOPS_ATOMIC_OPERATIONS.sql, GC_PAYABLES_UPGRADE.sql, plus the core Supabase tables. If a prerequisite is missing, the combined script stops before making repair changes and names the missing item.
+- The three individual files remain available below for separate application or review.
+
+- GC_EXPENSES_RECURRENCE_ANCHOR_FIX.sql must be run after GC_EXPENSES_UPGRADE.sql. It adds the missing recurrence_anchor_date column, enables Daily frequency in the recurring-template database check, and backfills monthly/quarterly/yearly templates from their current next_due_date without moving that next date. Existing schedules intended for the 29th–31st should be reviewed because their original calendar anchor may not be recoverable from the current row.
+- GC_SHOP_CREDIT_PAYMENT_DELETE_FIX.sql installs the missing gc_delete_shop_credit_payment_v120 routine used by the shop credit-payment delete action. Run it only after GC_SHOPS_UPGRADE.sql and GC_SHOPS_ATOMIC_OPERATIONS.sql have been installed; it is isolated, so you do not need to rerun the complete shop setup migration.
+- GC_TRADE_PAYABLES_AUTOMATIC_DAILY_REPAYMENTS.sql adds the missing gc_apply_daily_payable_repayments_v111 routine and its payment_source / scheduled_date fields. It serializes manual and automatic writes on each invoice and enforces one automatic row per invoice/date. Run it after the core finance tables and GC_PAYABLES_UPGRADE.sql exist.
+- Automatic daily supplier repayment processing writes entries to the supplier-payment ledger only; it does not transfer funds through a bank or mobile-money provider. The routine is administrator-only, account-scoped, date-idempotent, and limits replay to ten years.
+- These SQL files must be applied in Supabase SQL Editor by an authorised administrator. This repository change does not apply them to the live database or deploy the website.
+
 AUDIT CORRECTION — VERSION 25
 - Corrected iPadOS detection where Safari/Chrome can report a macOS user-agent platform alongside MacIntel hardware capabilities. iPads now stay in tablet mode instead of receiving the laptop sidebar layout.
 - Improved very narrow laptop split-screen behavior: metric cards, two-column panels and forms collapse to a single column, and labelled register rows use one field per row.
