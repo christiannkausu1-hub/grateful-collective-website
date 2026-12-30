@@ -176,7 +176,7 @@ def repair_expense_escape_helper(
         return []
 
     anchor = re.search(
-        r"(?m)^[ \t]*const \$=id=>document\.getElementById\(id\);[ \t]*$",
+        r"const \$=id=>document\.getElementById\(id\);",
         body,
     )
     if not anchor:
