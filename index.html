@@ -4548,7 +4548,7 @@ button:disabled{opacity:.58;cursor:not-allowed}
   if(!user?.id||!sb)throw new Error('Your session has expired. Sign in again.');
   const anchor=$('gcRecNext').value,amount=Number($('gcRecAmount').value);
   if(!gcParseIsoDateV150(anchor)||!Number.isFinite(amount)||amount<=0||Math.round(amount*100)!==amount*100)throw new Error('Enter a valid next due date and a positive amount to two decimal places.');
-  const payload={user_id:user.id,business_area:$('gcRecArea').value,category:$('gcRecCategory').value,description:$('gcRecDescription').value.trim(),amount,supplier:$('gcRecSupplier').value.trim()||null,frequency:$('gcRecFrequency').value,next_due_date:anchor,...(['Monthly','Yearly'].includes($('gcRecFrequency').value)?{recurrence_anchor_date:anchor}:{}),end_date:$('gcRecEnd').value||null,auto_pay:$('gcRecAutoPay').value==='true',payment_method:$('gcRecMethod').value,notes:$('gcRecNotes').value.trim()||null};
+  const payload={user_id:user.id,business_area:$('gcRecArea').value,category:$('gcRecCategory').value,description:$('gcRecDescription').value.trim(),amount,supplier:$('gcRecSupplier').value.trim()||null,frequency:$('gcRecFrequency').value,next_due_date:anchor,...(['Monthly','Quarterly','Yearly'].includes($('gcRecFrequency').value)?{recurrence_anchor_date:anchor}:{}),end_date:$('gcRecEnd').value||null,auto_pay:$('gcRecAutoPay').value==='true',payment_method:$('gcRecMethod').value,notes:$('gcRecNotes').value.trim()||null};
   const {data,error}=await sb.from('gc_expense_recurring').insert(payload).select('id').maybeSingle();
   if(error)throw new Error(gcMissingAnchorColumnV150(error)?'Recurring date-anchor support is not installed. No template was saved. Apply the targeted recurrence-anchor SQL before creating new monthly or yearly templates. '+error.message:error.message);
   if(!data?.id)throw new Error('Supabase did not confirm the recurring template.');
@@ -4566,7 +4566,7 @@ button:disabled{opacity:.58;cursor:not-allowed}
     if(!due.length)return appAlert('No active recurring templates are due within their end dates.');
     const invalidDue=due.find(r=>!gcParseIsoDateV150(r.next_due_date));
     if(invalidDue)return appAlert(`Cannot generate “${invalidDue.description}”: its next due date is invalid. No items were generated.`);
-    const missingAnchor=due.find(r=>['Monthly','Yearly'].includes(r.frequency)&&!gcParseIsoDateV150(r.recurrence_anchor_date));
+    const missingAnchor=due.find(r=>['Monthly','Quarterly','Yearly'].includes(r.frequency)&&!gcParseIsoDateV150(r.recurrence_anchor_date));
     if(missingAnchor)return appAlert(`Cannot safely generate ${missingAnchor.frequency.toLowerCase()} occurrence(s) for “${missingAnchor.description}”: the original recurrence anchor is not present. No items were generated. Verify the recurrence-anchor database correction first.`);
     button.dataset.busy='true';
     button.disabled=true;
