@@ -5202,7 +5202,13 @@ function gcRecordedBalance(channel,sinceDate,throughDate){
  // The general ledger is the primary source. Section records are added only when no linked
  // or equivalent ledger transaction exists, so the same receipt/payment cannot be counted twice.
  txRows.forEach(t=>{const kind=String(t.type||'').toLowerCase(),value=Number(t.amount||0);if(inRange(t.date)&&gcChannelKey(t.method)===channel&&value>0){if(kind==='income')n+=value;else if(kind==='expense')n-=value}});
- (rentPayments||[]).forEach(r=>add(r,'Income',['rent','rental','rentals'],amt(r,['amount','amount_paid','paid_amount']),date(r,['payment_date','paid_at','created_at'])));
+ const hasRentPaymentMirror=payment=>{
+  const tenant=(tenants||[]).find(t=>String(t.id)===String(payment.rental_unit_id));
+  const idx=txRows.findIndex((tx,i)=>!matched.has(i)&&window.gcRentalPaymentMatchesTransaction(payment,tenant,tx));
+  if(idx>=0){matched.add(idx);return true}
+  return false;
+ };
+ (rentPayments||[]).forEach(r=>add(r,'Income',['rent','rental','rentals'],amt(r,['amount','amount_paid','paid_amount']),date(r,['payment_date','paid_at','created_at']),1,hasRentPaymentMirror));
  
  function hasTestPaymentMirror(payment){
   const pupil=(pupils||[]).find(p=>String(p.id)===String(payment.pupil_id));
