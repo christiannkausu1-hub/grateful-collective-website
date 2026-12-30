@@ -26,6 +26,11 @@ CSS_URL_RE = re.compile(
     re.IGNORECASE,
 )
 
+STYLE_ATTRIBUTE_RE = re.compile(
+    r"""\bstyle\s*=\s*(?P<quote>["'])(?P<css>.*?)(?P=quote)""",
+    re.IGNORECASE | re.DOTALL,
+)
+
 
 def _inside_root(path: Path, root: Path) -> bool:
     try:
@@ -114,6 +119,17 @@ class _HTMLReferences(HTMLParser):
         for match in re.finditer("\n", text):
             self.line_offsets.append(match.end())
         self.edits: list[tuple[int, int, str, str]] = []
+        self._in_style = False
+
+    def _collect_css_urls(self, css: str, offset: int, source_kind: str) -> None:
+        for match in CSS_URL_RE.finditer(css):
+            raw_url = match.group("url")
+            leading = len(raw_url) - len(raw_url.lstrip())
+            trailing = len(raw_url) - len(raw_url.rstrip())
+            start = offset + match.start("url") + leading
+            end = offset + match.end("url") - trailing
+            if start < end:
+                self.edits.append((start, end, raw_url.strip(), source_kind))
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         raw = self.get_starttag_text() or ""
@@ -126,6 +142,26 @@ class _HTMLReferences(HTMLParser):
                  match.group("url"),
                  tag)
             )
+
+        for match in STYLE_ATTRIBUTE_RE.finditer(raw):
+            self._collect_css_urls(
+                match.group("css"),
+                tag_offset + match.start("css"),
+                "inline-style-attribute",
+            )
+
+        if tag.lower() == "style":
+            self._in_style = True
+
+    def handle_data(self, data: str) -> None:
+        if self._in_style:
+            line, column = self.getpos()
+            offset = self.line_offsets[line - 1] + column
+            self._collect_css_urls(data, offset, "inline-style-block")
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag.lower() == "style":
+            self._in_style = False
 
 
 def repair_html_file(path: Path, root: Path) -> list[dict[str, str]]:
@@ -273,8 +309,9 @@ def run(root: Path, dry_run: bool = False) -> dict[str, Any]:
         "fixed_count": len(fixes),
         "fixes": fixes,
         "scope": (
-            "unique case-only local asset reference corrections in root HTML/CSS "
-            "plus restoration of the known missing expense HTML-escaping helper"
+            "unique case-only local asset reference corrections in HTML attributes, "
+            "inline CSS and root CSS files, plus restoration of the known missing "
+            "expense HTML-escaping helper"
         ),
         "changed_files": sorted({item["file"] for item in fixes}),
     }
