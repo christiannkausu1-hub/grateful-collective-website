@@ -5274,9 +5274,9 @@ window.gcAdjustStock=async(id,kind)=>{
  try{
   const p=gcProducts.find(x=>String(x.id)===String(id));if(!p)return;
   const entry=await window.gcThemedForm({title:`RECORD STOCK ${String(kind).toUpperCase()}`,description:`${p.product_name} · Current quantity ${p.quantity}. Complete the quantity and reason in this single form.`,submitText:'CONTINUE',fields:[{id:'qty',label:'QUANTITY',type:'number',value:'1',min:'0.001',max:String(p.quantity),step:'0.001',required:true},{id:'note',label:'REASON / NOTES',type:'textarea',value:'',required:true,placeholder:'Explain the stock loss or damage',hint:'A reason is required for this stock movement.'}],validate:v=>{const qty=Number(v.qty);if(!Number.isFinite(qty)||qty<=0||qty>Number(p.quantity))return 'Enter a quantity above zero and no greater than the current stock.';if(!String(v.note||'').trim())return 'A reason is required for this stock movement.';return true;}});
-  if(!entry)return;const qty=Number(entry.qty),note=entry.note.trim(),estimatedLoss=qty*Number(p.unit_cost||0);
+  if(!entry)return;const qty=Number(entry.qty),note=entry.note.trim(),estimatedLossCents=Math.round((qty*Number(p.unit_cost||0)+Number.EPSILON)*100),estimatedLoss=estimatedLossCents/100;
   if(!await themedConfirm(`This will remove ${qty} units valued at ${money(estimatedLoss)} from stock. Continue?`))return;
-  const {error}=await sb.rpc('gc_record_stock_movement',{p_product_id:Number(id),p_movement_date:today,p_movement_type:kind,p_quantity:qty,p_unit_price:Number(p.unit_cost||0),p_amount:qty*Number(p.unit_cost||0),p_description:note});if(error)throw error;
+  const {error}=await sb.rpc('gc_record_stock_movement',{p_product_id:Number(id),p_movement_date:today,p_movement_type:kind,p_quantity:qty,p_unit_price:Number(p.unit_cost||0),p_amount:estimatedLoss,p_description:note});if(error)throw error;
   try{await gcLoadExtra();gcRenderExtra();toast(`${kind} adjustment and stock quantity updated together`)}catch(refreshError){appAlert('The stock adjustment was recorded, but the stock register did not refresh. Do not record it again; refresh the page. '+(refreshError?.message||''))}
  }catch(error){appAlert('Stock adjustment could not be saved or confirmed: '+(error?.message||String(error)))}finally{window.gcStockAdjustmentLocksV126.delete(lockKey)}
 };
