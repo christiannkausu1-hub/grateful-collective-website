@@ -2894,7 +2894,7 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
 <div aria-label="Graph of net position for each financial term" class="gc-term-net-chart" id="gcDashTermNetChart"></div>
 </div>
 <div class="panel gc-attention-panel gc-dashboard-attention-panel"><h3>Items needing attention</h3><div class="gc-attention-list" id="gcDashAttention"></div></div>
-<div class="cards gc-dashboard-financial-summary"><div class="card"><div class="statlabel">TOTAL POSITIVES</div><div class="statvalue" id="income">K0.00</div><div class="small muted">All company money received</div></div><div class="card"><div class="statlabel">TOTAL NEGATIVES</div><div class="statvalue" id="expenses">K0.00</div><div class="small muted">All company money spent or paid</div></div><div class="card"><div class="statlabel">NET BALANCE</div><div class="statvalue" id="net">K0.00</div><div class="small muted">Total positives minus total negatives</div></div></div>
+<div class="cards gc-dashboard-financial-summary"><div class="card"><div class="statlabel">TOTAL POSITIVES</div><div class="statvalue" id="income">K0.00</div><div class="small muted">Cash income plus receivable and liability adjustments</div></div><div class="card"><div class="statlabel">TOTAL NEGATIVES</div><div class="statvalue" id="expenses">K0.00</div><div class="small muted">Cash expenses plus accrued obligations and adjustments</div></div><div class="card"><div class="statlabel">NET BALANCE</div><div class="statvalue" id="net">K0.00</div><div class="small muted">Accrual-adjusted position · not cash available</div></div></div>
 <div class="panel gc-dashboard-predictor" id="gcDashboardPredictor" aria-labelledby="gcPredictorTitle">
  <div class="gc-predictor-heading"><h3 id="gcPredictorTitle">PREDICTOR</h3><span class="gc-predictor-estimate">ESTIMATE</span></div>
  <div class="gc-predictor-controls">
@@ -4121,14 +4121,14 @@ $('gcCapturePupilArrears')?.addEventListener('click',()=>gcSyncPupilTermArrears(
 $('gcPupilArrearsSearch')?.addEventListener('input',renderPupilArrears);
 $('gcPupilArrearsYear')?.addEventListener('change',renderPupilArrears);
 $('gcPupilArrearsTerm')?.addEventListener('change',renderPupilArrears);
-function gcPupilFormFeeFromRow(p){const isNew=['NEW','NEWCOMER'].includes(String(p?.pupil_type||'').trim().toUpperCase());const checks=Array.isArray(p?.requirements_checklist)?p.requirements_checklist:[];return isNew&&checks.includes('Form')?20:0;}
+function gcPupilFormFeeFromRow(p){return gcPupilRequirementAmount(p,'Form');}
 function gcPupilRequirementPayments(p){const value=p?.requirements_paid;return value&&typeof value==='object'&&!Array.isArray(value)?value:{}}
 function gcPupilRequirementAmount(p,name){const amount=Number(gcPupilRequirementPayments(p)[name]||0);return Number.isFinite(amount)&&amount>0?Math.round(amount*100)/100:0}
-function gcPupilRequirementFeesFromRow(p){return Object.values(gcPupilRequirementPayments(p)).reduce((sum,value)=>{const amount=Number(value||0);return sum+(Number.isFinite(amount)&&amount>0?amount:0)},0)}
+function gcPupilRequirementFeesFromRow(p){return Object.entries(gcPupilRequirementPayments(p)).reduce((sum,[name,value])=>{if(name==='Form')return sum;const amount=Number(value||0);return sum+(Number.isFinite(amount)&&amount>0?Math.round(amount*100)/100:0)},0)}
 function gcPupilRequirementSatisfied(p,name){const checks=Array.isArray(p?.requirements_checklist)?p.requirements_checklist:[];return checks.includes(name)||gcPupilRequirementAmount(p,name)>0}
 function gcPupilRequirementSummary(p){const checks=Array.isArray(p?.requirements_checklist)?p.requirements_checklist:[];const names=Array.isArray(newcomerRequirements)?newcomerRequirements:['School fees in full','Ream of paper','Uniform','Form','Two big tissue','Soap'];return names.filter(name=>checks.includes(name)||gcPupilRequirementAmount(p,name)>0).map(name=>checks.includes(name)?name:`${name} (paid instead ${money(gcPupilRequirementAmount(p,name))})`).join('; ')||'—'}
 
-function gcUpdatePupilPaymentBreakdown(){const amount=Number($('pupilAmountPaid')?.value||0);const isNew=['NEW','NEWCOMER'].includes(String($('pupilType')?.value||'').trim().toUpperCase());const formChecked=!!document.querySelector('.new-pupil-requirement[value="Form"]:checked');const formFee=isNew&&formChecked?20:0;const tuition=Number.isFinite(amount)?Math.max(0,amount):0;const totalReceived=tuition+formFee;const host=$('gcPupilPaymentBreakdown');if(host)host.innerHTML=`Tuition <strong>${money(tuition)}</strong> · Form fee <strong>${money(formFee)}</strong> · Total received <strong>${money(totalReceived)}</strong>`;return {tuition,formFee,totalReceived};}
+function gcUpdatePupilPaymentBreakdown(){const amount=Number($('pupilAmountPaid')?.value||0);const isNew=['NEW','NEWCOMER'].includes(String($('pupilType')?.value||'').trim().toUpperCase());const tuition=Number.isFinite(amount)?Math.max(0,amount):0;const inputs=isNew?[...document.querySelectorAll('.new-pupil-requirement-amount')]:[];const formFee=Math.max(0,Number(inputs.find(x=>x.dataset.requirementPaid==='Form')?.value||0));const requirementFees=inputs.filter(x=>x.dataset.requirementPaid!=='Form').reduce((sum,x)=>sum+Math.max(0,Number(x.value||0)),0);const totalReceived=tuition+formFee+requirementFees;const host=$('gcPupilPaymentBreakdown');if(host)host.innerHTML=`Tuition <strong>${money(tuition)}</strong> · Form payment <strong>${money(formFee)}</strong> · Other requirement payments <strong>${money(requirementFees)}</strong> · Total received <strong>${money(totalReceived)}</strong>`;return {tuition,formFee,requirementFees,totalReceived};}
 $('pupilForm')?.addEventListener('input',e=>{if(e.target?.id==='pupilAmountPaid')gcUpdatePupilPaymentBreakdown();if(e.target?.classList?.contains('new-pupil-requirement-amount')&&Number(e.target.value)>0){const name=e.target.dataset.requirementPaid;Array.from(document.querySelectorAll('.new-pupil-requirement')).find(c=>c.value===name)?.checked&&(Array.from(document.querySelectorAll('.new-pupil-requirement')).find(c=>c.value===name).checked=false)}});
 $('pupilForm')?.addEventListener('change',e=>{if(e.target?.id==='pupilType'||e.target?.matches?.('.new-pupil-requirement[value="Form"]'))gcUpdatePupilPaymentBreakdown();if(e.target?.classList?.contains('new-pupil-requirement')&&e.target.checked){const amount=Array.from(document.querySelectorAll('.new-pupil-requirement-amount')).find(input=>input.dataset.requirementPaid===e.target.value);if(amount)amount.value=''}});
 gcUpdatePupilPaymentBreakdown();
@@ -4189,7 +4189,7 @@ $('transferForm').addEventListener('submit',async e=>{
  }catch(error){appAlert('Transfer could not be saved or confirmed: '+(error?.message||String(error)))}
  finally{form.dataset.saving='false';if(button){button.disabled=false;button.textContent=button.dataset.oldText||'SAVE TRANSFER'}}
 });$('transferDate').value=today;
-$('classListImage').onclick=(event)=>{event.preventDefault();event.stopPropagation();const grade=$('classListGrade').value;if(!grade){appAlert('Choose a grade first.');return}const list=pupils.filter(p=>String(p.class_name||'').trim()===grade&&!transactions.some(t=>String(t.category||'').toLowerCase()==='transfer'&&String(t.description||'').trim().toLowerCase()===String(p.full_name||'').trim().toLowerCase()&&String(t.notes||'').trim().toLowerCase()===String(p.class_name||'').trim().toLowerCase())).sort((a,b)=>String(a.full_name||'').localeCompare(String(b.full_name||'')));if(!list.length){appAlert('There are no pupils registered in this grade yet.');return}const rows=list.map((p,i)=>{const fee=Number(gradeFees.find(f=>String(f.grade_name||'').toLowerCase()===String(p.class_name||'').toLowerCase())?.fee_amount||0);const paid=Number(p.amount_paid||0);const requirements=['NEW','NEWCOMER'].includes(String(p.pupil_type||'').toUpperCase())?(Array.isArray(p.requirements_checklist)?p.requirements_checklist:[]):[];const formFee=requirements.includes('Form')?20:0;const requirementFees=gcPupilRequirementFeesFromRow(p);const due=Math.max(0,fee-paid);return `<tr><td>${i+1}</td><td>${esc(p.full_name||'')}</td><td>${esc(p.pupil_type||'NOT NEW')}</td><td>${esc(gcPupilRequirementSummary(p))}</td><td>${money(paid)}</td><td>${money(formFee)}</td><td>${money(requirementFees)}</td><td>${money(paid+formFee+requirementFees)}</td><td>${money(due)}</td></tr>`}).join('');const doc=`<!doctype html><html><head><meta charset="utf-8"><title>Class List - ${esc(grade)}</title><style>body{font-family:Arial,sans-serif;color:#16283d;padding:28px}header{text-align:center;border-bottom:3px solid #003366;padding-bottom:14px;margin-bottom:20px}h1{color:#003366;margin:0}h2{margin:8px 0}p{color:#526982}table{width:100%;border-collapse:collapse;margin-top:20px}th{background:#003366;color:white;text-align:left}th,td{border:1px solid #cbd8e7;padding:10px}tr:nth-child(even){background:#f3f7fc}.actions{margin:16px 0}@media print{.actions{display:none}body{padding:0}}
+$('classListImage').onclick=(event)=>{event.preventDefault();event.stopPropagation();const grade=$('classListGrade').value;if(!grade){appAlert('Choose a grade first.');return}const list=pupils.filter(p=>String(p.class_name||'').trim()===grade&&!transactions.some(t=>String(t.category||'').toLowerCase()==='transfer'&&String(t.description||'').trim().toLowerCase()===String(p.full_name||'').trim().toLowerCase()&&String(t.notes||'').trim().toLowerCase()===String(p.class_name||'').trim().toLowerCase())).sort((a,b)=>String(a.full_name||'').localeCompare(String(b.full_name||'')));if(!list.length){appAlert('There are no pupils registered in this grade yet.');return}const rows=list.map((p,i)=>{const fee=Number(gradeFees.find(f=>String(f.grade_name||'').toLowerCase()===String(p.class_name||'').toLowerCase())?.fee_amount||0);const paid=Number(p.amount_paid||0);const requirements=['NEW','NEWCOMER'].includes(String(p.pupil_type||'').toUpperCase())?(Array.isArray(p.requirements_checklist)?p.requirements_checklist:[]):[];const formFee=gcPupilFormFeeFromRow(p);const requirementFees=gcPupilRequirementFeesFromRow(p);const due=Math.max(0,fee-paid);return `<tr><td>${i+1}</td><td>${esc(p.full_name||'')}</td><td>${esc(p.pupil_type||'NOT NEW')}</td><td>${esc(gcPupilRequirementSummary(p))}</td><td>${money(paid)}</td><td>${money(formFee)}</td><td>${money(requirementFees)}</td><td>${money(paid+formFee+requirementFees)}</td><td>${money(due)}</td></tr>`}).join('');const doc=`<!doctype html><html><head><meta charset="utf-8"><title>Class List - ${esc(grade)}</title><style>body{font-family:Arial,sans-serif;color:#16283d;padding:28px}header{text-align:center;border-bottom:3px solid #003366;padding-bottom:14px;margin-bottom:20px}h1{color:#003366;margin:0}h2{margin:8px 0}p{color:#526982}table{width:100%;border-collapse:collapse;margin-top:20px}th{background:#003366;color:white;text-align:left}th,td{border:1px solid #cbd8e7;padding:10px}tr:nth-child(even){background:#f3f7fc}.actions{margin:16px 0}@media print{.actions{display:none}body{padding:0}}
 /* Grateful Collective mobile navigation and information visibility pass */
 :root{--focus:#0b69c7;--surface:#fff;--soft-surface:#f4f8ff}
 button,a,input,select,textarea{ -webkit-tap-highlight-color:transparent }
@@ -4339,6 +4339,18 @@ button:disabled{opacity:.58;cursor:not-allowed}
    }
   });
   (Array.isArray(window.gcShopRefunds)?window.gcShopRefunds:[]).forEach(r=>add(r,'Expense','Shops',r.refund_date||r.created_at,r.amount??r.refund_amount,'Shop refund '+(r.reference||r.sale_id||''),['shop','shops']));
+  // Credit sales with an initial deposit: amount_paid includes all instalments, while
+  // linked payment rows normally contain only the later instalments. Include the
+  // initial deposit separately so the cash/receivable split reconciles exactly.
+  completed.filter(s=>String(s.payment_method||'').toLowerCase()==='credit').forEach(s=>{
+   const related=creditPayments.filter(p=>String(p.sale_id)===String(s.id));
+   const linkedTotal=related.reduce((sum,p)=>sum+Math.max(0,Number(p.amount||0)),0);
+   const initialPaid=Math.max(0,Number(s.amount_paid||0)-linkedTotal);
+   if(related.length&&initialPaid>0)add(s,'Income','Shops',s.sale_date||s.created_at,initialPaid,'Initial shop credit-sale payment '+(s.receipt_number||s.id),[]);
+  });
+  if(typeof window.gcBuildWorkingCapitalMovements==='function'){
+   try{out.push(...window.gcBuildWorkingCapitalMovements())}catch(error){console.error('Working-capital adjustments could not be built:',error);window.gcWorkingCapitalBuildError=error?.message||String(error)}
+  }
   const clean=out.filter(r=>Number.isFinite(Number(r.amount))&&Number(r.amount)>0&&['income','expense'].includes(String(r.type||'').toLowerCase()));
   window.gcCompanyMovements=clean;
   window.dispatchEvent(new Event('gcCompanyMovementsUpdated'));
@@ -4380,6 +4392,8 @@ button:disabled{opacity:.58;cursor:not-allowed}
   const rentDue=overdueRentPeriods().reduce((sum,x)=>sum+x.period.balance,0);
   const payableDue=(payables||[]).reduce((sum,p)=>sum+Number(payableBalance(p)||0),0)+(suppliers||[]).reduce((sum,s)=>sum+Math.max(0,Number(s.opening_balance||0)),0);
   const shopDue=(typeof gcShopSales!=='undefined'?gcShopSales:[]).filter(s=>String(s.status||'').toUpperCase()==='COMPLETED'&&String(s.payment_method||'').toLowerCase()==='credit').reduce((sum,s)=>sum+Math.max(0,Number(s.total||0)-Number(s.amount_paid||0)),0);
+  const receivableDue=window.gcTradeReceivablesLoaded&&typeof window.gcGetWorkingCapitalSnapshot==='function'?Number(window.gcGetWorkingCapitalSnapshot().tradeReceivables||0):0;
+  if(receivableDue>0)items.push(['TRADE RECEIVABLES','Outstanding customer invoices',money(receivableDue),'receivables']);
   if(schoolDue>0)items.push(['SCHOOL','Outstanding school fees',money(schoolDue),'pupils']);
   if(rentDue>0)items.push(['RENTALS','Overdue rental payments',money(rentDue),'rentals']);
   if(payableDue>0)items.push(['TRADE PAYABLES','Outstanding supplier invoices / trade payables',money(payableDue),'payables']);
@@ -4404,15 +4418,17 @@ button:disabled{opacity:.58;cursor:not-allowed}
   if($('gcDashRentOutstanding'))$('gcDashRentOutstanding').textContent=money(rentOutstanding);
   const areaKey=v=>String(v||'').trim().toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
   const inArea=(type,areas)=>{const wanted=new Set(areas.map(areaKey));return rows.filter(r=>String(r.type).toLowerCase()===type&&wanted.has(areaKey(r.area))).reduce((sum,r)=>sum+Number(r.amount||0),0)};
-  const schoolReceived=inArea('income',['school','school fees','tests']);
+  const schoolReceived=inArea('income',['school','school fees','tests','school requirements']);
   const nonExpenseAreas=new Set(['payroll','workers payroll','workers and payroll','trade payables','payables','supplier','suppliers'].map(areaKey));
-  const expensePaid=rows.filter(r=>String(r.type).toLowerCase()==='expense'&&!nonExpenseAreas.has(areaKey(r.area))).reduce((sum,r)=>sum+Number(r.amount||0),0);
+  const expensePaid=rows.filter(r=>String(r.type).toLowerCase()==='expense'&&!nonExpenseAreas.has(areaKey(r.area))&&!areaKey(r.area).startsWith('working capital ')).reduce((sum,r)=>sum+Number(r.amount||0),0);
   const payrollPaid=inArea('expense',['payroll','workers payroll','workers and payroll']);
   const rentalReceived=inArea('income',['rent','rentals']);
   const supplierOutstanding=(payables||[]).reduce((sum,p)=>sum+Number(payableBalance(p)||0),0)+(suppliers||[]).reduce((sum,s)=>sum+Math.max(0,Number(s.opening_balance||0)),0);
   const supplierPaid=inArea('expense',['trade payables','payables','supplier','suppliers']);
   const shopReceived=inArea('income',['shop','shops']);
-  const areas=[['SCHOOL · RECEIVED',schoolReceived,''],['EXPENSES · PAID',expensePaid,''],['WORKERS & PAYROLL · PAID',payrollPaid,''],['RENTALS · RECEIVED',rentalReceived,''],['TRADE PAYABLES · PAID',supplierPaid,'OUTSTANDING: '+money(supplierOutstanding)],['SHOPS · RECEIVED',shopReceived,'']];
+  const wc=typeof window.gcGetWorkingCapitalSnapshot==='function'?window.gcGetWorkingCapitalSnapshot():null;
+  const receivablesOutstanding=wc&&wc.tradeReceivables!==null?Number(wc.tradeReceivables||0):0;
+  const areas=[['SCHOOL & REQUIREMENTS · RECEIVED',schoolReceived,''],['OTHER EXPENSES & STOCK COSTS',expensePaid,'Excludes accrued liabilities'],['WORKERS & PAYROLL · PAID',payrollPaid,'OUTSTANDING: '+money(wc?.approvedPayroll||0)],['RENTALS · RECEIVED',rentalReceived,'OUTSTANDING: '+money(wc?.rentArrears||rentOutstanding)],['TRADE RECEIVABLES · OUTSTANDING',receivablesOutstanding,'Unpaid customer invoices · not cash'],['TRADE PAYABLES · PAID',supplierPaid,'OUTSTANDING: '+money(supplierOutstanding)],['SHOPS · RECEIVED',shopReceived,'CREDIT OUTSTANDING: '+money(wc?.shopCredit||0)]];
   if($('areas'))$('areas').innerHTML=areas.map(([name,value,detail])=>`<div class="total-area"><span>${name}</span><b>${money(value)}</b>${detail?`<small class="gc-total-detail">${detail}</small>`:''}</div>`).join('');
   renderTermPerformance(all);
   renderAttention();
@@ -4434,12 +4450,12 @@ button:disabled{opacity:.58;cursor:not-allowed}
  const rowsFor=()=>{const q=($('gcReportSearch')?.value||'').trim(),area=$('gcReportArea')?.value||'',kind=$('gcReportType')?.value||'',from=$('from')?.value||'',to=$('to')?.value||'';return (typeof transactions!=='undefined'&&Array.isArray(transactions)?transactions:[]).filter(t=>dateOk(t.date,from,to)&&(!area||t.area===area)&&(!kind||String(t.type).toLowerCase()===kind.toLowerCase())&&(!q||gcSearchMatches([t.description,t.category,t.notes,t.area,t.type,t.method,t.expense_frequency,t.date,t.amount],q)))};
  const csvCell=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
  function download(name,rows){const csv=rows.map(r=>r.map(csvCell).join(',')).join('\r\n'),a=document.createElement('a'),u=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
- function render(){if(!$('gcReportDetailRows'))return;const companyRows=Array.isArray(window.gcCompanyMovements)?window.gcCompanyMovements:[];const fromCompany=$('from')?.value||'',toCompany=$('to')?.value||'';const companyPeriod=companyRows.filter(r=>dateOk(r.date,fromCompany,toCompany));const companyPos=companyPeriod.filter(r=>String(r.type).toLowerCase()==='income').reduce((a,r)=>a+Number(r.amount||0),0),companyNeg=companyPeriod.filter(r=>String(r.type).toLowerCase()==='expense').reduce((a,r)=>a+Number(r.amount||0),0);if($('gcCompanyReportPositives'))$('gcCompanyReportPositives').textContent=money(companyPos);if($('gcCompanyReportNegatives'))$('gcCompanyReportNegatives').textContent=money(companyNeg);if($('gcCompanyReportNet'))$('gcCompanyReportNet').textContent=money(companyPos-companyNeg);const rows=rowsFor();const reportTotal=(typeof transactions!=='undefined'&&Array.isArray(transactions)?transactions:[]).filter(t=>dateOk(t.date,$('from')?.value||'',$('to')?.value||'')&&(!$('gcReportArea')?.value||t.area===$('gcReportArea').value)&&(!$('gcReportType')?.value||String(t.type).toLowerCase()===$('gcReportType').value.toLowerCase())).length;gcSetSearchFeedback('gcReportSearch',$('gcReportSearch')?.value||'',rows.length,reportTotal,'transactions');const inc=rows.filter(t=>String(t.type).toLowerCase()==='income').reduce((a,t)=>a+Number(t.amount||0),0),out=rows.filter(t=>String(t.type).toLowerCase()==='expense').reduce((a,t)=>a+Number(t.amount||0),0);$('gcReportDetailCount').textContent=rows.length;$('gcReportDetailIncome').textContent=money(inc);$('gcReportDetailExpenses').textContent=money(out);$('gcReportDetailNet').textContent=money(inc-out);$('gcReportDetailRows').innerHTML=typeof tbl==='function'?tbl([['Date','Area','Category','Description','Type','Amount','Method','Frequency'],...rows.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(t=>[escv(t.date),escv(t.area),escv(t.category||''),escv(t.description||''),escv(t.type),money(t.amount),escv(t.method||''),escv(t.expense_frequency||'One-time')])],'No transactions match these filters.'):'';
+ function render(){if(!$('gcReportDetailRows'))return;const companyRows=Array.isArray(window.gcCompanyMovements)?window.gcCompanyMovements:[];const fromCompany=$('from')?.value||'',toCompany=$('to')?.value||'';const companyPeriod=companyRows.filter(r=>dateOk(r.date,fromCompany,toCompany));const companyPos=companyPeriod.filter(r=>String(r.type).toLowerCase()==='income').reduce((a,r)=>a+Number(r.amount||0),0),companyNeg=companyPeriod.filter(r=>String(r.type).toLowerCase()==='expense').reduce((a,r)=>a+Number(r.amount||0),0);if($('gcCompanyReportPositives'))$('gcCompanyReportPositives').textContent=money(companyPos);if($('gcCompanyReportNegatives'))$('gcCompanyReportNegatives').textContent=money(companyNeg);if($('gcCompanyReportNet'))$('gcCompanyReportNet').textContent=money(companyPos-companyNeg);const adjustments=companyPeriod.filter(r=>r.workingCapitalAdjustment||r.shopCostAdjustment||r.requirementReceiptWithoutChannel||r.pettyCashExpense);if($('gcCompanyAdjustmentRows'))$('gcCompanyAdjustmentRows').innerHTML=typeof tbl==='function'?tbl([['Date','Area','Description','Type','Amount'],...adjustments.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(r=>[escv(r.date),escv(r.area),escv(r.description),escv(r.type),money(r.amount)])],'No working-capital or non-ledger adjustments in this date range.'):'No adjustment detail available.';const rows=rowsFor();const reportTotal=(typeof transactions!=='undefined'&&Array.isArray(transactions)?transactions:[]).filter(t=>dateOk(t.date,$('from')?.value||'',$('to')?.value||'')&&(!$('gcReportArea')?.value||t.area===$('gcReportArea').value)&&(!$('gcReportType')?.value||String(t.type).toLowerCase()===$('gcReportType').value.toLowerCase())).length;gcSetSearchFeedback('gcReportSearch',$('gcReportSearch')?.value||'',rows.length,reportTotal,'transactions');const inc=rows.filter(t=>String(t.type).toLowerCase()==='income').reduce((a,t)=>a+Number(t.amount||0),0),out=rows.filter(t=>String(t.type).toLowerCase()==='expense').reduce((a,t)=>a+Number(t.amount||0),0);$('gcReportDetailCount').textContent=rows.length;$('gcReportDetailIncome').textContent=money(inc);$('gcReportDetailExpenses').textContent=money(out);$('gcReportDetailNet').textContent=money(inc-out);$('gcReportDetailRows').innerHTML=typeof tbl==='function'?tbl([['Date','Area','Category','Description','Type','Amount','Method','Frequency'],...rows.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(t=>[escv(t.date),escv(t.area),escv(t.category||''),escv(t.description||''),escv(t.type),money(t.amount),escv(t.method||''),escv(t.expense_frequency||'One-time')])],'No transactions match these filters.'):'';
  const categories={};rows.filter(t=>String(t.type).toLowerCase()==='expense').forEach(t=>{const k=t.category||t.area||'Uncategorised';categories[k]=(categories[k]||0)+Number(t.amount||0)});const catRows=Object.entries(categories).sort((a,b)=>b[1]-a[1]);$('gcReportCategoryRows').innerHTML=typeof tbl==='function'?tbl([['Expense category','Total'],...catRows.map(([k,v])=>[escv(k),money(v)])],'No expenses in this period.'):'';
  }
  function mount(){const page=$('page-reports');if(!page||$('gcReportTools'))return;const panel=document.createElement('section');panel.className='gc-report-tools';panel.id='gcReportTools';panel.innerHTML=`<h3>Company transaction analysis</h3><p class="hint">Filter company transactions, inspect category totals and export the underlying records. The company totals above include receipts and payments from all connected sections. The filtered detail below shows ordinary transaction records only.</p><div class="gc-report-filters"><div><label for="gcReportSearch">Search records</label><input id="gcReportSearch" placeholder="Description, category, reference…"></div><div><label for="gcReportArea">Business area</label><select id="gcReportArea"><option value="">All areas</option><option>School</option><option>Shop</option><option>Rentals</option><option>Company</option></select></div><div><label for="gcReportType">Transaction type</label><select id="gcReportType"><option value="">Income and expenses</option><option value="Income">Income</option><option value="Expense">Expense</option></select></div><div><label>Matching records</label><div class="statvalue" id="gcReportDetailCount">0</div></div></div><div class="cards" style="margin-top:12px"><div class="card"><div class="statlabel">FILTERED INCOME</div><div class="statvalue" id="gcReportDetailIncome">K0.00</div></div><div class="card"><div class="statlabel">FILTERED EXPENSES</div><div class="statvalue" id="gcReportDetailExpenses">K0.00</div></div><div class="card"><div class="statlabel">FILTERED NET</div><div class="statvalue" id="gcReportDetailNet">K0.00</div></div></div><div class="gc-report-actions"><button type="button" class="primary" id="gcReportExport">Export filtered CSV</button><button type="button" class="soft" id="gcReportPrint">Print reports</button><button type="button" class="soft" id="gcReportReset">Clear filters</button></div><div class="gc-report-breakdown"><div class="panel"><h3>Expense category breakdown</h3><div class="tablewrap" id="gcReportCategoryRows"></div></div><div class="panel"><h3>Filtered transaction details</h3><div class="tablewrap" id="gcReportDetailRows"></div></div></div>`;
- const company=document.createElement('section');company.className='gc-report-tools';company.id='gcCompanyTotalsReport';company.innerHTML='<h3>COMPANY TOTAL POSITIVES &amp; NEGATIVES</h3><p class="hint">Combined totals from transactions, rental receipts, school payments, completed shop sales, shop costs and losses, paid payroll and payable payments. Uses the same records as the dashboard.</p><div class="cards"><div class="card"><div class="statlabel">TOTAL POSITIVES</div><div class="statvalue" id="gcCompanyReportPositives">K0.00</div></div><div class="card"><div class="statlabel">TOTAL NEGATIVES</div><div class="statvalue" id="gcCompanyReportNegatives">K0.00</div></div><div class="card"><div class="statlabel">NET COMPANY POSITION</div><div class="statvalue" id="gcCompanyReportNet">K0.00</div></div></div>';const anchor=page.querySelector('#reportRows')?.closest('.panel');if(anchor){anchor.insertAdjacentElement('afterend',company);company.insertAdjacentElement('afterend',panel)}else{page.appendChild(company);page.appendChild(panel)}
- ['gcReportSearch','gcReportArea','gcReportType','from','to'].forEach(id=>$(id)?.addEventListener(id==='gcReportSearch'?'input':'change',render));$('gcReportExport').onclick=()=>{const rows=rowsFor();download('grateful-collective-filtered-transactions.csv',[['Date','Area','Category','Description','Type','Amount','Method','Frequency','Notes'],...rows.map(t=>[t.date,t.area,t.category,t.description,t.type,t.amount,t.method,t.expense_frequency||'One-time',t.notes])])};$('gcReportPrint').onclick=()=>window.print();$('gcReportReset').onclick=()=>{['gcReportSearch','gcReportArea','gcReportType','from','to'].forEach(id=>{if($(id))$(id).value=''});render()};render();}
+ const company=document.createElement('section');company.className='gc-report-tools';company.id='gcCompanyTotalsReport';company.innerHTML='<h3>COMPANY TOTAL POSITIVES &amp; NEGATIVES</h3><p class="hint">Accrual-adjusted company totals: recorded cash movements plus changes in trade, school, rental and shop receivables and supplier/payroll liabilities. Shop cost of goods sold and stock losses are included. Bank, Cash and mobile-money balances remain cash-only.</p><div class="cards"><div class="card"><div class="statlabel">TOTAL POSITIVES</div><div class="statvalue" id="gcCompanyReportPositives">K0.00</div></div><div class="card"><div class="statlabel">TOTAL NEGATIVES</div><div class="statvalue" id="gcCompanyReportNegatives">K0.00</div></div><div class="card"><div class="statlabel">NET COMPANY POSITION</div><div class="statvalue" id="gcCompanyReportNet">K0.00</div></div></div><div class="gc-report-actions"><button type="button" class="soft" id="gcCompanyMovementsExport">Export accrual-adjusted movements CSV</button></div><h4>Working-capital and non-ledger adjustments in this date range</h4><div class="tablewrap" id="gcCompanyAdjustmentRows"></div>';const anchor=page.querySelector('#reportRows')?.closest('.panel');if(anchor){anchor.insertAdjacentElement('afterend',company);company.insertAdjacentElement('afterend',panel)}else{page.appendChild(company);page.appendChild(panel)}
+ ['gcReportSearch','gcReportArea','gcReportType','from','to'].forEach(id=>$(id)?.addEventListener(id==='gcReportSearch'?'input':'change',render));$('gcCompanyMovementsExport').onclick=()=>{const rows=Array.isArray(window.gcCompanyMovements)?window.gcCompanyMovements.filter(r=>dateOk(r.date,$('from')?.value||'',$('to')?.value||'')):[];download('grateful-collective-accrual-adjusted-company-movements.csv',[['Date','Area','Description','Type','Amount','Movement class'],...rows.map(r=>[r.date,r.area,r.description,r.type,r.amount,r.workingCapitalAdjustment?'Working-capital adjustment':r.shopCostAdjustment?'Stock cost / loss':r.pettyCashExpense?'Petty cash expense':r.requirementReceiptWithoutChannel?'Requirement receipt (no receipt date/channel in source)':'Cash / ledger movement'])]);};$('gcReportExport').onclick=()=>{const rows=rowsFor();download('grateful-collective-filtered-transactions.csv',[['Date','Area','Category','Description','Type','Amount','Method','Frequency','Notes'],...rows.map(t=>[t.date,t.area,t.category,t.description,t.type,t.amount,t.method,t.expense_frequency||'One-time',t.notes])])};$('gcReportPrint').onclick=()=>window.print();$('gcReportReset').onclick=()=>{['gcReportSearch','gcReportArea','gcReportType','from','to'].forEach(id=>{if($(id))$(id).value=''});render()};render();}
  const oldPage=window.page;if(typeof oldPage==='function'&&!oldPage.__gcReportEnh){const wrapped=async function(...args){const r=await oldPage.apply(this,args);if(args[0]==='reports'){mount();render()}return r};wrapped.__gcReportEnh=true;window.page=wrapped;}
  document.addEventListener('input',e=>{if(e.target?.id==='gcReportSearch')render()});document.addEventListener('change',e=>{if(['gcReportArea','gcReportType','from','to'].includes(e.target?.id))render()});window.addEventListener('gcCompanyMovementsUpdated',()=>{if($('gcReportTools'))render()});
  const obs=new MutationObserver(()=>{if(!$('gcReportTools'))mount()});obs.observe(document.body,{childList:true,subtree:true});
@@ -4448,7 +4464,7 @@ button:disabled{opacity:.58;cursor:not-allowed}
 <script id="gc-expenses-upgrade">
 /* GC Expenses management: approvals, budgets, recurring templates, petty cash and reports. */
 (()=>{
- const $=id=>document.getElementById(id);let rows=[],recurring=[],petty=[],budgets=[];const areas=['School','TUCK SHOP','SALOON','GROCERY','Rentals','Administration'];
+ const $=id=>document.getElementById(id);let rows=[],recurring=[],petty=[],budgets=[];window.gcExpenseManagementRows=[];window.gcPettyCashRows=[];window.gcPettyCashLoaded=false;const areas=['School','TUCK SHOP','SALOON','GROCERY','Rentals','Administration'];
  const cats=['Utilities','Rent','Stock / supplies','Salaries / wages','Transport','Repairs / maintenance','Stationery','Teaching materials','Cleaning supplies','Equipment','Internet / phone','Insurance','Other'];
  const opts=(arr,all=false)=>`${all?'<option value="">All areas</option>':''}`+arr.map(x=>`<option value="${escv(x)}">${escv(areaName(x))}</option>`).join('');
  const areaName=x=>x==='TUCK SHOP'?'GROCERY STORE':x;
@@ -4566,7 +4582,7 @@ button:disabled{opacity:.58;cursor:not-allowed}
  }
 };
  function areaToTx(a){return a==='School'?'School':a==='Rentals'?'Rent':(['TUCK SHOP','SALOON','GROCERY'].includes(a)?'Shop':'Other')}
- async function refresh(){if(!sb||!user||!$('gcExpensesWorkspace'))return;const [a,b,c,d]=await Promise.all([sb.from('gc_expense_management').select('*').order('expense_date',{ascending:false}),sb.from('gc_expense_recurring').select('*').order('next_due_date'),sb.from('gc_petty_cash').select('*').order('entry_date',{ascending:false}),sb.from('gc_expense_budgets').select('*').order('period_month',{ascending:false})]);const bad=[a,b,c,d].find(x=>x.error);if(bad){$('gcExpRows').innerHTML='<div class="empty">Expense management tables are not available yet. Back up the database, run GC_EXPENSES_UPGRADE.sql in Supabase SQL Editor, then refresh. '+esc(bad.error.message)+'</div>';return}rows=a.data||[];recurring=b.data||[];petty=c.data||[];budgets=d.data||[];render()}
+ async function refresh(){if(!sb||!user||!$('gcExpensesWorkspace'))return;const [a,b,c,d]=await Promise.all([sb.from('gc_expense_management').select('*').order('expense_date',{ascending:false}),sb.from('gc_expense_recurring').select('*').order('next_due_date'),sb.from('gc_petty_cash').select('*').order('entry_date',{ascending:false}),sb.from('gc_expense_budgets').select('*').order('period_month',{ascending:false})]);const bad=[a,b,c,d].find(x=>x.error);if(bad){$('gcExpRows').innerHTML='<div class="empty">Expense management tables are not available yet. Back up the database, run GC_EXPENSES_UPGRADE.sql in Supabase SQL Editor, then refresh. '+esc(bad.error.message)+'</div>';return}rows=a.data||[];recurring=b.data||[];petty=c.data||[];budgets=d.data||[];window.gcExpenseManagementRows=rows;window.gcPettyCashRows=petty;window.gcPettyCashLoaded=true;window.dispatchEvent(new Event('gcWorkingCapitalSourcesUpdated'));render()}
  const oldPage=window.page;window.page=async function(p){const out=await oldPage(p);if(p==='transactions'&&userRole==='administrator')refresh();return out};
  const observer=new MutationObserver(()=>{if($('page-transactions')&&!$('page-transactions').classList.contains('hidden')&&userRole==='administrator')refresh()});observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:['class']});
  }
@@ -4790,7 +4806,7 @@ $('run').onclick=runReport;
 let gcTransfers=[],gcReconciliations=[],gcProducts=[],gcMovements=[],gcAudit=[],gcProductCostHistory=[],gcShopSales=[],gcShopSaleItems=[],gcShopCustomers=[],gcShopCustomerPayments=[];
 const gcChannels=['Bank','Cash','Airtel Money','MTN MoMo'];
 const gcOrigLoadRecords=loadRecords;
-loadRecords=async function(){await gcOrigLoadRecords();if(sb&&user){await gcLoadExtra();gcRenderExtra();renderMoneyChannels()}};
+loadRecords=async function(){await gcOrigLoadRecords();if(sb&&user){await gcLoadExtra();gcRenderExtra();renderMoneyChannels();window.dispatchEvent(new Event('gcWorkingCapitalSourcesUpdated'))}};
 async function gcSelectAll(table, orderColumn, pageSize=1000){
  const rows=[]; for(let from=0; ; from+=pageSize){let q=sb.from(table).select('*');if(orderColumn)q=q.order(orderColumn,{ascending:false});q=q.order('id',{ascending:true});const {data,error}=await q.range(from,from+pageSize-1);if(error)throw new Error(`${table}: ${error.message}`);const batch=data||[];rows.push(...batch);if(batch.length<pageSize)break;}return rows;
 }
@@ -5359,7 +5375,7 @@ $('gcRestoreButton').onclick=()=>{if(!confirm('Restore will upsert records from 
 (function(){
  'use strict';
  let tradeReceivables=[],tradeReceivablePayments=[],receivableTableReady=false,editingReceivableId=null;
- window.gcTradeReceivables=tradeReceivables;window.gcTradeReceivablePayments=tradeReceivablePayments;
+ window.gcTradeReceivables=tradeReceivables;window.gcTradeReceivablePayments=tradeReceivablePayments;window.gcTradeReceivablesLoaded=false;
  const todayISO=()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
  const cents=v=>Math.round((Number(v||0)+Number.EPSILON)*100);
  const validDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||''))&&!Number.isNaN(Date.parse(v))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
@@ -5608,11 +5624,11 @@ $('gcRestoreButton').onclick=()=>{if(!confirm('Restore will upsert records from 
  // Load the new tables after the existing, long-established records have loaded.
  async function loadAll(table,order){let offset=0,all=[];while(offset<25000){let q=sb.from(table).select('*');if(order)q=q.order(order,{ascending:true});q=q.order('id',{ascending:true}).range(offset,offset+499);const {data,error}=await q;if(error)throw error;const batch=data||[];all.push(...batch);if(batch.length<500)break;offset+=batch.length;}if(all.length>=25000)throw new Error('The '+table+' table exceeded the safe loading limit.');return all}
  const oldLoad=loadRecords;
- loadRecords=async function(...args){const result=await oldLoad.apply(this,args);if(userRole!=='administrator'||!sb||!user?.id)return result;try{const [r,p]=await Promise.all([loadAll('trade_receivables','invoice_date'),loadAll('trade_receivable_payments','payment_date')]);tradeReceivables=r;tradeReceivablePayments=p;receivableTableReady=true;setRecStatus('');renderReceivables();}catch(err){receivableTableReady=false;setRecStatus('Receivables database setup is not complete. Run GC_TRADE_RECEIVABLES_AND_DAILY_INCREASES.sql in Supabase SQL Editor, then refresh. '+(err?.message||''),true);console.warn('Trade receivables could not load:',err);}window.gcTradeReceivables=tradeReceivables;window.gcTradeReceivablePayments=tradeReceivablePayments;return result};
+ loadRecords=async function(...args){const result=await oldLoad.apply(this,args);if(userRole!=='administrator'||!sb||!user?.id)return result;try{const [r,p]=await Promise.all([loadAll('trade_receivables','invoice_date'),loadAll('trade_receivable_payments','payment_date')]);tradeReceivables=r;tradeReceivablePayments=p;receivableTableReady=true;window.gcTradeReceivablesLoaded=true;setRecStatus('');renderReceivables();}catch(err){receivableTableReady=false;window.gcTradeReceivablesLoaded=false;setRecStatus('Receivables database setup is not complete. Run GC_TRADE_RECEIVABLES_AND_DAILY_INCREASES.sql in Supabase SQL Editor, then refresh. '+(err?.message||''),true);console.warn('Trade receivables could not load:',err);}window.gcTradeReceivables=tradeReceivables;window.gcTradeReceivablePayments=tradeReceivablePayments;return result};
  // Extend administrator navigation without changing staff or shop-manager permissions.
  const oldAllowed=allowedPages;allowedPages=function(){const pages=oldAllowed();if(userRole==='administrator')pages.add('receivables');return pages};
  const oldPage=window.page;window.page=async function(id,...args){const out=await oldPage.call(this,id,...args);if(id==='receivables'){$('pageTitle').textContent='TRADE RECEIVABLES';renderReceivables();}return out};
- const oldLeave=leave;leave=function(...args){const out=oldLeave.apply(this,args);tradeReceivables=[];tradeReceivablePayments=[];receivableTableReady=false;editingReceivableId=null;window.gcTradeReceivables=tradeReceivables;window.gcTradeReceivablePayments=tradeReceivablePayments;return out};
+ const oldLeave=leave;leave=function(...args){const out=oldLeave.apply(this,args);tradeReceivables=[];tradeReceivablePayments=[];receivableTableReady=false;editingReceivableId=null;window.gcTradeReceivables=tradeReceivables;window.gcTradeReceivablePayments=tradeReceivablePayments;window.gcTradeReceivablesLoaded=false;return out};
  // Ensure supplier payment collection uses the accrued amount as at the chosen payment date.
  window.recordPayablePayment=async function(id){
   const key=String(id),locks=window.gcPayablePaymentLocksV98||(window.gcPayablePaymentLocksV98=new Set());if(locks.has(key))return;locks.add(key);
@@ -5748,12 +5764,12 @@ const gcOldRenderPupils=renderPupils;renderPupils=function(){gcOldRenderPupils()
 <script>
 // Payroll add-ons: staff advances, leave requests and attendance register.
 (()=>{
- const $=id=>document.getElementById(id);let advanced=[],leaveRows=[],attendanceRows=[];
+ const $=id=>document.getElementById(id);let advanced=[],leaveRows=[],attendanceRows=[];window.gcPayrollAdvances=[];window.gcPayrollAdvancesLoaded=false;
  const add=()=>{const root=$('page-payroll');if(!root||$('gcPayrollExtras'))return;const section=document.createElement('section');section.id='gcPayrollExtras';section.innerHTML=`<div class="panel" style="margin-top:16px"><h3>Staff advances and loans</h3><p class="hint">Record advances and update repayments. Entered repayments are a register; ensure payroll deductions are recorded separately on the relevant payroll run.</p><form id="gcAdvanceForm"><div class="formgrid"><div><label>Worker</label><select id="gcAdvanceWorker" required></select></div><div><label>Date issued</label><input id="gcAdvanceDate" type="date" required></div><div><label>Amount (ZMW)</label><input id="gcAdvanceAmount" type="number" min="0.01" step=".01" required></div><div><label>Purpose</label><input id="gcAdvancePurpose" maxlength="180"></div><div class="full"><label>Notes</label><input id="gcAdvanceNotes" maxlength="300"></div></div><div class="actions"><button class="primary">Record advance</button><button type="button" class="soft" id="gcPayrollRefresh">Refresh payroll add-ons</button></div></form><div class="tablewrap" id="gcAdvanceRows"></div></div><div class="panel" style="margin-top:16px"><h3>Daily attendance and hours</h3><form id="gcAttendanceForm"><div class="formgrid"><div><label>Worker</label><select id="gcAttendanceWorker" required></select></div><div><label>Date</label><input id="gcPayrollAttendanceDate" type="date" required></div><div><label>Status</label><select id="gcAttendanceStatus"><option>Present</option><option>Absent</option><option>Late</option><option>Leave</option><option>Rest day</option></select></div><div><label>Hours worked</label><input id="gcAttendanceHours" type="number" min="0" step="0.25" value="0"></div><div><label>Overtime hours</label><input id="gcAttendanceOvertime" type="number" min="0" step="0.25" value="0"></div><div><label>Notes</label><input id="gcAttendanceNotes" maxlength="300"></div></div><div class="actions"><button class="primary">Save attendance</button></div></form><div class="tablewrap" id="gcPayrollAttendanceRows"></div></div>`;root.appendChild(section);
   const todayLocal=()=>new Date().toLocaleDateString('en-CA');['gcAdvanceDate','gcPayrollAttendanceDate'].forEach(id=>$(id).value=todayLocal());
   const fillWorkers=()=>{const options='<option value="">Select worker</option>'+((workers||[]).filter(w=>w.is_active!==false).map(w=>`<option value="${w.id}">${esc(w.full_name)} — ${esc(gcAreaLabel(w.department||'Administration'))}</option>`).join(''));['gcAdvanceWorker','gcAttendanceWorker'].forEach(id=>$(id).innerHTML=options)};
   const safeMoney=n=>money(Number(n||0));
-  async function refresh(){if(!sb||!user)return;fillWorkers();const [a,t]=await Promise.all([sb.from('gc_payroll_advances').select('*').order('advance_date',{ascending:false}),sb.from('gc_payroll_attendance').select('*').order('attendance_date',{ascending:false})]);const bad=[a,t].find(x=>x.error);if(bad){$('gcPayrollExtras').dataset.error='1';$('gcAdvanceRows').innerHTML='<p class="hint">Payroll add-on tables are not available yet. Run the updated SUPABASE_MIGRATION.sql, then refresh. '+esc(bad.error.message)+'</p>';return}advanced=a.data||[];attendanceRows=t.data||[];
+  async function refresh(){if(!sb||!user)return;fillWorkers();const [a,t]=await Promise.all([sb.from('gc_payroll_advances').select('*').order('advance_date',{ascending:false}),sb.from('gc_payroll_attendance').select('*').order('attendance_date',{ascending:false})]);const bad=[a,t].find(x=>x.error);if(bad){$('gcPayrollExtras').dataset.error='1';$('gcAdvanceRows').innerHTML='<p class="hint">Payroll add-on tables are not available yet. Run the updated SUPABASE_MIGRATION.sql, then refresh. '+esc(bad.error.message)+'</p>';return}advanced=a.data||[];attendanceRows=t.data||[];window.gcPayrollAdvances=advanced;window.gcPayrollAdvancesLoaded=true;window.dispatchEvent(new Event('gcWorkingCapitalSourcesUpdated'));
   const workerName=id=>(workers||[]).find(w=>String(w.id)===String(id))?.full_name||('Worker #'+id);
   $('gcAdvanceRows').innerHTML=tbl([['Date','Worker','Purpose','Amount','Repaid','Balance','Status','Action'],...advanced.map(r=>[esc(r.advance_date),esc(workerName(r.worker_id)),esc(r.purpose||''),safeMoney(r.amount),safeMoney(r.amount_repaid),safeMoney(Number(r.amount)-Number(r.amount_repaid)),esc(r.status),`<button class="soft small" onclick="gcPayrollRepay('${r.id}')">Record repayment</button>`])],'No staff advances recorded.');
   $('gcPayrollAttendanceRows').innerHTML=tbl([['Date','Worker','Status','Hours','Overtime','Notes'],...attendanceRows.slice(0,100).map(r=>[esc(r.attendance_date),esc(workerName(r.worker_id)),esc(r.status),esc(r.hours_worked),esc(r.overtime_hours),esc(r.notes||'')])],'No attendance records yet.');
@@ -5802,7 +5818,7 @@ const gcOldRenderPupils=renderPupils;renderPupils=function(){gcOldRenderPupils()
 </script>
 <script id="gc-fixed-assets-functionality">
 let gcFixedAssetRows=[];
-let gcFixedAssetRowsLoaded=false;
+let gcFixedAssetRowsLoaded=false;window.gcFixedAssetRows=gcFixedAssetRows;window.gcFixedAssetRowsLoaded=false;
 async function gcRenderFixedAssets(forceRefresh=false){
  const host=document.getElementById('gcFixedAssetRows'); if(!host)return;
  if(!sb||!user||userRole!=='administrator'){host.innerHTML='<div class="empty">Administrator access required.</div>';return;}
@@ -5810,15 +5826,15 @@ async function gcRenderFixedAssets(forceRefresh=false){
   host.innerHTML='<div class="empty">Loading fixed assets…</div>';
   const {data,error}=await sb.from('gc_fixed_assets').select('*').order('purchase_date',{ascending:false});
   if(error){gcFixedAssetRowsLoaded=false;host.innerHTML='<div class="empty">Fixed-assets table is not ready. Run GC_FIXED_ASSETS.sql in Supabase SQL Editor, then refresh this section. '+esc(error.message)+'</div>';return;}
-  gcFixedAssetRows=data||[];gcFixedAssetRowsLoaded=true;
+  gcFixedAssetRows=data||[];gcFixedAssetRowsLoaded=true;window.gcFixedAssetRows=gcFixedAssetRows;window.gcFixedAssetRowsLoaded=true;window.dispatchEvent(new Event('gcWorkingCapitalSourcesUpdated'));
  }
  const q=(document.getElementById('gcAssetSearch')?.value||'').trim().toLowerCase();
  const filtered=gcFixedAssetRows.filter(a=>gcSearchMatches([a.asset_name,a.category,a.location,a.condition,a.notes,a.purchase_date,a.purchase_cost,a.quantity],q));
  host.innerHTML=tbl([['Asset name','Category','Purchase date','Unit cost (ZMW)','Quantity','Total cost (ZMW)','Condition','Location','Notes','Action'],...filtered.map(a=>[esc(a.asset_name),esc(a.category),esc(a.purchase_date||''),money(a.purchase_cost),String(a.quantity),money(Number(a.purchase_cost||0)*Number(a.quantity||0)),esc(a.condition||''),esc(a.location||''),esc(a.notes||''),`<button class="danger small" type="button" onclick="gcDeleteFixedAsset('${a.id}')">Delete</button>`])],'No fixed assets match your search.');gcSetSearchFeedback('gcAssetSearch',q,filtered.length,gcFixedAssetRows.length,'assets');
 }
-document.getElementById('gcFixedAssetForm')?.addEventListener('submit',async e=>{e.preventDefault();if(userRole!=='administrator'||!sb||!user){appAlert('Administrator access required.');return;}const row={user_id:user.id,asset_name:document.getElementById('gcAssetName').value.trim(),category:document.getElementById('gcAssetCategory').value,purchase_date:document.getElementById('gcAssetPurchaseDate').value,purchase_cost:Number(document.getElementById('gcAssetCost').value),quantity:Number(document.getElementById('gcAssetQuantity').value),condition:document.getElementById('gcAssetCondition').value,location:document.getElementById('gcAssetLocation').value.trim()||null,notes:document.getElementById('gcAssetNotes').value.trim()||null};const {error}=await sb.from('gc_fixed_assets').insert(row);if(error){appAlert('Fixed asset could not be saved: '+error.message);return;}e.target.reset();document.getElementById('gcAssetQuantity').value='1';document.getElementById('gcAssetPurchaseDate').value=typeof today==='string'?today:new Date().toISOString().slice(0,10);await gcRenderFixedAssets(true);toast('Fixed asset saved');});
+document.getElementById('gcFixedAssetForm')?.addEventListener('submit',async e=>{e.preventDefault();if(userRole!=='administrator'||!sb||!user){appAlert('Administrator access required.');return;}const row={user_id:user.id,asset_name:document.getElementById('gcAssetName').value.trim(),category:document.getElementById('gcAssetCategory').value,purchase_date:document.getElementById('gcAssetPurchaseDate').value,purchase_cost:Number(document.getElementById('gcAssetCost').value),quantity:Number(document.getElementById('gcAssetQuantity').value),condition:document.getElementById('gcAssetCondition').value,location:document.getElementById('gcAssetLocation').value.trim()||null,notes:document.getElementById('gcAssetNotes').value.trim()||null};const {error}=await sb.from('gc_fixed_assets').insert(row);if(error){appAlert('Fixed asset could not be saved: '+error.message);return;}e.target.reset();document.getElementById('gcAssetQuantity').value='1';document.getElementById('gcAssetPurchaseDate').value=typeof today==='string'?today:new Date().toISOString().slice(0,10);await gcRenderFixedAssets(true);window.dispatchEvent(new Event('gcWorkingCapitalSourcesUpdated'));toast('Fixed asset saved');});
 document.getElementById('gcAssetSearch')?.addEventListener('input',()=>gcRenderFixedAssets(false));
-window.gcDeleteFixedAsset=async id=>{if(userRole!=='administrator')return appAlert('Administrator access required.');if(!await themedConfirm('Delete this fixed asset record?'))return;try{const {data,error}=await sb.from('gc_fixed_assets').delete().eq('id',id).eq('user_id',user.id).select('id').maybeSingle();if(error){appAlert('Fixed asset could not be deleted: '+error.message);return}if(!data){appAlert('No fixed asset was deleted. Refresh the register and check your permissions.');return}await gcRenderFixedAssets(true);toast('Fixed asset deleted')}catch(error){appAlert('Fixed asset could not be deleted: '+(error?.message||String(error)))}};
+window.gcDeleteFixedAsset=async id=>{if(userRole!=='administrator')return appAlert('Administrator access required.');if(!await themedConfirm('Delete this fixed asset record?'))return;try{const {data,error}=await sb.from('gc_fixed_assets').delete().eq('id',id).eq('user_id',user.id).select('id').maybeSingle();if(error){appAlert('Fixed asset could not be deleted: '+error.message);return}if(!data){appAlert('No fixed asset was deleted. Refresh the register and check your permissions.');return}await gcRenderFixedAssets(true);window.dispatchEvent(new Event('gcWorkingCapitalSourcesUpdated'));toast('Fixed asset deleted')}catch(error){appAlert('Fixed asset could not be deleted: '+(error?.message||String(error)))}};
 document.getElementById('gcAssetExport')?.addEventListener('click',()=>window.gcDownloadCsv('grateful-collective-fixed-assets.csv',[['Asset name','Category','Purchase date','Purchase cost ZMW','Quantity','Total cost ZMW','Condition','Location','Notes'],...gcFixedAssetRows.map(a=>[a.asset_name,a.category,a.purchase_date,a.purchase_cost,a.quantity,Number(a.purchase_cost||0)*Number(a.quantity||0),a.condition,a.location,a.notes])]));
 (function(){const d=document.getElementById('gcAssetPurchaseDate');if(d&&!d.value)d.value=typeof today==='string'?today:new Date().toISOString().slice(0,10);const type=document.getElementById('pupilType'),wrap=document.getElementById('newPupilRequirementsWrap');const isNew=()=>['NEW','NEWCOMER'].includes(String(type?.value||'').trim().toUpperCase());const update=()=>{if(!type||!wrap)return;wrap.hidden=!isNew()};type?.addEventListener('change',update);document.getElementById('pupilForm')?.addEventListener('reset',()=>{if(wrap){wrap.hidden=true;wrap.querySelectorAll('input[type=checkbox]').forEach(c=>c.checked=false)}});update();})();
 
@@ -6378,6 +6394,7 @@ h1,h2,h3,h4,#pageTitle,.head h2,.panel h3,.card h3{text-transform:uppercase!impo
   const credit=asArray(typeof gcShopSales!=='undefined'?gcShopSales:[]).filter(s=>String(s.status||'').toUpperCase()==='COMPLETED'&&String(s.payment_method||'').toLowerCase()==='credit'&&Number(s.total||0)>Number(s.amount_paid||0));
   const creditDue=credit.reduce((sum,s)=>sum+Math.max(0,Number(s.total||0)-Number(s.amount_paid||0)),0);
   if(creditDue>0)push('Unpaid shop credit sales',`${credit.length} sale(s) with balances · ${safeMoney(creditDue)}`,'shops','CR',credit.length);
+  if(window.gcTradeReceivablesLoaded&&typeof window.gcGetWorkingCapitalSnapshot==='function'){const tradeDue=Number(window.gcGetWorkingCapitalSnapshot().tradeReceivables||0);if(tradeDue>0)push('Trade receivables outstanding',`${safeMoney(tradeDue)} owed to the business · not cash yet`,'receivables','AR',1);}
   return out;
  }
  const notificationPanel=byId('gcNotificationPanel'),notificationList=byId('gcNotificationList'),notificationBadge=byId('gcNotificationBadge'),notificationToggle=byId('gcNotificationToggle');
@@ -10552,7 +10569,7 @@ html[data-gc-device="laptop"] #app button {touch-action:auto}
   }
   html[data-gc-device="laptop"] #app #page-pupils > .pupil-summary-grid > .card:nth-child(3) {grid-column:1/-1!important}
   html[data-gc-device="laptop"] #app #page-pupils #classPupilCounts {grid-template-columns:repeat(5,minmax(0,1fr))!important}
-  html[data-gc-device="laptop"] #app #page-shops > #shopCards
+  html[data-gc-device="laptop"] #app #page-shops > #shopCards {
     grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))!important;gap:12px!important;
   }
 }
@@ -11146,7 +11163,7 @@ html[data-gc-device="laptop"] #app button {touch-action:auto}
   html[data-gc-device="laptop"] #app .gc-table-shell td {padding:8px 6px!important}
 }
 </style>
-<style id="gc-laptop-contained-cards-v58">
+<style id="gc-laptop-contained-cards-v58-instance-2">
 /* V58: contain every panel/table inside its card and make record actions compact.
    Scoped only to detected laptop devices; phone/tablet layout is untouched. */
 @media screen and (min-width:651px) {
@@ -12415,9 +12432,9 @@ html body #app #page-pupils #pupilRows .gc-table-tools input {max-width:290px!im
    gcDashLeftToPay:{group:'Dashboard & payroll',title:'LEFT TO PAY',formula:'Sum of the remaining net pay for payroll records in the selected payroll month whose status is not PAID.',detail:'Each included record contributes max(0, net pay). The month is taken from the Payroll period selector. When shown on the Dashboard, the payroll section refreshes this same card value.'},
    gcDashOutstanding:{group:'Dashboard & school',title:'OUTSTANDING SCHOOL FEES',formula:'For every pupil: max(0, class fee schedule − pupil amount paid). Then add those pupil balances together.',detail:'The pupil’s class is matched to the saved grade-fee schedule. If no fee schedule matches, that pupil contributes zero. The calculation uses the pupil register amount_paid field; it does not add test payments separately.'},
    gcDashRentOutstanding:{group:'Dashboard & rentals',title:'OUTSTANDING RENT',formula:'Add the positive unpaid balance for each rental period whose due date is today or earlier.',detail:'A rental period balance is max(0, monthly rent − rent payments linked to that unit and period). Future periods are excluded. A period due today is included.'},
-   income:{group:'Dashboard & company performance',title:'TOTAL POSITIVES',formula:'Add all company movements classified as INCOME inside the Dashboard’s selected date range.',detail:'The movement list combines ordinary transaction entries with eligible rent receipts, paid test payments, school-fee residuals, completed shop-sale receipts and credit-sale customer payments. Linked or matching entries are suppressed to avoid double-counting.'},
+   income:{group:'Dashboard & company performance',title:'TOTAL POSITIVES',formula:'Sum the consolidated company movements in the selected date range, including cash income and non-cash increases/releases in operating receivables and liabilities.',detail:'Trade receivables, tuition arrears, rent arrears and shop credit are included when they arise; collections reduce the receivable adjustment so receipts are not counted twice. Bank, Cash, Airtel Money and MTN MoMo balances remain cash-only.'},
    expenses:{group:'Dashboard & company performance',title:'TOTAL NEGATIVES',formula:'Add all company movements classified as EXPENSE inside the Dashboard’s selected date range.',detail:'This includes expense transactions, paid payroll, supplier/payable payments and shop refunds from the company movement list. Linked or matching entries are suppressed to avoid double-counting.'},
-   net:{group:'Dashboard & company performance',title:'NET BALANCE',formula:'TOTAL POSITIVES − TOTAL NEGATIVES.',detail:'Both totals use the same selected Dashboard date range and company movement list.'},
+   net:{group:'Dashboard & company performance',title:'NET BALANCE',formula:'Accrual-adjusted TOTAL POSITIVES − TOTAL NEGATIVES.',detail:'Includes non-cash working-capital adjustments. It is an operating position, not the amount of money currently available in bank, cash or mobile-money accounts.'},
    channelBank:{group:'Dashboard & money channels',title:'BANK',formula:'Net recorded Bank movements: money in − money out, adjusted for transfers.',detail:'Includes ledger movements and eligible linked rent, school, supplier, payroll and shop records paid through Bank. Matching or linked records are not counted twice. Transfers increase the receiving channel and reduce the sending channel. This is a movement-based recorded balance, not the actual balance entered during reconciliation.'},
    channelCash:{group:'Dashboard & money channels',title:'CASH',formula:'Net recorded Cash movements: money in − money out, adjusted for transfers.',detail:'Includes ledger movements and eligible linked receipts/payments made through Cash, without double-counting mirrored records. Transfers are included as movements between channels. Compare it with the actual balance in the reconciliation panel.'},
    channelAirtel:{group:'Dashboard & money channels',title:'AIRTEL MONEY',formula:'Net recorded Airtel Money movements: money in − money out, adjusted for transfers.',detail:'Uses the payment method/channel stored on ledger and eligible linked operational records. Mirrored records are matched to avoid double-counting. This is a recorded movement balance, not a live wallet balance.'},
@@ -12464,13 +12481,13 @@ html body #app #page-pupils #pupilRows .gc-table-tools input {max-width:290px!im
    gcReportDetailIncome:{group:'Reports',title:'FILTERED INCOME',formula:'Sum of INCOME amounts in ordinary transaction rows matching the current report filters.',detail:'The filter includes date range, business area, transaction type and search text.'},
    gcReportDetailExpenses:{group:'Reports',title:'FILTERED EXPENSES',formula:'Sum of EXPENSE amounts in ordinary transaction rows matching the current report filters.',detail:'The filter includes date range, business area, transaction type and search text.'},
    gcReportDetailNet:{group:'Reports',title:'FILTERED NET',formula:'FILTERED INCOME − FILTERED EXPENSES.',detail:'Both figures are calculated from the same filtered ordinary transaction rows.'},
-   gcCompanyReportPositives:{group:'Reports & company history',title:'TOTAL POSITIVES',formula:'Sum of INCOME company movements between the report From and To dates.',detail:'Company movements include ordinary transactions and eligible linked receipts from rentals, school operations and completed shop sales, with matching entries suppressed.'},
+   gcCompanyReportPositives:{group:'Reports & company history',title:'TOTAL POSITIVES',formula:'Accrual-adjusted consolidated positives between the report From and To dates.',detail:'Includes changes in trade, school, rent and shop receivables; liability movements and shop cost-of-goods-sold/stock losses are also included in the paired totals.'},
    gcCompanyReportNegatives:{group:'Reports & company history',title:'TOTAL NEGATIVES',formula:'Sum of EXPENSE company movements between the report From and To dates.',detail:'Company movements include ordinary expenses plus eligible supplier/payable payments, paid payroll and shop refunds, with matching entries suppressed.'},
    gcCompanyReportNet:{group:'Reports & company history',title:'NET COMPANY POSITION',formula:'TOTAL POSITIVES − TOTAL NEGATIVES.',detail:'Uses the date-filtered company movement list shown in the Company Totals report.'},
    gcExpReportTotal:{group:'Expenses',title:'APPROVED EXPENSES',formula:'Sum of expense records in the selected date range and business area whose status is APPROVED or PAID.',detail:'Pending and rejected expenses are excluded.'},
    gcExpReportCount:{group:'Expenses',title:'RECORDS',formula:'Count of expense records included in the Approved Expenses total.',detail:'Only records matching the selected date range and business area with status Approved or Paid are counted.'},
-   gcTermHistoryPositives:{group:'Company history by financial term',title:'TOTAL POSITIVES',formula:'Sum of income company movements dated within the selected year and selected four-month FINANCIAL TERM.',detail:'Term 1 is January–April, Term 2 is May–August, and Term 3 is September–December.'},
-   gcTermHistoryNegatives:{group:'Company history by financial term',title:'TOTAL NEGATIVES',formula:'Sum of expense company movements dated within the selected year and selected four-month FINANCIAL TERM.',detail:'Term 1 is January–April, Term 2 is May–August, and Term 3 is September–December.'},
+   gcTermHistoryPositives:{group:'Company history by financial term',title:'TOTAL POSITIVES',formula:'Sum of accrual-adjusted positive company movements dated within the selected financial term.',detail:'Includes working-capital movements alongside cash income. Term 1 is January–April, Term 2 is May–August, and Term 3 is September–December.'},
+   gcTermHistoryNegatives:{group:'Company history by financial term',title:'TOTAL NEGATIVES',formula:'Sum of accrual-adjusted negative company movements dated within the selected financial term.',detail:'Includes incurred liabilities, stock costs/losses and cash expenses, net of liability releases. Term 1 is January–April, Term 2 is May–August, and Term 3 is September–December.'},
    gcTermHistoryNet:{group:'Company history by financial term',title:'NET POSITION',formula:'FINANCIAL TERM TOTAL POSITIVES − FINANCIAL TERM TOTAL NEGATIVES.',detail:'Uses the selected year and selected four-month FINANCIAL TERM.'},
    gcTermHistoryCount:{group:'Company history by financial term',title:'RECORDS',formula:'Count of dated company movement records inside the selected year and financial-term boundaries.',detail:'Each dated company movement included in that term counts once.'}
   },
@@ -13629,7 +13646,7 @@ html[data-gc-device="laptop"] body #app .page [data-gc-mini-layout] > .total-are
 .gc-table-shell .gc-bulk-review-badge { display:none!important; }
 </style>
 
-<style id="gc-v85-static-search-icon">
+<style id="gc-v85-static-search-icon-instance-2">
 /* Static SVG magnifier; remove browser-native search glyphs to prevent duplicate/loading-looking icons. */
 #gcGlobalSearchWrap .gc-search-symbol,
 #gcGlobalSearchWrap .gc-search-symbol svg{animation:none!important;transition:none!important;transform:none!important;filter:none!important}
@@ -13642,7 +13659,7 @@ html[data-gc-device="laptop"] body #app .page [data-gc-mini-layout] > .total-are
 @media(max-width:650px){#gcGlobalSearchWrap .gc-search-symbol{width:15px;height:15px}#gcGlobalSearchWrap .gc-search-symbol svg{width:15px;height:15px}}
 </style>
 
-<style id="gc-v87-transaction-modal-payment-menu-monthly-performance-fix">
+<style id="gc-v87-transaction-modal-payment-menu-monthly-performance-fix-instance-2">
 /* New Transaction: keep the close control in the heading and place Cancel/Save
    after the fields. Older global card rules positioned form actions over it. */
 html body #modal:not(.hidden) > .panel {
@@ -14178,7 +14195,7 @@ html body #app #page-pupils #pupilRows .gc-table-shell .tablewrap > table[data-g
   let periodIncome,periodExpenses;
   if(hasConsolidatedSource){
    periodIncome=sumType(movementRows,'income');
-   periodExpenses=sumType(movementRows,'expense')+shopCogs+shopLosses;
+   periodExpenses=sumType(movementRows,'expense');
   }else{
    const linkedRentIds=new Set(rentRange.map(r=>String(r.transaction_id||'')).filter(Boolean));
    periodIncome=total(reportData.filter(t=>!linkedRentIds.has(String(t.id))),'Income')+rentRange.filter(r=>!r.transaction_id).reduce((a,r)=>a+Number(r.amount||0),0)+tests.reduce((a,r)=>a+Number(r.amount||0),0)+shopSalesRange.reduce((a,r)=>a+Number(r.amount_paid||0),0);
@@ -14290,7 +14307,7 @@ html body #app #page-pupils #pupilRows .gc-table-shell .tablewrap > table[data-g
  };
 })();
 </script>
-<style id="gc-v99-all-laptop-table-vertical-scroll">
+<style id="gc-v99-all-laptop-table-vertical-scroll-instance-2">
 /* V99: every long register table gets its own vertical scroll area on laptops.
    This intentionally overrides older laptop rules that set overflow-y:visible. */
 html[data-gc-device="laptop"] body #app .page:not(.hidden) .tablewrap,
@@ -15669,7 +15686,7 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
 
 
 
-<style id="gc-v152-pupil-requirement-payments">
+<style id="gc-v154-working-capital-integration">
 #newPupilRequirementsWrap .gc-requirement-help{margin:0 0 10px;color:#52657a;font-size:13px;line-height:1.45}
 #newPupilRequirementsWrap .formgrid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px!important}
 #newPupilRequirementsWrap .gc-requirement-option{min-width:0;padding:10px;border:1px solid #d8e1ec;border-radius:9px;background:#fff;display:flex;flex-direction:column;gap:8px}
@@ -15681,5 +15698,197 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
 @media(max-width:1100px){#newPupilRequirementsWrap .formgrid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 @media(max-width:650px){#newPupilRequirementsWrap .formgrid{grid-template-columns:minmax(0,1fr)!important;gap:8px!important}#newPupilRequirementsWrap .gc-requirement-option{padding:9px}}
 </style>
+<script id="gc-v154-working-capital-engine">
+(function(){
+ 'use strict';
+ const validDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||'').slice(0,10));
+ const dateOf=v=>{const d=String(v||'').slice(0,10);return validDate(d)?d:''};
+ const todayKey=()=>typeof today==='string'&&validDate(today)?today:new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+ const round2=v=>Math.round((Number(v||0)+Number.EPSILON)*100)/100;
+ const arr=v=>Array.isArray(v)?v:[];
+ const moneyNum=v=>{const n=Number(v||0);return Number.isFinite(n)&&n>0?n:0};
+ const cleanName=v=>String(v||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,' ');
+ function plusDays(d,n){const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)}
+ function plusMonthsClampedLocal(iso,n){const [y,m,d]=iso.split('-').map(Number),target=m-1+n,ty=y+Math.floor(target/12),tm=((target%12)+12)%12,last=new Date(Date.UTC(ty,tm+1,0)).getUTCDate();return `${ty}-${String(tm+1).padStart(2,'0')}-${String(Math.min(d,last)).padStart(2,'0')}`}
+ function addMovement(out,date,bucket,delta,area,description,totals){
+  const d=dateOf(date),v=round2(delta);if(!d||d>todayKey()||Math.abs(v)<0.005)return;
+  if(bucket==='asset')totals.assets[area]=(totals.assets[area]||0)+v;else totals.liabilities[area]=(totals.liabilities[area]||0)+v;
+  const type=bucket==='asset'?(v>0?'Income':'Expense'):(v>0?'Expense':'Income');
+  out.push({date:d,type,amount:Math.abs(v),area:'Working Capital · '+area,description,workingCapitalAdjustment:true,workingCapitalBucket:bucket,workingCapitalDelta:v});
+ }
+ function appendAccruingBalance(out,bucket,area,issueDate,principal,terms,payments,description,totals){
+  const issue=dateOf(issueDate),original=round2(principal);if(!issue||issue>todayKey()||original<=0)return 0;
+  const rows=arr(payments).filter(p=>validDate(p.payment_date)&&dateOf(p.payment_date)<=todayKey()&&moneyNum(p.amount)>0).slice().sort((a,b)=>dateOf(a.payment_date).localeCompare(dateOf(b.payment_date))||String(a.id||'').localeCompare(String(b.id||'')));
+  const before=rows.filter(p=>dateOf(p.payment_date)<issue).reduce((s,p)=>s+moneyNum(p.amount),0);
+  let principalValue=Math.max(0,original-before),interestValue=0,last=round2(principalValue);
+  if(last>0)addMovement(out,issue,bucket,last,area,description+' · invoice recognised',totals);
+  const rate=Number(terms?.daily_rate_percent??terms?.dailyRatePercent??0),days=Math.max(0,Math.min(3650,Math.floor(Number(terms?.accrual_days??terms?.accrualDays??0))));
+  const startRaw=dateOf(terms?.accrual_start_date??terms?.accrualStartDate),method=(terms?.accrual_method??terms?.accrualMethod)==='compound'?'compound':'simple';
+  let i=0;while(i<rows.length&&dateOf(rows[i].payment_date)<issue)i++;
+  const current=()=>round2(principalValue+interestValue);
+  const applyPayment=p=>{const old=current();let left=moneyNum(p.amount);const toInterest=Math.min(interestValue,left);interestValue=Math.max(0,interestValue-toInterest);left=Math.max(0,left-toInterest);const toPrincipal=Math.min(principalValue,left);principalValue=Math.max(0,principalValue-toPrincipal);const next=current();if(next<old)addMovement(out,p.payment_date,bucket,next-old,area,description+' · payment reduced balance',totals);};
+  if(rate>0&&Number.isFinite(rate)&&rate<=100&&days>0&&startRaw){
+   const start=startRaw<issue?issue:startRaw,lastDay=plusDays(start,days-1);
+   while(i<rows.length&&dateOf(rows[i].payment_date)<start){applyPayment(rows[i]);i++}
+   for(let day=start;day<=lastDay&&day<=todayKey();day=plusDays(day,1)){
+    const old=current(),base=method==='compound'?principalValue+interestValue:principalValue;
+    interestValue+=Math.max(0,base*rate/100);const next=current();if(next>old)addMovement(out,day,bucket,next-old,area,description+' · daily increase',totals);
+    while(i<rows.length&&dateOf(rows[i].payment_date)<=day){applyPayment(rows[i]);i++}
+   }
+  }
+  while(i<rows.length){applyPayment(rows[i]);i++}
+  return current();
+ }
+ function appendSimpleBalance(out,bucket,area,issueDate,amount,payments,description,totals){
+  const issue=dateOf(issueDate),original=round2(amount);if(!issue||issue>todayKey()||original<=0)return 0;
+  const rows=arr(payments).filter(p=>validDate(p.payment_date)&&dateOf(p.payment_date)<=todayKey()&&moneyNum(p.amount)>0).slice().sort((a,b)=>dateOf(a.payment_date).localeCompare(dateOf(b.payment_date))||String(a.id||'').localeCompare(String(b.id||'')));
+  const prepaid=rows.filter(p=>dateOf(p.payment_date)<issue).reduce((s,p)=>s+moneyNum(p.amount),0);
+  let balance=Math.max(0,original-prepaid);if(balance>0)addMovement(out,issue,bucket,balance,area,description+' · balance recognised',totals);
+  rows.filter(p=>dateOf(p.payment_date)>=issue).forEach(p=>{const applied=Math.min(balance,moneyNum(p.amount));if(applied>0){balance=round2(balance-applied);addMovement(out,p.payment_date,bucket,-applied,area,description+' · payment reduced balance',totals)}});
+  return balance;
+ }
+ function schoolPaymentsFor(p){
+  const name=cleanName(p.full_name);if(!name)return[];
+  const matched=arr(transactions).filter(t=>{const text=cleanName([t.description,t.category,t.notes].join(' '));return String(t.type||'').toLowerCase()==='income'&&['school','school fees'].includes(cleanName(t.area))&&name&&(' '+text+' ').includes(' '+name+' ')&&/fee|fees|tuition/i.test(text)}).filter(t=>validDate(t.date)).slice().sort((a,b)=>dateOf(a.date).localeCompare(dateOf(b.date)));
+  const out=matched.map(t=>({payment_date:dateOf(t.date),amount:moneyNum(t.amount)})).filter(x=>x.amount>0);const covered=out.reduce((sum,x)=>sum+x.amount,0);const remaining=Math.max(0,round2(moneyNum(p.amount_paid)-covered));
+  if(remaining>0){const fallback=dateOf(p.updated_at)||dateOf(p.created_at)||todayKey();out.push({payment_date:fallback,amount:remaining,undatedResidual:true})}
+  return out;
+ }
+ function rentDueDate(start,dueDay){const parts=start.split('-').map(Number);let y=parts[0],m=parts[1],day=parts[2];if(dueDay<day){m++;if(m>12){m=1;y++}}const last=new Date(y,m,0).getDate();return `${y}-${String(m).padStart(2,'0')}-${String(Math.min(dueDay,last)).padStart(2,'0')}`}
+ function buildMovements(){
+  const out=[],totals={assets:{'Trade Receivables':0,'School Fees':0,'Rental Arrears':0,'Shop Credit':0},liabilities:{'Trade Payables':0,'Supplier Opening Balances':0,'Approved Payroll':0}};
+  const recs=arr(window.gcTradeReceivables),recPays=arr(window.gcTradeReceivablePayments);
+  if(window.gcTradeReceivablesLoaded){recs.forEach(r=>appendAccruingBalance(out,'asset','Trade Receivables',r.invoice_date,r.amount,r,recPays.filter(p=>String(p.receivable_id)===String(r.id)),'Trade receivable '+(r.invoice_number||r.customer_name||''),totals));}
+  // Tuition receivables: existing pupil amount_paid remains tuition-only; linked fee transactions
+  // reduce the receivable, while unlinked residuals are dated to the pupil record's last update.
+  arr(pupils).forEach(p=>{
+   const grade=arr(gradeFees).find(f=>cleanName(f.grade_name)===cleanName(p.class_name)),fee=moneyNum(grade?.fee_amount);if(!fee)return;
+   const issue=dateOf(p.enrollment_date)||dateOf(p.created_at)||todayKey();
+   appendSimpleBalance(out,'asset','School Fees',issue,fee,schoolPaymentsFor(p),'Tuition arrears · '+(p.full_name||'Pupil'),totals);
+  });
+  // Rent is accrued when each scheduled period falls due. Prepayments reduce the due
+  // balance on the due date; later receipts release the outstanding receivable.
+  arr(tenants).forEach(t=>{
+   const rent=moneyNum(t.monthly_rent),start=dateOf(t.rent_start_date);if(!rent||!start||start>todayKey())return;
+   const dueDay=Math.min(31,Math.max(1,Number(t.due_day||start.slice(-2)||1)));let n=0;
+   while(n<1200){const period=plusMonthsClampedLocal(start,n);if(period>todayKey())break;const dueDate=rentDueDate(period,dueDay);if(dueDate<=todayKey()){
+    const payments=arr(rentPayments).filter(p=>String(p.rental_unit_id)===String(t.id)&&String(p.period_start)===period).map(p=>({payment_date:p.payment_date||p.created_at,amount:p.amount}));
+    appendSimpleBalance(out,'asset','Rental Arrears',dueDate,rent,payments,'Rental arrears · '+(t.tenant_name||t.building||'Rental unit'),totals);
+   }n++;
+  }});
+  // Completed shop-credit invoices. Initial deposits are distinct from later linked instalments.
+  const shopSales=arr(typeof gcShopSales!=='undefined'?gcShopSales:[]),shopPays=arr(typeof gcShopCustomerPayments!=='undefined'?gcShopCustomerPayments:[]);
+  shopSales.filter(s=>String(s.status||'').toUpperCase()==='COMPLETED'&&String(s.payment_method||'').toLowerCase()==='credit').forEach(s=>{
+   const saleDate=dateOf(s.sale_date)||dateOf(s.created_at);if(!saleDate)return;const related=shopPays.filter(p=>String(p.sale_id)===String(s.id));const linked=related.reduce((sum,p)=>sum+moneyNum(p.amount),0);const initialPaid=Math.max(0,moneyNum(s.amount_paid)-linked);const outstandingAtSale=Math.max(0,moneyNum(s.total)-initialPaid);
+   appendSimpleBalance(out,'asset','Shop Credit',saleDate,outstandingAtSale,related.map(p=>({payment_date:p.payment_date||p.created_at,amount:p.amount})),'Shop credit · '+(s.receipt_number||s.customer_name||s.id),totals);
+  });
+  // Supplier invoices (including agreed daily increases) are incurred obligations;
+  // payment outflows reduce the liability and are already represented in the cash ledger.
+  arr(payables).forEach(p=>{
+   const issue=dateOf(p.invoice_date)||dateOf(p.created_at)||dateOf(p.due_date);if(!issue)return;
+   let terms={...p};try{if(typeof gcReadInvoiceMetadata==='function')terms={...gcReadInvoiceMetadata(p),...p}}catch(_){}
+   appendAccruingBalance(out,'liability','Trade Payables',issue,p.amount,terms,arr(payablePayments).filter(x=>String(x.payable_id)===String(p.id)),'Supplier payable · '+(p.invoice_number||p.id),totals);
+  });
+  // Supplier opening balances are opening liabilities, not cash payments.
+  const rawDates=[...arr(transactions).map(t=>dateOf(t.date)),...arr(payables).map(p=>dateOf(p.invoice_date||p.created_at)),...arr(pupils).map(p=>dateOf(p.enrollment_date||p.created_at))].filter(Boolean).sort();
+  const baseline=rawDates[0]||todayKey();
+  arr(suppliers).forEach(s=>{const amount=moneyNum(s.opening_balance);if(amount>0)addMovement(out,dateOf(s.created_at)||dateOf(s.opening_balance_date)||baseline,'liability',amount,'Supplier Opening Balances','Supplier opening balance · '+(s.name||s.id),totals)});
+  // Approved payroll is an incurred liability on the pay-period date. Paid payroll
+  // releases it on the actual payment date; the cash expense remains in the ledger.
+  arr(payrollRecords).forEach(r=>{
+   const status=String(r.payment_status||'').trim().toLowerCase();if(!['approved','paid'].includes(status))return;
+   const issue=dateOf(r.pay_period);const amount=moneyNum(r.net_pay);if(!issue||amount<=0)return;
+   addMovement(out,issue,'liability',amount,'Approved Payroll','Approved payroll accrued · '+(r.worker_name||r.worker_id||'Worker'),totals);
+   if(status==='paid')addMovement(out,dateOf(r.payment_date)||issue,'liability',-amount,'Approved Payroll','Payroll liability released on payment',totals);
+  });
+  // Shop cost of goods sold and recorded stock losses were in detailed reports but
+  // not in dashboard totals. Add them once here, suppressing any matching ledger entry.
+  const tx=arr(transactions),used=new Set();
+  const mirror=(date,amount)=>{const target=Math.round(moneyNum(amount)*100),d=dateOf(date);const i=tx.findIndex((t,index)=>!used.has(index)&&String(t.type||'').toLowerCase()==='expense'&&dateOf(t.date)===d&&Math.round(moneyNum(t.amount)*100)===target&&/(shop|grocery|saloon|tuck)/.test(cleanName(t.area)));if(i>=0){used.add(i);return true}return false};
+  const completedSales=shopSales.filter(s=>String(s.status||'').toUpperCase()==='COMPLETED');
+  const saleItems=arr(typeof gcShopSaleItems!=='undefined'?gcShopSaleItems:[]);
+  completedSales.forEach(s=>{const cost=round2(saleItems.filter(i=>String(i.sale_id)===String(s.id)).reduce((sum,i)=>sum+moneyNum(i.quantity)*moneyNum(i.unit_cost),0));if(cost>0&&!mirror(s.sale_date,cost))out.push({date:dateOf(s.sale_date)||dateOf(s.created_at),type:'Expense',amount:cost,area:'Shops · Cost of goods sold',description:'Shop cost of goods sold · '+(s.receipt_number||s.id),workingCapitalAdjustment:false,shopCostAdjustment:true})});
+  arr(typeof gcMovements!=='undefined'?gcMovements:[]).filter(m=>['EXPENSE','DAMAGE','EXPIRED'].includes(String(m.movement_type||'').toUpperCase())).forEach(m=>{const amount=moneyNum(m.amount),d=dateOf(m.movement_date);if(amount<=0||!d||m.transaction_id||mirror(d,amount))return;out.push({date:d,type:'Expense',amount,area:'Shops · Stock loss / expense',description:'Shop stock loss / expense · '+(m.product_name||m.reference||m.movement_type),workingCapitalAdjustment:false,shopCostAdjustment:true})});
+  // Petty-cash book expenses are not transactions in this version of the schema.
+  // Only actual Expense rows affect company negatives; opening funds, top-ups and
+  // adjustments are movements within the cash book, not additional income.
+  const pettyRows=arr(window.gcPettyCashRows),pettyTxUsed=new Set();
+  const areaAliases=value=>{const k=cleanName(value);if(k==='rentals'||k==='rent')return ['rent','rentals'];if(['tuck shop','saloon','grocery','shop','shops'].includes(k))return ['shop','shops','tuck shop','saloon','grocery'];if(k==='school')return ['school'];return [k]};
+  pettyRows.filter(r=>String(r.entry_type||'').trim().toLowerCase()==='expense').forEach(r=>{
+   const amount=moneyNum(r.amount),d=dateOf(r.entry_date);if(amount<=0||!d||r.transaction_id)return;
+   const aliases=new Set(areaAliases(r.business_area));const desc=cleanName(r.description),ref=cleanName(r.reference);
+   const duplicate=tx.findIndex((t,i)=>!used.has(i)&&!pettyTxUsed.has(i)&&String(t.type||'').toLowerCase()==='expense'&&dateOf(t.date)===d&&Math.round(moneyNum(t.amount)*100)===Math.round(amount*100)&&aliases.has(cleanName(t.area))&&(desc&&cleanName([t.description,t.category,t.notes].join(' ')).includes(desc)||ref&&cleanName([t.description,t.category,t.notes].join(' ')).includes(ref)));
+   if(duplicate>=0){used.add(duplicate);pettyTxUsed.add(duplicate);return}
+   out.push({date:d,type:'Expense',amount,area:'Petty cash · '+(r.business_area||'Other'),description:'Petty cash expense · '+(r.description||r.reference||''),workingCapitalAdjustment:false,pettyCashExpense:true});
+  });
+  // Requirement amounts are explicit receipts distinct from tuition. The current pupil
+  // schema has no per-requirement receipt date/channel, so use the pupil record update date
+  // (then creation date, then today) and never add them to account-channel balances.
+  arr(pupils).forEach(p=>{const paid=typeof gcPupilRequirementPayments==='function'?gcPupilRequirementFeesFromRow(p)+gcPupilFormFeeFromRow(p):0;if(paid>0){const d=dateOf(p.updated_at)||dateOf(p.created_at)||dateOf(p.enrollment_date)||todayKey(),name=cleanName(p.full_name);const posted=tx.filter(t=>String(t.type||'').toLowerCase()==='income'&&['school','school requirements','requirements'].includes(cleanName(t.area))&&dateOf(t.date)===d&&name&&cleanName([t.description,t.category,t.notes].join(' ')).includes(name)&&/(requirement|uniform|form|paper|tissue|soap|admission)/.test(cleanName([t.description,t.category,t.notes].join(' ')))).reduce((sum,t)=>sum+moneyNum(t.amount),0);const residual=Math.max(0,round2(paid-posted));if(residual>0)out.push({date:d,type:'Income',amount:residual,area:'School Requirements',description:'Newcomer requirement payments · '+(p.full_name||'Pupil'),requirementReceiptWithoutChannel:true})}});
+  window.gcWorkingCapitalCurrent={assets:{...totals.assets},liabilities:{...totals.liabilities},tradeReceivablesLoaded:!!window.gcTradeReceivablesLoaded};
+  window.gcWorkingCapitalBuildError='';
+  return out.filter(r=>validDate(r.date)&&dateOf(r.date)<=todayKey()&&Number(r.amount)>0&&['income','expense'].includes(String(r.type||'').toLowerCase()));
+ }
+ window.gcBuildWorkingCapitalMovements=buildMovements;
+ function currentSnapshot(){
+  const now=todayKey(),snap={tradeReceivables:null,schoolFees:0,rentArrears:0,shopCredit:0,tradePayables:0,supplierOpening:0,approvedPayroll:0,staffAdvances:null,inventoryValue:null,pettyCashBalance:null,fixedAssetsGross:null,receivables:0,assets:0,recoverableAssets:0,totalRecordedAssets:0,liabilities:0,netTrackedPosition:0};
+  if(window.gcTradeReceivablesLoaded){snap.tradeReceivables=arr(window.gcTradeReceivables).reduce((sum,r)=>sum+accruedCurrent(r,arr(window.gcTradeReceivablePayments).filter(p=>String(p.receivable_id)===String(r.id)),now),0)}
+  snap.schoolFees=arr(pupils).reduce((sum,p)=>{const f=arr(gradeFees).find(x=>cleanName(x.grade_name)===cleanName(p.class_name));return sum+Math.max(0,moneyNum(f?.fee_amount)-moneyNum(p.amount_paid))},0);
+  snap.rentArrears=arr(tenants).reduce((sum,t)=>{if(typeof rentalPeriods!=='function')return sum;return sum+rentalPeriods(t).filter(p=>p.dueDate<=now&&p.balance>0).reduce((v,p)=>v+p.balance,0)},0);
+  snap.shopCredit=arr(typeof gcShopSales!=='undefined'?gcShopSales:[]).filter(s=>String(s.status||'').toUpperCase()==='COMPLETED'&&String(s.payment_method||'').toLowerCase()==='credit').reduce((sum,s)=>sum+Math.max(0,moneyNum(s.total)-moneyNum(s.amount_paid)),0);
+  snap.tradePayables=arr(payables).reduce((sum,p)=>{let v=moneyNum(p.amount)-arr(payablePayments).filter(x=>String(x.payable_id)===String(p.id)&&validDate(x.payment_date)&&dateOf(x.payment_date)<=now).reduce((a,x)=>a+moneyNum(x.amount),0);if(typeof window.gcPayableAccruedBreakdown==='function'){try{v=window.gcPayableAccruedBreakdown(p,now).total}catch(_){}}return sum+Math.max(0,v)},0);
+  snap.supplierOpening=arr(suppliers).reduce((sum,s)=>sum+moneyNum(s.opening_balance),0);
+  snap.approvedPayroll=arr(payrollRecords).filter(r=>['approved','paid'].includes(String(r.payment_status||'').trim().toLowerCase())&&String(r.payment_status||'').trim().toLowerCase()!=='paid').reduce((sum,r)=>sum+moneyNum(r.net_pay),0);
+  if(window.gcPayrollAdvancesLoaded)snap.staffAdvances=arr(window.gcPayrollAdvances).reduce((sum,r)=>sum+Math.max(0,moneyNum(r.amount)-moneyNum(r.amount_repaid)),0);
+  snap.receivables=(snap.tradeReceivables||0)+snap.schoolFees+snap.rentArrears+snap.shopCredit;
+  if(Array.isArray(typeof gcProducts!=='undefined'?gcProducts:null))snap.inventoryValue=arr(gcProducts).reduce((sum,r)=>sum+Math.max(0,Number(r.quantity||0))*moneyNum(r.unit_cost),0);
+  if(window.gcPettyCashLoaded)snap.pettyCashBalance=arr(window.gcPettyCashRows).reduce((sum,r)=>sum+(String(r.entry_type||'').trim().toLowerCase()==='expense'?-1:1)*moneyNum(r.amount),0);
+  if(window.gcFixedAssetRowsLoaded)snap.fixedAssetsGross=arr(window.gcFixedAssetRows).reduce((sum,r)=>sum+moneyNum(r.purchase_cost)*Math.max(0,Number(r.quantity||0)),0);
+  snap.assets=snap.receivables+(snap.staffAdvances||0)+(snap.inventoryValue||0)+(snap.pettyCashBalance||0);
+  snap.recoverableAssets=snap.assets;
+  snap.totalRecordedAssets=snap.assets+(snap.fixedAssetsGross||0);
+  snap.liabilities=snap.tradePayables+snap.supplierOpening+snap.approvedPayroll;
+  snap.netTrackedPosition=snap.totalRecordedAssets-snap.liabilities;
+  return snap;
+ }
+ function accruedCurrent(r,payments,asOf){
+  let principal=Math.max(0,round2(r.amount)),interest=0;const rows=arr(payments).filter(x=>validDate(x.payment_date)&&dateOf(x.payment_date)<=asOf&&moneyNum(x.amount)>0).slice().sort((a,b)=>dateOf(a.payment_date).localeCompare(dateOf(b.payment_date)));
+  const rate=Number(r.daily_rate_percent||0),days=Math.max(0,Math.min(3650,Math.floor(Number(r.accrual_days||0)))),start=dateOf(r.accrual_start_date),method=r.accrual_method==='compound'?'compound':'simple';let i=0;
+  const pay=p=>{let left=moneyNum(p.amount),x=Math.min(interest,left);interest-=x;left-=x;x=Math.min(principal,left);principal-=x};
+  while(i<rows.length&&(!start||dateOf(rows[i].payment_date)<start)){pay(rows[i]);i++}
+  if(rate>0&&Number.isFinite(rate)&&rate<=100&&days>0&&start&&asOf>=start){const last=plusDays(start,days-1);for(let day=start;day<=asOf&&day<=last;day=plusDays(day,1)){const base=method==='compound'?principal+interest:principal;interest+=Math.max(0,base*rate/100);while(i<rows.length&&dateOf(rows[i].payment_date)<=day){pay(rows[i]);i++}}}
+  while(i<rows.length)pay(rows[i]);return round2(principal+interest);
+ }
+ window.gcGetWorkingCapitalSnapshot=currentSnapshot;
+ function addDashboardDetails(){
+  const page=document.getElementById('page-dashboard');if(!page)return;
+  const extra=page.querySelector('.gc-dashboard-extra');
+  if(extra&&!document.getElementById('gcDashTradeReceivables')){
+   const card=document.createElement('div');card.className='card';card.innerHTML='<div class="statlabel">OUTSTANDING TRADE RECEIVABLES</div><div class="statvalue" id="gcDashTradeReceivables">—</div><div class="small muted">Unpaid customer invoices and accrued increases · not cash</div>';extra.appendChild(card);
+  }
+  if(!document.getElementById('gcWorkingCapitalPanel')){
+   const panel=document.createElement('section');panel.className='gc-report-tools';panel.id='gcWorkingCapitalPanel';panel.innerHTML='<h3>WORKING CAPITAL &amp; RECORDED ASSETS</h3><p class="hint">Receivables, recoverable staff advances, inventory and petty cash are shown as assets. Supplier and approved payroll balances are obligations. Fixed assets are shown at gross recorded purchase cost (before depreciation). None of these non-cash amounts changes Bank, Cash, Airtel Money or MTN MoMo balances.</p><div class="gc-working-capital-grid"><div><b>RECEIVABLES &amp; CURRENT ASSETS</b><span id="gcWcTrade">Trade receivables: —</span><span id="gcWcSchool">School fees: —</span><span id="gcWcRent">Rental arrears: —</span><span id="gcWcShop">Shop credit: —</span><span id="gcWcAdvances">Staff advances recoverable: —</span><span id="gcWcInventory">Shop inventory at recorded cost: —</span><span id="gcWcPetty">Petty cash book balance: —</span><strong id="gcWcAssets">Total tracked current assets: —</strong><span id="gcWcFixed">Fixed assets gross cost: —</span><strong id="gcWcTotalAssets">Total recorded assets: —</strong></div><div><b>OUTSTANDING OBLIGATIONS</b><span id="gcWcPayables">Trade payables: —</span><span id="gcWcOpening">Supplier opening balances: —</span><span id="gcWcPayroll">Approved payroll: —</span><strong id="gcWcLiabilities">Total obligations: —</strong><strong id="gcWcNet">Tracked assets less obligations: —</strong></div></div><p class="hint" id="gcWcOtherAssets">Tracked assets exclude bank and other account balances to avoid mixing cash availability with non-cash assets. Fixed assets are gross historical costs, not a depreciated valuation. Requirement payments remain separate from tuition and use pupil update/creation date because individual receipt dates and channels are not stored. Teacher NAPSA return entries have no paid/unpaid status or remittance date, so they are excluded from automatic totals until settlement is recorded.</p>';const summary=page.querySelector('.gc-dashboard-financial-summary');if(summary)summary.insertAdjacentElement('afterend',panel);else page.appendChild(panel);
+  }
+ }
+ function moneyText(v){return typeof money==='function'?money(v):'K'+round2(v).toFixed(2)}
+ function renderDetails(){
+  if(typeof userRole!=='undefined'&&userRole!=='administrator')return;
+  addDashboardDetails();const s=currentSnapshot(),set=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v};
+  set('gcDashTradeReceivables',s.tradeReceivables===null?'Not loaded':moneyText(s.tradeReceivables));
+  set('gcWcTrade','Trade receivables: '+(s.tradeReceivables===null?'not loaded':moneyText(s.tradeReceivables)));
+  set('gcWcSchool','School fees: '+moneyText(s.schoolFees));set('gcWcRent','Rental arrears: '+moneyText(s.rentArrears));set('gcWcShop','Shop credit: '+moneyText(s.shopCredit));set('gcWcAdvances','Staff advances recoverable: '+(s.staffAdvances===null?'not loaded':moneyText(s.staffAdvances)));set('gcWcInventory','Shop inventory at cost: '+(s.inventoryValue===null?'not loaded':moneyText(s.inventoryValue)));set('gcWcPetty','Petty cash book balance: '+(s.pettyCashBalance===null?'not loaded':moneyText(s.pettyCashBalance)));set('gcWcAssets','Total tracked current assets: '+moneyText(s.assets));set('gcWcFixed','Fixed assets gross cost: '+(s.fixedAssetsGross===null?'not loaded':moneyText(s.fixedAssetsGross)));set('gcWcTotalAssets','Total recorded assets: '+moneyText(s.totalRecordedAssets));
+  set('gcWcPayables','Trade payables: '+moneyText(s.tradePayables));set('gcWcOpening','Supplier opening balances: '+moneyText(s.supplierOpening));set('gcWcPayroll','Approved payroll: '+moneyText(s.approvedPayroll));set('gcWcLiabilities','Total obligations: '+moneyText(s.liabilities));set('gcWcNet','Tracked assets less obligations: '+moneyText(s.netTrackedPosition));
+ }
+ const prevRefresh=window.gcRefreshDashboardFinancials;
+ if(typeof prevRefresh==='function'&&!prevRefresh.__gcWorkingCapitalWrapped){const wrapped=function(...args){const result=prevRefresh.apply(this,args);try{renderDetails()}catch(e){console.warn('Working-capital summary could not refresh:',e)}return result};wrapped.__gcWorkingCapitalWrapped=true;window.gcRefreshDashboardFinancials=wrapped}
+ async function loadWorkingCapitalSidecars(){if(!sb||!user?.id||userRole!=='administrator')return;const safe=async(table,order)=>{try{const q=sb.from(table).select('*').eq('user_id',user.id);const result=order?await q.order(order,{ascending:true}):await q;if(result.error)return {ok:false,rows:[]};return {ok:true,rows:result.data||[]}}catch(_){return {ok:false,rows:[]}}};const [petty,advances,assets]=await Promise.all([safe('gc_petty_cash','entry_date'),safe('gc_payroll_advances','advance_date'),safe('gc_fixed_assets','purchase_date')]);window.gcPettyCashRows=petty.rows;window.gcPettyCashLoaded=petty.ok;window.gcPayrollAdvances=advances.rows;window.gcPayrollAdvancesLoaded=advances.ok;if(typeof gcFixedAssetRows!=='undefined'){gcFixedAssetRows=assets.rows;gcFixedAssetRowsLoaded=assets.ok;window.gcFixedAssetRows=gcFixedAssetRows;window.gcFixedAssetRowsLoaded=assets.ok}window.dispatchEvent(new Event('gcWorkingCapitalSourcesUpdated'))}
+ const oldLoad=window.loadRecords;if(typeof oldLoad==='function'&&!oldLoad.__gcWorkingCapitalWrapped){const wrapped=async function(...args){const result=await oldLoad.apply(this,args);try{await loadWorkingCapitalSidecars();window.gcBuildWorkingCapitalMovements();renderDetails()}catch(e){console.warn('Working-capital refresh issue:',e)}return result};wrapped.__gcWorkingCapitalWrapped=true;window.loadRecords=wrapped;}
+ const oldRun=window.gcRunAccurateReportV98;if(typeof oldRun==='function'&&!oldRun.__gcWorkingCapitalWrapped){const wrapped=function(...args){const result=oldRun.apply(this,args);setTimeout(()=>{try{renderDetails()}catch(_){ }},0);return result};wrapped.__gcWorkingCapitalWrapped=true;window.gcRunAccurateReportV98=wrapped;window.runReport=wrapped;}
+ window.addEventListener('gcCompanyMovementsUpdated',()=>{setTimeout(renderDetails,0)});
+ window.addEventListener('gcWorkingCapitalSourcesUpdated',()=>{setTimeout(()=>{try{window.gcRefreshDashboardFinancials?.();renderDetails()}catch(_){ }},0)});
+ document.addEventListener('DOMContentLoaded',()=>{try{window.gcBuildWorkingCapitalMovements();renderDetails()}catch(_){}});
+ setTimeout(()=>{try{window.gcBuildWorkingCapitalMovements();renderDetails()}catch(_){ }},0);
+})();
+</script>
 </body>
 </html>
