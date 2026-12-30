@@ -464,4 +464,50 @@ assert.ok(accurateShopCostReportScript.includes('window.gcShopCogsLedgerMatchesT
 assert.ok(accurateShopCostReportScript.includes('window.gcShopStockLossMatchesTransaction(movement,product,tx)'),
   'Accurate report fallback uses product-specific stock-loss matching');
 
+const rentMirrorStart = html.indexOf('function gcRentalPaymentMatchesTransaction(');
+const rentMirrorEnd = html.indexOf('\n window.gcRentalPaymentMatchesTransaction', rentMirrorStart);
+assert.ok(rentMirrorStart >= 0 && rentMirrorEnd > rentMirrorStart, 'Tenant- and period-specific rent mirror matcher exists');
+const rentMirrorSource = html.slice(rentMirrorStart, rentMirrorEnd) + '\nthis.matchRentLedger = gcRentalPaymentMatchesTransaction;';
+const rentMirrorSandbox = {};
+vm.runInNewContext(rentMirrorSource, rentMirrorSandbox, { filename: 'rent-payment-ledger-mirror.js' });
+
+const rentPayment = {
+  id: 1301, rental_unit_id: 130, period_start: '2026-12-01',
+  payment_date: '2026-12-10', amount: 500, method: 'Cash'
+};
+const tenant = { id: 130, tenant_name: 'Ada Tenant', building: 'Block A' };
+const matchingRentTransaction = {
+  id: 'tx-rent-1301', date: '2026-12-10', type: 'Income',
+  area: 'Rent', category: 'Rent received',
+  description: 'Rent — Ada Tenant (Block A) — period 2026-12-01',
+  amount: 500, method: 'Cash'
+};
+assert.equal(rentMirrorSandbox.matchRentLedger(rentPayment, tenant, matchingRentTransaction), true,
+  'A rent payment matches the tenant, building, rental period, date, amount and channel');
+assert.equal(rentMirrorSandbox.matchRentLedger(rentPayment, tenant, {
+  ...matchingRentTransaction,
+  description: 'Rent — Brian Tenant (Block B) — period 2026-12-01'
+}), false,
+  'An unrelated rent transaction with the same date and amount cannot hide another tenant receipt');
+assert.equal(rentMirrorSandbox.matchRentLedger(rentPayment, tenant, {
+  ...matchingRentTransaction,
+  description: 'Rent — Ada Tenant (Block A) — period 2026-11-01'
+}), false,
+  'A receipt for a different rental period is not treated as the same rent payment');
+assert.equal(rentMirrorSandbox.matchRentLedger(rentPayment, tenant, {
+  ...matchingRentTransaction, method: 'Bank'
+}), false,
+  'A rent payment on a different channel is not treated as the same transaction');
+assert.equal(rentMirrorSandbox.matchRentLedger({...rentPayment, transaction_id: 'tx-rent-1301'}, null, matchingRentTransaction), true,
+  'An explicit rent transaction_id is authoritative even when the tenant row is unavailable');
+assert.equal(rentMirrorSandbox.matchRentLedger({...rentPayment, period_start: null}, tenant, matchingRentTransaction), false,
+  'A legacy rent row without a period cannot be hidden by a generic date-and-amount match');
+
+const rentDashboardScript = allInlineScripts.find(code => code.includes('function dashboardMovements()')) || '';
+const rentChannelScript = allInlineScripts.find(code => code.includes('function gcRecordedBalance(channel,sinceDate,throughDate)')) || '';
+assert.ok(rentDashboardScript.includes('window.gcRentalPaymentMatchesTransaction(payment,tenant,tx)'),
+  'Company movements use tenant- and period-specific rent matching');
+assert.ok(rentChannelScript.includes('window.gcRentalPaymentMatchesTransaction(payment,tenant,tx)'),
+  'Money-channel balances use tenant- and period-specific rent matching');
+
 console.log('Working-capital snapshot calculation tests passed.');
