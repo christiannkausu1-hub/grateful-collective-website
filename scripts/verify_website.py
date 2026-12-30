@@ -30,9 +30,7 @@ SERVICE_WORKER_ASSETS_RE = re.compile(
     r"""\b(?:const|let|var)\s+GC_ASSETS\s*=\s*\[(?P<body>[\s\S]*?)\]""",
     re.IGNORECASE,
 )
-JS_STRING_RE = re.compile(
-    r'''(?:'(?:\\\\.|[^'\\\\])*'|"(?:\\\\.|[^"\\\\])*")'''
-)
+JS_STRING_RE = re.compile(r"""(['"])(?P<value>[^'"\\\\]*)\\1""")
 
 
 DOM_ID_DEFINITION_PATTERNS = (
@@ -217,10 +215,7 @@ def service_worker_asset_references(source: str) -> list[str]:
 
     references: list[str] = []
     for item in JS_STRING_RE.finditer(match.group("body")):
-        literal = item.group(0)
-        value = literal[1:-1]
-        value = re.sub(r"\\\\([\\\\'\"])", r"\1", value)
-        references.append(value)
+        references.append(item.group("value"))
     return references
 
 
