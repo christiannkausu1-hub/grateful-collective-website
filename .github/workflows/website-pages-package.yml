@@ -8,12 +8,10 @@ on:
       - "manifest.webmanifest"
       - "service-worker.js"
       - "search-bar-repair.js"
-      - "*.png"
-      - "*.jpg"
-      - "*.jpeg"
-      - "*.svg"
-      - "*.ico"
-      - "*.webp"
+      - "gc-192.png"
+      - "gc-512.png"
+      - "gc-business-logo.png"
+      - "school-logo.jpg"
       - ".github/workflows/website-pages-package.yml"
   workflow_dispatch:
 
@@ -39,16 +37,22 @@ jobs:
           rm -rf deploy
           mkdir -p deploy
           cp index.html manifest.webmanifest service-worker.js search-bar-repair.js deploy/
-          shopt -s nullglob nocaseglob
-          for file in *.png *.jpg *.jpeg *.svg *.ico *.webp; do
-            if [[ -f "$file" ]]; then cp "$file" deploy/; fi
-          done
+          cp gc-192.png gc-512.png gc-business-logo.png school-logo.jpg deploy/
           test -s deploy/index.html
           test -s deploy/manifest.webmanifest
           test -s deploy/service-worker.js
           test -s deploy/search-bar-repair.js
           test -s deploy/gc-192.png
           test -s deploy/gc-512.png
+          test -s deploy/gc-business-logo.png
+          test -s deploy/school-logo.jpg
+          test ! -e deploy/rc-192.png
+          test ! -e deploy/rc-512.png
+          test ! -e deploy/maskable-192.png
+          test ! -e deploy/maskable-512.png
+          test ! -e deploy/apple-touch-icon.png
+          test ! -e deploy/favicon-32.png
+          test ! -e deploy/favicon.ico
           echo "Prepared files:"
           find deploy -maxdepth 1 -type f -printf '%f (%s bytes)\n' | sort
           echo "Total size:"
@@ -57,7 +61,7 @@ jobs:
       - name: Upload Cloudflare Pages package
         uses: actions/upload-artifact@v4
         with:
-          name: grateful-collective-pages-site
+          name: grateful-collective-pages-site-clean
           path: deploy/*
           if-no-files-found: error
           retention-days: 7
