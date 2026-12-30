@@ -30,6 +30,10 @@ STYLE_ATTRIBUTE_RE = re.compile(
     r"""\bstyle\s*=\s*(?P<quote>["'])(?P<css>.*?)(?P=quote)""",
     re.IGNORECASE | re.DOTALL,
 )
+SRCSET_ATTRIBUTE_RE = re.compile(
+    r"""\bsrcset\s*=\s*(?P<quote>["'])(?P<images>.*?)(?P=quote)""",
+    re.IGNORECASE | re.DOTALL,
+)
 
 
 def _inside_root(path: Path, root: Path) -> bool:
@@ -149,6 +153,24 @@ class _HTMLReferences(HTMLParser):
                 tag_offset + match.start("css"),
                 "inline-style-attribute",
             )
+
+        for match in SRCSET_ATTRIBUTE_RE.finditer(raw):
+            images = match.group("images")
+            # Data URLs may contain commas, so skip the entire srcset rather than
+            # risk splitting or rewriting embedded image payloads.
+            if re.search(r"\bdata:", images, re.IGNORECASE):
+                continue
+            cursor = 0
+            for candidate in images.split(","):
+                url_match = re.search(r"\S+", candidate)
+                if url_match:
+                    self.edits.append((
+                        tag_offset + match.start("images") + cursor + url_match.start(),
+                        tag_offset + match.start("images") + cursor + url_match.end(),
+                        url_match.group(0),
+                        "srcset",
+                    ))
+                cursor += len(candidate) + 1
 
         if tag.lower() == "style":
             self._in_style = True
@@ -310,8 +332,8 @@ def run(root: Path, dry_run: bool = False) -> dict[str, Any]:
         "fixes": fixes,
         "scope": (
             "unique case-only local asset reference corrections in HTML attributes, "
-            "inline CSS and root CSS files, plus restoration of the known missing "
-            "expense HTML-escaping helper"
+            "srcset image candidates, inline CSS and root CSS files, plus restoration "
+            "of the known missing expense HTML-escaping helper"
         ),
         "changed_files": sorted({item["file"] for item in fixes}),
     }
