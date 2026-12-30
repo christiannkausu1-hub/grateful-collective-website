@@ -1,6 +1,6 @@
 import unittest
 
-from scripts.verify_website import PageParser
+from scripts.verify_website import PageParser, find_unresolved_dom_references
 
 
 class PageParserDetectionTests(unittest.TestCase):
@@ -46,6 +46,18 @@ class PageParserDetectionTests(unittest.TestCase):
         )
 
         self.assertEqual(parser.fragment_references, ["here"])
+
+    def test_reports_fixed_dom_references_without_literal_definitions(self):
+        findings = find_unresolved_dom_references([
+            '<div id="present"></div>'
+            '<script>'
+            'const a = $("present");'
+            'const b = $("missing");'
+            'document.getElementById("alsoMissing");'
+            '</script>'
+        ])
+
+        self.assertEqual(findings, [("alsoMissing", 1), ("missing", 1)])
 
 
 if __name__ == "__main__":
