@@ -4432,11 +4432,12 @@ button:disabled{opacity:.58;cursor:not-allowed}
  }
  function renderAttention(){
   const el=$('gcDashAttention');if(!el)return;const items=[];
-  const schoolDue=(pupils||[]).reduce((sum,p)=>sum+feeBalance(p),0);
-  const rentDue=overdueRentPeriods().reduce((sum,x)=>sum+x.period.balance,0);
-  const payableDue=(payables||[]).reduce((sum,p)=>sum+Number(payableBalance(p)||0),0)+(suppliers||[]).reduce((sum,s)=>sum+Math.max(0,Number(s.opening_balance||0)),0);
-  const shopDue=(typeof gcShopSales!=='undefined'?gcShopSales:[]).filter(s=>String(s.status||'').toUpperCase()==='COMPLETED'&&String(s.payment_method||'').toLowerCase()==='credit').reduce((sum,s)=>sum+Math.max(0,Number(s.total||0)-Number(s.amount_paid||0)),0);
-  const receivableDue=window.gcTradeReceivablesLoaded&&typeof window.gcGetWorkingCapitalSnapshot==='function'?Number(window.gcGetWorkingCapitalSnapshot().tradeReceivables||0):0;
+  const wc=typeof window.gcGetWorkingCapitalSnapshot==='function'?window.gcGetWorkingCapitalSnapshot():null;
+  const schoolDue=wc?Number(wc.schoolFees||0):(pupils||[]).reduce((sum,p)=>sum+feeBalance(p),0);
+  const rentDue=wc?Number(wc.rentArrears||0):overdueRentPeriods().reduce((sum,x)=>sum+x.period.balance,0);
+  const payableDue=wc?Number(wc.tradePayables||0)+Number(wc.supplierOpening||0):(payables||[]).reduce((sum,p)=>sum+Number(payableBalance(p)||0),0)+(suppliers||[]).reduce((sum,s)=>sum+Math.max(0,Number(s.opening_balance||0)),0);
+  const shopDue=wc?Number(wc.shopCredit||0):(typeof gcShopSales!=='undefined'?gcShopSales:[]).filter(s=>String(s.status||'').toUpperCase()==='COMPLETED'&&String(s.payment_method||'').toLowerCase()==='credit').reduce((sum,s)=>sum+Math.max(0,Number(s.total||0)-Number(s.amount_paid||0)),0);
+  const receivableDue=wc&&wc.tradeReceivables!==null?Number(wc.tradeReceivables||0):0;
   if(receivableDue>0)items.push(['TRADE RECEIVABLES','Outstanding customer invoices',money(receivableDue),'receivables']);
   if(schoolDue>0)items.push(['SCHOOL','Outstanding school fees',money(schoolDue),'pupils']);
   if(rentDue>0)items.push(['RENTALS','Overdue rental payments',money(rentDue),'rentals']);
@@ -4456,8 +4457,9 @@ button:disabled{opacity:.58;cursor:not-allowed}
   if($('pupilCount'))$('pupilCount').textContent=String((pupils||[]).length);
   const unpaidPayroll=(payrollRecords||[]).filter(r=>!['paid','cancelled','void'].includes(String(r.payment_status||'').trim().toLowerCase())).reduce((sum,r)=>sum+Math.max(0,Number(r.net_pay||0)),0);
   if($('gcDashLeftToPay'))$('gcDashLeftToPay').textContent=money(unpaidPayroll);
-  const schoolOutstanding=(pupils||[]).reduce((sum,p)=>sum+feeBalance(p),0);
-  const rentOutstanding=overdueRentPeriods().reduce((sum,x)=>sum+x.period.balance,0);
+  const wc=typeof window.gcGetWorkingCapitalSnapshot==='function'?window.gcGetWorkingCapitalSnapshot():null;
+  const schoolOutstanding=wc?Number(wc.schoolFees||0):(pupils||[]).reduce((sum,p)=>sum+feeBalance(p),0);
+  const rentOutstanding=wc?Number(wc.rentArrears||0):overdueRentPeriods().reduce((sum,x)=>sum+x.period.balance,0);
   if($('gcDashOutstanding'))$('gcDashOutstanding').textContent=money(schoolOutstanding);
   if($('gcDashRentOutstanding'))$('gcDashRentOutstanding').textContent=money(rentOutstanding);
   const areaKey=v=>String(v||'').trim().toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
@@ -4467,10 +4469,9 @@ button:disabled{opacity:.58;cursor:not-allowed}
   const expensePaid=rows.filter(r=>String(r.type).toLowerCase()==='expense'&&!nonExpenseAreas.has(areaKey(r.area))&&!areaKey(r.area).startsWith('working capital ')).reduce((sum,r)=>sum+Number(r.amount||0),0);
   const payrollPaid=inArea('expense',['payroll','workers payroll','workers and payroll']);
   const rentalReceived=inArea('income',['rent','rentals']);
-  const supplierOutstanding=(payables||[]).reduce((sum,p)=>sum+Number(payableBalance(p)||0),0)+(suppliers||[]).reduce((sum,s)=>sum+Math.max(0,Number(s.opening_balance||0)),0);
+  const supplierOutstanding=wc?Number(wc.tradePayables||0)+Number(wc.supplierOpening||0):(payables||[]).reduce((sum,p)=>sum+Number(payableBalance(p)||0),0)+(suppliers||[]).reduce((sum,s)=>sum+Math.max(0,Number(s.opening_balance||0)),0);
   const supplierPaid=inArea('expense',['trade payables','payables','supplier','suppliers']);
   const shopReceived=inArea('income',['shop','shops']);
-  const wc=typeof window.gcGetWorkingCapitalSnapshot==='function'?window.gcGetWorkingCapitalSnapshot():null;
   const receivablesOutstanding=wc&&wc.tradeReceivables!==null?Number(wc.tradeReceivables||0):0;
   const areas=[['SCHOOL & REQUIREMENTS · RECEIVED',schoolReceived,''],['OTHER EXPENSES & STOCK COSTS',expensePaid,'Excludes accrued liabilities'],['WORKERS & PAYROLL · PAID',payrollPaid,'OUTSTANDING: '+money(wc?.approvedPayroll||0)],['RENTALS · RECEIVED',rentalReceived,'OUTSTANDING: '+money(wc?.rentArrears||rentOutstanding)],['TRADE RECEIVABLES · OUTSTANDING',receivablesOutstanding,'Unpaid customer invoices · not cash'],['TRADE PAYABLES · PAID',supplierPaid,'OUTSTANDING: '+money(supplierOutstanding)],['SHOPS · RECEIVED',shopReceived,'CREDIT OUTSTANDING: '+money(wc?.shopCredit||0)]];
   if($('areas'))$('areas').innerHTML=areas.map(([name,value,detail])=>`<div class="total-area"><span>${name}</span><b>${money(value)}</b>${detail?`<small class="gc-total-detail">${detail}</small>`:''}</div>`).join('');
@@ -6654,22 +6655,24 @@ h1,h2,h3,h4,#pageTitle,.head h2,.panel h3,.card h3{text-transform:uppercase!impo
   const unpaid=payroll.filter(r=>!['paid','complete','completed','cancelled','void'].includes(String(r.payment_status||'').trim().toLowerCase()));
   const unpaidTotal=unpaid.reduce((sum,r)=>sum+Number(r.net_pay||0),0);
   if(pending.length||unpaidTotal>0)push(pending.length?'Payroll awaiting review':'Unpaid payroll',`${pending.length} pending review · ${unpaid.length} unpaid record(s) · ${safeMoney(unpaidTotal)} remaining`,'payroll','PAY',pending.length||unpaid.length);
+  const wc=typeof window.gcGetWorkingCapitalSnapshot==='function'?window.gcGetWorkingCapitalSnapshot():null;
   const pupilRows=asArray(typeof pupils!=='undefined'?pupils:[]),feeRows=asArray(typeof gradeFees!=='undefined'?gradeFees:[]);
-  const schoolDue=pupilRows.reduce((sum,p)=>{const g=feeRows.find(x=>norm(x.grade_name)===norm(p.class_name));return sum+Math.max(0,Number(g?.fee_amount||0)-Number(p.amount_paid||0))},0);
+  const schoolDue=wc?Number(wc.schoolFees||0):pupilRows.reduce((sum,p)=>{const g=feeRows.find(x=>norm(x.grade_name)===norm(p.class_name));return sum+Math.max(0,Number(g?.fee_amount||0)-Number(p.amount_paid||0))},0);
   if(schoolDue>0)push('Outstanding school fees',`${safeMoney(schoolDue)} currently outstanding across pupils`,'pupils','SCH');
   let overdueRent=0,overdueRentCount=0;
   if(typeof rentalPeriods==='function')asArray(typeof tenants!=='undefined'?tenants:[]).forEach(t=>{try{rentalPeriods(t).forEach(p=>{if(Number(p.balance)>0&&String(p.dueDate||'')<=String(typeof today!=='undefined'?today:'')){overdueRent+=Number(p.balance);overdueRentCount++}})}catch(_){}});
+  if(wc)overdueRent=Number(wc.rentArrears||0);
   if(overdueRent>0)push('Overdue rent',`${overdueRentCount} rental period(s) overdue · ${safeMoney(overdueRent)}`,'rentals','RENT',overdueRentCount);
   const inv=asArray(typeof payables!=='undefined'?payables:[]);const openInvoices=inv.filter(p=>{try{return typeof payableBalance==='function'&&payableBalance(p)>0}catch(_){return false}});
-  const payableDue=openInvoices.reduce((sum,p)=>sum+(typeof payableBalance==='function'?Number(payableBalance(p)||0):0),0)+asArray(typeof suppliers!=='undefined'?suppliers:[]).reduce((sum,s)=>sum+Math.max(0,Number(s.opening_balance||0)),0);
+  const payableDue=wc?Number(wc.tradePayables||0)+Number(wc.supplierOpening||0):openInvoices.reduce((sum,p)=>sum+(typeof payableBalance==='function'?Number(payableBalance(p)||0):0),0)+asArray(typeof suppliers!=='undefined'?suppliers:[]).reduce((sum,s)=>sum+Math.max(0,Number(s.opening_balance||0)),0);
   const overdueInvoices=openInvoices.filter(p=>String(p.due_date||'')<(typeof today!=='undefined'?today:'')).length;
   if(payableDue>0)push('Supplier balances outstanding',`${openInvoices.length} open invoice(s), ${overdueInvoices} overdue · ${safeMoney(payableDue)}`,'payables','SUP',openInvoices.length);
   const stock=asArray(typeof gcProducts!=='undefined'?gcProducts:[]).filter(p=>p.is_active!==false&&Number(p.quantity||0)<=Number(p.reorder_level||0));
   if(stock.length)push('Low or out-of-stock items',`${stock.length} product(s) at or below their reorder level`,'shops','STK',stock.length);
   const credit=asArray(typeof gcShopSales!=='undefined'?gcShopSales:[]).filter(s=>String(s.status||'').toUpperCase()==='COMPLETED'&&String(s.payment_method||'').toLowerCase()==='credit'&&Number(s.total||0)>Number(s.amount_paid||0));
-  const creditDue=credit.reduce((sum,s)=>sum+Math.max(0,Number(s.total||0)-Number(s.amount_paid||0)),0);
+  const creditDue=wc?Number(wc.shopCredit||0):credit.reduce((sum,s)=>sum+Math.max(0,Number(s.total||0)-Number(s.amount_paid||0)),0);
   if(creditDue>0)push('Unpaid shop credit sales',`${credit.length} sale(s) with balances · ${safeMoney(creditDue)}`,'shops','CR',credit.length);
-  if(window.gcTradeReceivablesLoaded&&typeof window.gcGetWorkingCapitalSnapshot==='function'){const tradeDue=Number(window.gcGetWorkingCapitalSnapshot().tradeReceivables||0);if(tradeDue>0)push('Trade receivables outstanding',`${safeMoney(tradeDue)} owed to the business · not cash yet`,'receivables','AR',1);}
+  if(wc&&wc.tradeReceivables!==null){const tradeDue=Number(wc.tradeReceivables||0);if(tradeDue>0)push('Trade receivables outstanding',`${safeMoney(tradeDue)} owed to the business · not cash yet`,'receivables','AR',1);}
   return out;
  }
  const notificationPanel=byId('gcNotificationPanel'),notificationList=byId('gcNotificationList'),notificationBadge=byId('gcNotificationBadge'),notificationToggle=byId('gcNotificationToggle');
@@ -16135,20 +16138,28 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
   // schema has no per-requirement receipt date/channel, so use the pupil record update date
   // (then creation date, then today) and never add them to account-channel balances.
   arr(pupils).forEach(p=>{const paid=typeof gcPupilRequirementPayments==='function'?gcPupilRequirementFeesFromRow(p)+gcPupilFormFeeFromRow(p):0;if(paid>0){const d=dateOf(p.updated_at)||dateOf(p.created_at)||dateOf(p.enrollment_date)||todayKey(),name=cleanName(p.full_name);const posted=tx.filter(t=>String(t.type||'').toLowerCase()==='income'&&['school','school requirements','requirements'].includes(cleanName(t.area))&&dateOf(t.date)===d&&name&&cleanName([t.description,t.category,t.notes].join(' ')).includes(name)&&/(requirement|uniform|form|paper|tissue|soap|admission)/.test(cleanName([t.description,t.category,t.notes].join(' ')))).reduce((sum,t)=>sum+moneyNum(t.amount),0);const residual=Math.max(0,round2(paid-posted));if(residual>0)out.push({date:d,type:'Income',amount:residual,area:'School Requirements',description:'Newcomer requirement payments · '+(p.full_name||'Pupil'),requirementReceiptWithoutChannel:true})}});
-  window.gcWorkingCapitalCurrent={assets:{...totals.assets},liabilities:{...totals.liabilities},tradeReceivablesLoaded:!!window.gcTradeReceivablesLoaded};
+  window.gcWorkingCapitalCurrent={assets:{...totals.assets},liabilities:{...totals.liabilities},tradeReceivablesLoaded:!!window.gcTradeReceivablesLoaded,asOf:todayKey()};
   window.gcWorkingCapitalBuildError='';
   return out.filter(r=>validDate(r.date)&&dateOf(r.date)<=todayKey()&&Number(r.amount)>0&&['income','expense'].includes(String(r.type||'').toLowerCase()));
  }
  window.gcBuildWorkingCapitalMovements=buildMovements;
  function currentSnapshot(){
   const now=todayKey(),snap={tradeReceivables:null,schoolFees:0,rentArrears:0,shopCredit:0,tradePayables:0,supplierOpening:0,approvedPayroll:0,staffAdvances:null,inventoryValue:null,pettyCashBalance:null,fixedAssetsGross:null,receivables:0,assets:0,recoverableAssets:0,totalRecordedAssets:0,liabilities:0,netTrackedPosition:0};
-  if(window.gcTradeReceivablesLoaded){snap.tradeReceivables=arr(window.gcTradeReceivables).reduce((sum,r)=>sum+accruedCurrent(r,arr(window.gcTradeReceivablePayments).filter(p=>String(p.receivable_id)===String(r.id)),now),0)}
-  snap.schoolFees=arr(pupils).reduce((sum,p)=>{const f=arr(gradeFees).find(x=>cleanName(x.grade_name)===cleanName(p.class_name));return sum+Math.max(0,moneyNum(f?.fee_amount)-moneyNum(p.amount_paid))},0);
-  snap.rentArrears=arr(tenants).reduce((sum,t)=>{if(typeof rentalPeriods!=='function')return sum;return sum+rentalPeriods(t).filter(p=>p.dueDate<=now&&p.balance>0).reduce((v,p)=>v+p.balance,0)},0);
-  snap.shopCredit=arr(typeof gcShopSales!=='undefined'?gcShopSales:[]).filter(s=>String(s.status||'').toUpperCase()==='COMPLETED'&&String(s.payment_method||'').toLowerCase()==='credit').reduce((sum,s)=>sum+Math.max(0,moneyNum(s.total)-moneyNum(s.amount_paid)),0);
-  snap.tradePayables=arr(payables).reduce((sum,p)=>{let v=moneyNum(p.amount)-arr(payablePayments).filter(x=>String(x.payable_id)===String(p.id)&&validDate(x.payment_date)&&dateOf(x.payment_date)<=now).reduce((a,x)=>a+moneyNum(x.amount),0);if(typeof window.gcPayableAccruedBreakdown==='function'){try{v=window.gcPayableAccruedBreakdown(p,now).total}catch(_){}}return sum+Math.max(0,v)},0);
-  snap.supplierOpening=arr(suppliers).reduce((sum,s)=>sum+moneyNum(s.opening_balance),0);
-  snap.approvedPayroll=arr(payrollRecords).filter(r=>['approved','paid'].includes(String(r.payment_status||'').trim().toLowerCase())&&String(r.payment_status||'').trim().toLowerCase()!=='paid').reduce((sum,r)=>sum+moneyNum(r.net_pay),0);
+  // The movement builder is the single source of truth for current receivable and payable
+  // balances. Reuse its totals here so cards, history, reports and alerts cannot diverge.
+  let totals=window.gcWorkingCapitalCurrent;
+  if(!totals||!totals.assets||!totals.liabilities||totals.asOf!==now){
+   buildMovements();
+   totals=window.gcWorkingCapitalCurrent||{};
+  }
+  const assets=totals.assets||{},liabilities=totals.liabilities||{};
+  if(window.gcTradeReceivablesLoaded)snap.tradeReceivables=round2(assets['Trade Receivables']||0);
+  snap.schoolFees=round2(assets['School Fees']||0);
+  snap.rentArrears=round2(assets['Rental Arrears']||0);
+  snap.shopCredit=round2(assets['Shop Credit']||0);
+  snap.tradePayables=round2(liabilities['Trade Payables']||0);
+  snap.supplierOpening=round2(liabilities['Supplier Opening Balances']||0);
+  snap.approvedPayroll=round2(liabilities['Approved Payroll']||0);
   if(window.gcPayrollAdvancesLoaded)snap.staffAdvances=arr(window.gcPayrollAdvances).reduce((sum,r)=>sum+Math.max(0,moneyNum(r.amount)-moneyNum(r.amount_repaid)),0);
   snap.receivables=(snap.tradeReceivables||0)+snap.schoolFees+snap.rentArrears+snap.shopCredit;
   if(Array.isArray(typeof gcProducts!=='undefined'?gcProducts:null))snap.inventoryValue=arr(gcProducts).reduce((sum,r)=>sum+Math.max(0,Number(r.quantity||0))*moneyNum(r.unit_cost),0);
@@ -16160,14 +16171,6 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
   snap.liabilities=snap.tradePayables+snap.supplierOpening+snap.approvedPayroll;
   snap.netTrackedPosition=snap.totalRecordedAssets-snap.liabilities;
   return snap;
- }
- function accruedCurrent(r,payments,asOf){
-  let principal=Math.max(0,round2(r.amount)),interest=0;const rows=arr(payments).filter(x=>validDate(x.payment_date)&&dateOf(x.payment_date)<=asOf&&moneyNum(x.amount)>0).slice().sort((a,b)=>dateOf(a.payment_date).localeCompare(dateOf(b.payment_date)));
-  const rate=Number(r.daily_rate_percent||0),days=Math.max(0,Math.min(3650,Math.floor(Number(r.accrual_days||0)))),start=dateOf(r.accrual_start_date),method=r.accrual_method==='compound'?'compound':'simple';let i=0;
-  const pay=p=>{let left=moneyNum(p.amount),x=Math.min(interest,left);interest-=x;left-=x;x=Math.min(principal,left);principal-=x};
-  while(i<rows.length&&(!start||dateOf(rows[i].payment_date)<start)){pay(rows[i]);i++}
-  if(rate>0&&Number.isFinite(rate)&&rate<=100&&days>0&&start&&asOf>=start){const last=plusDays(start,days-1);for(let day=start;day<=asOf&&day<=last;day=plusDays(day,1)){const base=method==='compound'?principal+interest:principal;interest+=Math.max(0,base*rate/100);while(i<rows.length&&dateOf(rows[i].payment_date)<=day){pay(rows[i]);i++}}}
-  while(i<rows.length)pay(rows[i]);return round2(principal+interest);
  }
  window.gcGetWorkingCapitalSnapshot=currentSnapshot;
  function addDashboardDetails(){ /* Dashboard working-capital card intentionally removed at user request. */ }
