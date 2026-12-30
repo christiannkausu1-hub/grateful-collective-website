@@ -4414,9 +4414,10 @@ button:disabled{opacity:.58;cursor:not-allowed}
   const detail=norm([transaction.description,transaction.category,transaction.notes].filter(Boolean).join(' '));
   const workerName=norm(worker?.full_name);
   const reference=norm(payment.payment_reference);
+  const genericReferences=new Set(['automatic daily repayment','automatic repayment','daily repayment','cash','bank','cash payment','bank transfer','payment','payroll']);
+  const identifiesReference=reference.length>=4&&!genericReferences.has(reference)&&detail.includes(reference)&&(!workerName||detail.includes(workerName));
   const identifiesWorker=workerName.length>=3&&detail.includes(workerName);
-  const identifiesReference=reference.length>=4&&detail.includes(reference);
-  return identifiesWorker||identifiesReference;
+  return identifiesReference||( !reference||genericReferences.has(reference) ? identifiesWorker : false);
  }
  window.gcPayrollLedgerMatchesTransaction=gcPayrollLedgerMatchesTransaction;
  function gcPayableLedgerMatchesTransaction(payment,payable,supplier,transaction,methodOverride=null){
@@ -4435,7 +4436,7 @@ button:disabled{opacity:.58;cursor:not-allowed}
   if(norm(expectedMethod)!==norm(transaction.method))return false;
   const detail=norm([transaction.description,transaction.category,transaction.notes].filter(Boolean).join(' '));
   const reference=norm(payment.reference);
-  const genericReferences=new Set(['automatic daily repayment','automatic repayment','daily repayment']);
+  const genericReferences=new Set(['automatic daily repayment','automatic repayment','daily repayment','cash','bank','cash payment','bank transfer','payment','supplier payment','invoice payment','airtel money','mtn momo']);
   const identifiesReference=reference.length>=4&&!genericReferences.has(reference)&&detail.includes(reference);
   const invoiceNumber=norm(payable?.invoice_number);
   const supplierName=norm(supplier?.name||supplier?.supplier_name||supplier?.business_name);
