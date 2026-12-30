@@ -26,6 +26,11 @@ CSS_IMPORT_RE = re.compile(
     r"""@import\s+["']([^"']+)["']""",
     re.IGNORECASE,
 )
+SERVICE_WORKER_ASSETS_RE = re.compile(
+    r"\b(?:const|let|var)\s+GC_ASSETS\s*=\s*\[(?P<body>.*?)\]",
+    re.IGNORECASE | re.DOTALL,
+)
+JS_STRING_RE = re.compile(r"""(['"])(?P<value>[^'"]*)\1""")
 
 
 DOM_ID_DEFINITION_PATTERNS = (
@@ -183,6 +188,37 @@ def check_css(css: str, label: str, errors: list[str]) -> None:
         errors.append(f"{label}: unbalanced CSS braces")
 
 
+def manifest_asset_references(data: object) -> list[str]:
+    """Collect declared local-resource src paths from a parsed web manifest."""
+    found: list[str] = []
+
+    def visit(value: object) -> None:
+        if isinstance(value, dict):
+            for key, child in value.items():
+                if key == "src" and isinstance(child, str):
+                    found.append(child)
+                else:
+                    visit(child)
+        elif isinstance(value, list):
+            for child in value:
+                visit(child)
+
+    visit(data)
+    return found
+
+
+def service_worker_asset_references(source: str) -> list[str]:
+    """Collect literal string entries from the static GC_ASSETS cache list."""
+    match = SERVICE_WORKER_ASSETS_RE.search(source)
+    if not match:
+        return []
+
+    return [
+        item.group("value")
+        for item in JS_STRING_RE.finditer(match.group("body"))
+    ]
+
+
 def main() -> int:
     root = Path(__file__).resolve().parents[1]
     errors: list[str] = []
@@ -269,11 +305,27 @@ def main() -> int:
                 errors.append(f"{css_path.name} @import: {issue}")
 
     manifest = root / "manifest.webmanifest"
+    manifest_refs: list[str] = []
     if manifest.is_file():
         try:
-            json.loads(manifest.read_text(encoding="utf-8"))
+            manifest_data = json.loads(manifest.read_text(encoding="utf-8"))
+            manifest_refs = manifest_asset_references(manifest_data)
+            for raw_ref in manifest_refs:
+                issue = local_file_reference(raw_ref, manifest, root)
+                if issue:
+                    errors.append(f"Manifest asset: {issue}")
         except Exception as exc:
             errors.append(f"Manifest JSON invalid: {exc}")
+
+    service_worker = root / "service-worker.js"
+    service_worker_refs: list[str] = []
+    if service_worker.is_file():
+        worker_source = service_worker.read_text(encoding="utf-8")
+        service_worker_refs = service_worker_asset_references(worker_source)
+        for raw_ref in service_worker_refs:
+            issue = local_file_reference(raw_ref, service_worker, root)
+            if issue:
+                errors.append(f"Service worker precache asset: {issue}")
 
     node_files = sorted(root.glob("*.js"))
     source_texts = [html_path.read_text(encoding="utf-8")] if html_path.is_file() else []
@@ -343,6 +395,8 @@ def main() -> int:
     print(f"HTML IDs checked: {len(parser.ids)}")
     print(f"Local HTML/CSS references checked: {len(parser.references)}")
     print(f"srcset attributes checked: {len(parser.srcsets)}")
+    print(f"Manifest asset references checked: {len(manifest_refs)}")
+    print(f"Service worker precache asset references checked: {len(service_worker_refs)}")
     print(f"Same-page link fragments checked: {len(parser.fragment_references)}")
     print(f"Label references checked: {len(parser.label_references)}")
     print(f"ARIA ID references checked: {len(parser.aria_references)}")

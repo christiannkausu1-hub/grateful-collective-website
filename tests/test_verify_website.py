@@ -1,6 +1,13 @@
 import unittest
 
-from scripts.verify_website import CSS_IMPORT_RE, PageParser, find_unresolved_dom_references
+from scripts.verify_website import (
+    CSS_IMPORT_RE,
+    PageParser,
+    find_unresolved_dom_references,
+    local_file_reference,
+    manifest_asset_references,
+    service_worker_asset_references,
+)
 
 
 class PageParserDetectionTests(unittest.TestCase):
@@ -64,6 +71,46 @@ class PageParserDetectionTests(unittest.TestCase):
             [match.group(1) for match in CSS_IMPORT_RE.finditer(css)],
             ["theme.css"],
         )
+
+    def test_collects_manifest_icon_and_nested_shortcut_assets(self):
+        manifest = {
+            "icons": [{"src": "./gc-192.png"}, {"src": "./gc-512.png"}],
+            "shortcuts": [
+                {"name": "Accounts", "icons": [{"src": "./accounts.png"}]}
+            ],
+        }
+
+        self.assertEqual(
+            manifest_asset_references(manifest),
+            ["./gc-192.png", "./gc-512.png", "./accounts.png"],
+        )
+
+    def test_extracts_static_service_worker_precache_assets(self):
+        source = (
+            "const GC_ASSETS = ['./index.html', './manifest.webmanifest', "
+            "'./gc-192.png'];"
+        )
+
+        self.assertEqual(
+            service_worker_asset_references(source),
+            ["./index.html", "./manifest.webmanifest", "./gc-192.png"],
+        )
+
+    def test_manifest_and_service_worker_paths_use_local_file_validation(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest = root / "manifest.webmanifest"
+            manifest.write_text("{}", encoding="utf-8")
+            (root / "gc-192.png").write_bytes(b"ok")
+
+            self.assertIsNone(local_file_reference("./gc-192.png", manifest, root))
+            self.assertEqual(
+                local_file_reference("./missing-icon.png", manifest, root),
+                "Missing local asset reference: ./missing-icon.png",
+            )
 
     def test_reports_fixed_dom_references_without_literal_definitions(self):
         findings = find_unresolved_dom_references([
