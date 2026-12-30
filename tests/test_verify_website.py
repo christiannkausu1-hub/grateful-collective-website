@@ -26,7 +26,7 @@ class PageParserDetectionTests(unittest.TestCase):
         self.assertEqual(parser.fragment_references, ["suggestions"])
         self.assertEqual(
             parser.aria_references,
-            [("aria-controls", "suggestions"), ("aria-describedby", "help")],
+            [("aria-describedby", "help"), ("aria-controls", "suggestions")],
         )
 
     def test_collects_inline_handlers_and_style_attributes(self):
