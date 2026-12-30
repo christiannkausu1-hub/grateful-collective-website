@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: grateful-collective-free-audit
+  group: grateful-collective-free-audit-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
