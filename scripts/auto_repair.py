@@ -25,6 +25,10 @@ CSS_URL_RE = re.compile(
     r"""url\(\s*(?P<quote>["']?)(?P<url>[^)'"]+)(?P=quote)\s*\)""",
     re.IGNORECASE,
 )
+CSS_IMPORT_RE = re.compile(
+    r"""@import\s+(?P<quote>["'])(?P<url>[^"']+)(?P=quote)""",
+    re.IGNORECASE,
+)
 
 STYLE_ATTRIBUTE_RE = re.compile(
     r"""\bstyle\s*=\s*(?P<quote>["'])(?P<css>.*?)(?P=quote)""",
@@ -126,14 +130,18 @@ class _HTMLReferences(HTMLParser):
         self._in_style = False
 
     def _collect_css_urls(self, css: str, offset: int, source_kind: str) -> None:
-        for match in CSS_URL_RE.finditer(css):
-            raw_url = match.group("url")
-            leading = len(raw_url) - len(raw_url.lstrip())
-            trailing = len(raw_url) - len(raw_url.rstrip())
-            start = offset + match.start("url") + leading
-            end = offset + match.end("url") - trailing
-            if start < end:
-                self.edits.append((start, end, raw_url.strip(), source_kind))
+        for pattern, kind in (
+            (CSS_URL_RE, source_kind),
+            (CSS_IMPORT_RE, "css-import"),
+        ):
+            for match in pattern.finditer(css):
+                raw_url = match.group("url")
+                leading = len(raw_url) - len(raw_url.lstrip())
+                trailing = len(raw_url) - len(raw_url.rstrip())
+                start = offset + match.start("url") + leading
+                end = offset + match.end("url") - trailing
+                if start < end:
+                    self.edits.append((start, end, raw_url.strip(), kind))
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         raw = self.get_starttag_text() or ""
@@ -281,6 +289,21 @@ def repair_css_file(path: Path, root: Path) -> list[dict[str, str]]:
         return "url(" + quote_char + new_url + quote_char + ")"
 
     updated = CSS_URL_RE.sub(replace, text)
+
+    def replace_import(match: re.Match[str]) -> str:
+        old_url = match.group("url").strip()
+        new_url = correct_reference(old_url, path, root)
+        if not new_url:
+            return match.group(0)
+        report.append({
+            "file": path.relative_to(root).as_posix(),
+            "tag": "css-import",
+            "from": old_url,
+            "to": new_url,
+        })
+        return "@import " + match.group("quote") + new_url + match.group("quote")
+
+    updated = CSS_IMPORT_RE.sub(replace_import, updated)
     if updated != text:
         path.write_text(updated, encoding="utf-8", newline="")
     return report
@@ -323,6 +346,16 @@ def run(root: Path, dry_run: bool = False) -> dict[str, Any]:
                         "from": old_url,
                         "to": new_url,
                     })
+            for match in CSS_IMPORT_RE.finditer(original):
+                old_url = match.group("url").strip()
+                new_url = correct_reference(old_url, path, root)
+                if new_url:
+                    fixes.append({
+                        "file": path.relative_to(root).as_posix(),
+                        "tag": "css-import",
+                        "from": old_url,
+                        "to": new_url,
+                    })
         else:
             fixes.extend(repair_css_file(path, root))
 
@@ -332,8 +365,8 @@ def run(root: Path, dry_run: bool = False) -> dict[str, Any]:
         "fixes": fixes,
         "scope": (
             "unique case-only local asset reference corrections in HTML attributes, "
-            "srcset image candidates, inline CSS and root CSS files, plus restoration "
-            "of the known missing expense HTML-escaping helper"
+            "srcset image candidates, inline CSS, root CSS url() and quoted @import "
+            "paths, plus restoration of the known missing expense HTML-escaping helper"
         ),
         "changed_files": sorted({item["file"] for item in fixes}),
     }
