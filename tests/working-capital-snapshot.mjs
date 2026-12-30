@@ -223,4 +223,78 @@ assert.ok(moneyChannelScript.includes('customMirror?customMirror(row):mirrored(a
 assert.ok(moneyChannelScript.includes('window.gcSchoolTestPaymentMatchesTransaction(payment,tx,pupil,test)'),
   'Cash and bank balances use the same identity-safe test-payment mirror rule');
 
+const shopMirrorStart = html.indexOf('function gcShopLedgerTransactionMatchesTransaction(');
+const shopMirrorEnd = html.indexOf('\n window.gcShopLedgerTransactionMatchesTransaction', shopMirrorStart);
+assert.ok(shopMirrorStart >= 0 && shopMirrorEnd > shopMirrorStart, 'Receipt-aware shop ledger matcher exists');
+const shopMirrorSource = html.slice(shopMirrorStart, shopMirrorEnd) + '\nthis.matchShopLedger = gcShopLedgerTransactionMatchesTransaction;';
+const shopMirrorSandbox = {};
+vm.runInNewContext(shopMirrorSource, shopMirrorSandbox, { filename: 'shop-ledger-mirror.js' });
+const shopSale = {
+  id: 501, receipt_number: 'GC-TUC-RECEIPT-501', shop: 'TUCK SHOP',
+  sale_date: '2026-12-10', amount_paid: 500, payment_method: 'Cash'
+};
+const matchingSaleTransaction = {
+  id: 'tx-sale-501', date: '2026-12-10', type: 'Income', area: 'Shop',
+  category: 'TUCK SHOP | Sales',
+  description: 'Shop sale GC-TUC-RECEIPT-501 — Maize meal',
+  amount: 500, method: 'Cash'
+};
+const unrelatedSaleTransaction = {
+  ...matchingSaleTransaction, id: 'tx-sale-other',
+  description: 'Shop sale GC-TUC-RECEIPT-999 — Maize meal'
+};
+assert.equal(shopMirrorSandbox.matchShopLedger(shopSale, shopSale, unrelatedSaleTransaction, 'sale'), false,
+  'An unrelated shop sale with the same date, amount and channel must not mask a source sale');
+assert.equal(shopMirrorSandbox.matchShopLedger(shopSale, shopSale, matchingSaleTransaction, 'sale'), true,
+  'A shop sale with the same receipt reference, date, amount and channel is recognised as its ledger mirror');
+assert.equal(shopMirrorSandbox.matchShopLedger(shopSale, shopSale, {...matchingSaleTransaction, method: 'Bank'}, 'sale'), false,
+  'A shop sale on a different payment channel is not treated as the same ledger entry');
+assert.equal(shopMirrorSandbox.matchShopLedger({...shopSale, accounting_transaction_id: 'tx-sale-501'}, null, matchingSaleTransaction, 'sale'), true,
+  'A direct shop accounting_transaction_id is authoritative without a sale lookup');
+
+const creditPayment = {
+  id: 601, sale_id: shopSale.id, payment_date: '2026-12-12',
+  amount: 200, payment_method: 'Bank'
+};
+const matchingCreditTransaction = {
+  id: 'tx-credit-601', date: '2026-12-12', type: 'Income', area: 'Shop',
+  category: 'TUCK SHOP | Credit sale payment',
+  description: 'Credit payment for GC-TUC-RECEIPT-501 — Ada Customer',
+  amount: 200, method: 'Bank'
+};
+assert.equal(shopMirrorSandbox.matchShopLedger(creditPayment, shopSale, matchingCreditTransaction, 'credit-payment'), true,
+  'A shop credit payment matches its unique receipt and actual payment channel');
+assert.equal(shopMirrorSandbox.matchShopLedger(creditPayment, shopSale, {...matchingCreditTransaction, description: 'Credit payment for GC-TUC-RECEIPT-999 — Ada Customer'}, 'credit-payment'), false,
+  'A credit payment cannot be hidden by another sale with the same date and amount');
+assert.equal(shopMirrorSandbox.matchShopLedger({...creditPayment, accounting_transaction_id: 'tx-credit-601'}, null, matchingCreditTransaction, 'credit-payment'), true,
+  'An explicit shop-credit accounting link is accepted directly');
+
+const refund = { id: 701, sale_id: shopSale.id, refund_date: '2026-12-13', amount: 100, payment_method: 'Cash' };
+const matchingRefundTransaction = {
+  id: 'tx-refund-701', date: '2026-12-13', type: 'Expense', area: 'Shop',
+  category: 'TUCK SHOP | Refund',
+  description: 'Refund for cancelled receipt GC-TUC-RECEIPT-501',
+  amount: 100, method: 'Cash'
+};
+assert.equal(shopMirrorSandbox.matchShopLedger(refund, shopSale, matchingRefundTransaction, 'refund'), true,
+  'A cancellation refund matches the original sale receipt and the refund channel');
+assert.equal(shopMirrorSandbox.matchShopLedger(refund, shopSale, {...matchingRefundTransaction, description: 'Refund for cancelled receipt GC-TUC-RECEIPT-999'}, 'refund'), false,
+  'A refund cannot be hidden by an unrelated sale refund with the same amount and date');
+assert.equal(shopMirrorSandbox.matchShopLedger({...refund, accounting_transaction_id: 'tx-refund-701'}, null, matchingRefundTransaction, 'refund'), true,
+  'An explicit shop-refund accounting link is accepted directly');
+
+const shopDashboardScript = allInlineScripts.find(code => code.includes('function dashboardMovements()')) || '';
+assert.ok(shopDashboardScript.includes('window.gcShopLedgerTransactionMatchesTransaction(sale,sale,tx,\'sale\',amount)'),
+  'Company movements use receipt-specific matching for shop sales');
+assert.ok(shopDashboardScript.includes('window.gcShopLedgerTransactionMatchesTransaction(payment,sale,tx,\'credit-payment\')'),
+  'Company movements use receipt-specific matching for shop credit collections');
+assert.ok(shopDashboardScript.includes('window.gcShopLedgerTransactionMatchesTransaction(refund,sale,tx,\'refund\')'),
+  'Company movements use receipt-specific matching for shop refunds');
+assert.ok(shopDashboardScript.includes('row?.accounting_transaction_id'),
+  'Company movement source rows recognise explicit accounting transaction links');
+assert.ok(moneyChannelScript.includes('window.gcShopLedgerTransactionMatchesTransaction(sale,sale,tx,\'sale\',amount)'),
+  'Money-channel balances use receipt-specific matching for shop sales');
+assert.ok(moneyChannelScript.includes('row?.accounting_transaction_id'),
+  'Money-channel balances recognise explicit accounting transaction links');
+
 console.log('Working-capital snapshot calculation tests passed.');
