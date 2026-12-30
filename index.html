@@ -3576,7 +3576,21 @@ function leave(){closeMobileMenu();$('app').style.display='none';$('auth').style
 function allowedPages(){if(userRole==='administrator')return new Set(['dashboard','pupils','tests','school-expenses','payroll','transactions','rentals','shops','payables','fixed-assets','reports','users']);if(userRole==='school_staff')return new Set(['pupils','tests','school-expenses']);if(userRole==='shop_manager')return new Set(['shops']);return new Set()}
 function applyRoleNavigation(){const allowed=allowedPages();document.querySelectorAll('[data-page]').forEach(b=>{b.classList.toggle('hidden',!allowed.has(b.dataset.page));});const schoolGroup=document.querySelector('.navgroup');if(schoolGroup)schoolGroup.classList.toggle('hidden',!['administrator','school_staff'].includes(userRole));$('userAdminNav').classList.toggle('hidden',userRole!=='administrator');const transferForm=$('transferForm');if(transferForm){const transferPanel=transferForm.closest('.panel');if(transferPanel)transferPanel.classList.toggle('hidden',userRole!=='administrator');}const layout=document.querySelector('.layout');if(layout){layout.classList.remove('sidebar-collapsed','nav-only');layout.classList.add('section-only');}}
 async function refreshRoleRows(){if(userRole!=='administrator')return;const {data,error}=await sb.from('gc_user_roles').select('user_id,role,created_at').order('created_at');if(error){$('gcRoleRows').textContent='Could not load roles: '+error.message;return}$('gcRoleRows').innerHTML=tbl([['User UUID','Role','Created'],...(data||[]).map(r=>[esc(r.user_id),esc(r.role),esc(String(r.created_at||'').slice(0,10))])],'No roles assigned yet.')}
-$('gcRoleForm').addEventListener('submit',async e=>{e.preventDefault();if(userRole!=='administrator'){appAlert('Administrator access required.');return}const id=$('gcRoleUserId').value.trim(),role=$('gcRoleChoice').value;if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)){appAlert('Enter a valid Supabase user UUID.');return}const {error}=await sb.from('gc_user_roles').upsert({user_id:id,role},{onConflict:'user_id'});if(error){appAlert('Role could not be saved: '+error.message);return}$('gcRoleUserId').value='';await refreshRoleRows();toast('User role saved')});$('gcRefreshRoles').onclick=refreshRoleRows;
+$('gcRoleForm').addEventListener('submit',async e=>{
+ e.preventDefault();const form=e.currentTarget;if(form.dataset.saving==='true')return;form.dataset.saving='true';
+ const button=form.querySelector('button[type=submit],button:not([type])');if(button){button.disabled=true;button.dataset.oldText=button.textContent;button.textContent='Saving role…'}
+ try{
+  if(userRole!=='administrator')throw new Error('Administrator access required.');
+  const id=$('gcRoleUserId').value.trim(),role=$('gcRoleChoice').value;
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))throw new Error('Enter a valid Supabase user UUID.');
+  const {data,error}=await sb.from('gc_user_roles').upsert({user_id:id,role},{onConflict:'user_id'}).select('user_id,role').maybeSingle();
+  if(error)throw error;if(data?.user_id!==id||data?.role!==role)throw new Error('Supabase did not confirm the selected role.');
+  $('gcRoleUserId').value='';
+  try{await refreshRoleRows();toast('User role saved')}
+  catch(refreshError){appAlert('User role was saved, but the role register could not refresh. Do not submit it again. '+(refreshError?.message||''))}
+ }catch(error){appAlert('Role could not be saved or confirmed: '+(error?.message||String(error)))}
+ finally{form.dataset.saving='false';if(button){button.disabled=false;button.textContent=button.dataset.oldText||'Save role'}}
+});$('gcRefreshRoles').onclick=refreshRoleRows;
 $('signout').onclick=async()=>{if(sb)await sb.auth.signOut();leave()};
 async function loadRecords(){
  if(!sb||!user)return;
@@ -3839,7 +3853,23 @@ $('txForm').addEventListener('submit',async e=>{
  finally{form.dataset.saving='false';if(button){button.disabled=false;button.textContent=button.dataset.oldText||'Save transaction'}}
 });
 $('search').oninput=render;$('filter').onchange=render;
-$('tenantForm').addEventListener('submit',async e=>{e.preventDefault();const saveButton=e.submitter||e.target.querySelector('button[type="submit"],button:not([type])');if(saveButton){saveButton.disabled=true;saveButton.textContent='Saving…'}try{if(!user?.id)throw new Error('Your session has expired. Sign in again.');const start=$('rentStart').value;if(!start)throw new Error('Enter the rental start date.');const row={user_id:user.id,building:$('building').value.trim(),tenant_name:$('tenant').value.trim(),monthly_rent:Number($('rent').value),due_day:Number(start.slice(-2)),rent_start_date:start};if(!row.building||!row.tenant_name||!(row.monthly_rent>0))throw new Error('Enter the property, tenant name and a rent amount greater than zero.');const {data,error}=await sb.from('rental_units').insert(row).select('*').single();if(error)throw error;if(data)tenants=[...tenants,data];e.target.reset();$('rentStart').value=today;render();await loadRecords();toast('Rental unit saved')}catch(err){appAlert('Rental unit was not confirmed as saved: '+(err.message||String(err)))}finally{if(saveButton){saveButton.disabled=false;saveButton.textContent='Save rental unit'}}});
+$('tenantForm').addEventListener('submit',async e=>{
+ e.preventDefault();const form=e.currentTarget;if(form.dataset.saving==='true')return;form.dataset.saving='true';
+ const saveButton=e.submitter||form.querySelector('button[type=submit],button:not([type])');if(saveButton){saveButton.disabled=true;saveButton.dataset.oldText=saveButton.textContent;saveButton.textContent='Saving…'}
+ let saved=false;
+ try{
+  if(!user?.id)throw new Error('Your session has expired. Sign in again.');
+  const start=$('rentStart').value;if(!window.gcIsValidIsoDateV98(start)||start>today)throw new Error('Enter a valid rental start date no later than today.');
+  const row={user_id:user.id,building:$('building').value.trim(),tenant_name:$('tenant').value.trim(),monthly_rent:Number($('rent').value),due_day:Number(start.slice(-2)),rent_start_date:start};
+  if(!row.building||!row.tenant_name||!Number.isFinite(row.monthly_rent)||row.monthly_rent<=0||Math.round(row.monthly_rent*100)!==row.monthly_rent*100)throw new Error('Enter the property, tenant name and a rent amount greater than zero to two decimal places.');
+  const {data,error}=await sb.from('rental_units').insert(row).select('*').single();
+  if(error)throw error;if(!data?.id)throw new Error('Supabase did not confirm the rental unit.');
+  saved=true;tenants=[...tenants,data];form.reset();$('rentStart').value=today;render();
+  try{await loadRecords();toast('Rental unit saved')}
+  catch(refreshError){appAlert('Rental unit was saved, but the register could not refresh. Do not add it again; refresh the page. '+(refreshError?.message||''))}
+ }catch(err){appAlert(saved?'Rental unit was saved, but the screen could not refresh. Do not add it again; refresh the page.':'Rental unit was not confirmed as saved: '+(err?.message||String(err)))}
+ finally{form.dataset.saving='false';if(saveButton){saveButton.disabled=false;saveButton.textContent=saveButton.dataset.oldText||'Save rental unit'}}
+});
 $('rentStart').value=today;
 function runReport(){const from=$('from').value,to=$('to').value;const inRange=d=>(!from||String(d||'')>=from)&&(!to||String(d||'')<=to);reportData=transactions.filter(t=>inRange(t.date));const rentRange=rentPayments.filter(r=>inRange(r.payment_date));const testsAll=testPayments.filter(r=>inRange(r.payment_date)&&String(r.payment_status||'Paid').toLowerCase()==='paid');const payrollAll=payrollRecords.filter(r=>inRange(r.pay_period)&&String(r.payment_status||'').toLowerCase()==='paid');const payablePaidRange=payablePayments.filter(r=>inRange(r.payment_date));const periodIncome=total(reportData,'Income')+rentRange.reduce((a,r)=>a+Number(r.amount||0),0)+testsAll.reduce((a,r)=>a+Number(r.amount||0),0);const periodExpenses=total(reportData,'Expense')+payablePaidRange.reduce((a,r)=>a+Number(r.amount||0),0)+payrollAll.reduce((a,r)=>a+Number(r.net_pay||0),0);$('rIn').textContent=money(periodIncome);$('rOut').textContent=money(periodExpenses);$('rNet').textContent=money(periodIncome-periodExpenses);$('rExpensesSummary').textContent=money(total(reportData,'Expense'));$('rSchoolExpenses').textContent=money(reportData.filter(t=>t.area==='School'&&String(t.type).toLowerCase()==='expense').reduce((a,t)=>a+Number(t.amount||0),0));if($('rSchoolExpensesOps'))$('rSchoolExpensesOps').textContent=money(reportData.filter(t=>t.area==='School'&&String(t.type).toLowerCase()==='expense').reduce((a,t)=>a+Number(t.amount||0),0));$('rRentalsSummary').textContent=money(rentRange.reduce((a,r)=>a+Number(r.amount||0),0));$('rShopsSummary').textContent=money(reportData.filter(t=>t.area==='Shop'&&String(t.type).toLowerCase()==='income').reduce((a,t)=>a+Number(t.amount||0),0));$('rPayablesSummary').textContent=money(payables.reduce((a,p)=>a+payableBalance(p),0));$('reportRows').innerHTML=tbl(txTable(reportData,false),'No transactions for this period.');const tests=testsAll,payroll=payrollRecords.filter(r=>inRange(r.pay_period));$('rTestFees').textContent=money(tests.reduce((a,r)=>a+Number(r.amount||0),0));$('rPayroll').textContent=money(payroll.reduce((a,r)=>a+Number(r.net_pay||0),0));$('rPeople').textContent=pupils.length+' / '+workers.length;const schoolRows=[['Type','Date','Name / description','Amount (ZMW)','Status']];tests.forEach(r=>{const t=schoolTests.find(x=>String(x.id)===String(r.test_id)),p=pupils.find(x=>String(x.id)===String(r.pupil_id));schoolRows.push(['Test fee',r.payment_date,(p?.full_name||('Pupil #'+r.pupil_id))+' — '+(t?.test_name||('Test #'+r.test_id)),Number(r.amount||0),'Paid'])});payroll.forEach(r=>{const w=workers.find(x=>String(x.id)===String(r.worker_id));schoolRows.push(['Payroll',r.pay_period,w?.full_name||('Worker #'+r.worker_id),Number(r.net_pay||0),r.payment_status||'Pending'])});$('schoolReportRows').innerHTML=tbl(schoolRows,'No school records for this period.')}
 $('run').onclick=runReport;$('from').value=new Date(new Date().getFullYear(),new Date().getMonth(),1).toISOString().slice(0,10);$('to').value=today;
@@ -4167,7 +4197,21 @@ $('pupilForm').addEventListener('submit',async e=>{
 });
 
 function renderGradeFees(){if(!$('gradeFeeRows'))return;$('gradeFeeRows').innerHTML=tbl([['GRADE','FULL FEES','ACTION'],...gradeFees.map(f=>[esc(f.grade_name),money(f.fee_amount),`<button class="danger small" onclick="deleteGradeFee('${f.id}')">DELETE</button>`])],'No grade fees set yet.');}
-$('gradeFeeForm').addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget,button=form.querySelector('button[type=submit],button:not([type])'),grade=$('feeGrade').value.trim(),amount=Number($('feeAmount').value);if(!grade||!Number.isFinite(amount)||amount<0){appAlert('Choose a grade and enter a valid fee amount.');return}if(button){button.disabled=true;button.dataset.originalText=button.textContent;button.textContent='SAVING…'}try{const existing=gradeFees.find(f=>String(f.grade_name).toLowerCase()===grade.toLowerCase());const result=existing?await sb.from('school_grade_fees').update({fee_amount:amount}).eq('id',existing.id).eq('user_id',user.id):await sb.from('school_grade_fees').insert({user_id:user.id,grade_name:grade,fee_amount:amount});if(result.error){appAlert('Grade fees could not be saved. Your entries have been kept. '+result.error.message);return}toast('Grade fees saved');form.reset();await loadRecords()}catch(err){appAlert('Grade fees could not be saved. Your entries have been kept. '+(err?.message||String(err)))}finally{if(button){button.disabled=false;button.textContent=button.dataset.originalText||'SAVE GRADE FEES'}}});
+$('gradeFeeForm').addEventListener('submit',async e=>{
+ e.preventDefault();const form=e.currentTarget;if(form.dataset.saving==='true')return;form.dataset.saving='true';
+ const button=form.querySelector('button[type=submit],button:not([type])');if(button){button.disabled=true;button.dataset.oldText=button.textContent;button.textContent='SAVING…'}
+ try{
+  if(!user?.id||!sb)throw new Error('Your session has expired. Sign in again.');
+  const grade=$('feeGrade').value.trim(),amount=Number($('feeAmount').value);
+  if(!grade||!Number.isFinite(amount)||amount<0||Math.round(amount*100)!==amount*100)throw new Error('Choose a grade and enter a non-negative fee amount to two decimal places.');
+  const {data,error}=await sb.from('school_grade_fees').upsert({user_id:user.id,grade_name:grade,fee_amount:amount},{onConflict:'user_id,grade_name'}).select('id').maybeSingle();
+  if(error)throw error;if(!data?.id)throw new Error('Supabase did not confirm the grade-fee record.');
+  form.reset();
+  try{await loadRecords();toast('Grade fees saved')}
+  catch(refreshError){appAlert('Grade fees were saved, but the register could not refresh. Do not submit again; refresh the page. '+(refreshError?.message||''))}
+ }catch(err){appAlert('Grade fees could not be saved: '+(err?.message||String(err)))}
+ finally{form.dataset.saving='false';if(button){button.disabled=false;button.textContent=button.dataset.oldText||'SAVE GRADE FEES'}}
+});
 window.deleteGradeFee=async id=>{if(!await themedConfirm('Delete these grade fees?'))return;try{const {data,error}=await sb.from('school_grade_fees').delete().eq('id',id).eq('user_id',user.id).select('id').maybeSingle();if(error){appAlert('Grade fees could not be deleted: '+error.message);return}if(!data){appAlert('No grade-fee record was deleted. Refresh and check your account permissions.');return}await loadRecords();toast('Grade fees deleted')}catch(error){appAlert('Grade fees could not be deleted: '+(error?.message||String(error)))}};
 window.deletePupil=async id=>{if(!await themedConfirm('Delete this pupil and their register record?'))return;try{const {data,error}=await sb.from('pupils').delete().eq('id',id).eq('user_id',user.id).select('id').maybeSingle();if(error){appAlert('Pupil could not be deleted: '+error.message);return}if(!data){appAlert('No pupil record was deleted. It may already be removed or your account may not have delete permission.');return}await loadRecords();toast('Pupil deleted')}catch(error){appAlert('Pupil could not be deleted: '+(error?.message||String(error)))}};
 function renderTransfers(){const rows=[['DATE','PUPIL','CLASS','AMOUNT','METHOD'],...transactions.filter(t=>t.type==='Income'&&t.area==='School'&&String(t.category||'').toLowerCase()==='transfer').map(t=>[esc(t.date),esc(t.description),esc(t.notes||''),money(t.amount),esc(t.method||'')])];if($('transferRows'))$('transferRows').innerHTML=tbl(rows,'No transfers recorded yet.');}
@@ -4635,7 +4679,21 @@ button:disabled{opacity:.58;cursor:not-allowed}
  }catch(error){appAlert('Could not save petty cash entry: '+(error?.message||String(error)))}
  finally{form.dataset.saving='false';if(button){button.disabled=false;button.textContent=button.dataset.oldText||'Save entry'}}
 };
- $('gcBudgetForm').onsubmit=async e=>{e.preventDefault();const payload={user_id:user.id,business_area:$('gcBudgetArea').value,category:$('gcBudgetCategory').value,period_month:$('gcBudgetMonth').value+'-01',budget_amount:Number($('gcBudgetAmount').value)};const {error}=await sb.from('gc_expense_budgets').upsert(payload,{onConflict:'user_id,business_area,category,period_month'});if(error)return appAlert('Could not save budget. Apply migration first. '+error.message);await refresh();toast('Department budget saved')};
+ $('gcBudgetForm').onsubmit=async e=>{
+ e.preventDefault();const form=e.currentTarget;if(form.dataset.saving==='true')return;form.dataset.saving='true';
+ const button=form.querySelector('button[type=submit],button:not([type])');if(button){button.disabled=true;button.dataset.oldText=button.textContent;button.textContent='Saving budget…'}
+ try{
+  if(!user?.id||!sb)throw new Error('Your session has expired. Sign in again.');
+  const monthValue=$('gcBudgetMonth').value,amount=Number($('gcBudgetAmount').value);
+  if(!/^\d{4}-\d{2}$/.test(monthValue)||!gcParseIsoDateV150(monthValue+'-01')||!Number.isFinite(amount)||amount<0||Math.round(amount*100)!==amount*100)throw new Error('Choose a valid month and a non-negative budget amount to two decimal places.');
+  const payload={user_id:user.id,business_area:$('gcBudgetArea').value,category:$('gcBudgetCategory').value,period_month:monthValue+'-01',budget_amount:amount};
+  const {data,error}=await sb.from('gc_expense_budgets').upsert(payload,{onConflict:'user_id,business_area,category,period_month'}).select('id').maybeSingle();
+  if(error)throw error;if(!data?.id)throw new Error('Supabase did not confirm the budget record.');
+  try{await refresh();toast('Department budget saved')}
+  catch(refreshError){appAlert('Budget was saved, but the budget register could not refresh. Do not submit it again. '+(refreshError?.message||''))}
+ }catch(error){appAlert('Could not save budget: '+(error?.message||String(error)))}
+ finally{form.dataset.saving='false';if(button){button.disabled=false;button.textContent=button.dataset.oldText||'Save budget'}}
+};
  $('gcExpenseRefresh').onclick=refresh;$('gcExpGoPayables').onclick=()=>window.page('payables');$('gcExpGoPayroll').onclick=()=>window.page('payroll');['gcExpSearch','gcExpFilterArea','gcExpFilterStatus'].forEach(id=>$(id).addEventListener(id==='gcExpSearch'?'input':'change',renderRows));$('gcExpExport').onclick=()=>{const data=filteredRows();csv('grateful-collective-expenses.csv',['Date','Business area','Category','Description','Amount','Supplier','Invoice reference','Method','Frequency','Due date','Payment plan (tracking only)','Status','Notes'],data.map(r=>[r.expense_date,gcAreaLabel(r.business_area),r.category,r.description,r.amount,r.supplier,r.invoice_reference,r.payment_method,r.frequency||'One-time',r.due_date,r.auto_pay?'Yes':'No',r.status,r.notes]))};$('gcExpPrint').onclick=()=>window.print();$('gcExpReportRun').onclick=renderReport;
  function filteredRows(){const q=($('gcExpSearch')?.value||'').trim(),a=$('gcExpFilterArea')?.value||'',st=$('gcExpFilterStatus')?.value||'';return rows.filter(r=>(!q||gcSearchMatches([r.expense_date,r.business_area,r.description,r.supplier,r.invoice_reference,r.category,r.notes,r.payment_method,r.due_date,r.amount,r.status],q))&&(!a||r.business_area===a)&&(!st||r.status===st))}
  function renderRows(){if(!$('gcExpRows'))return;const data=filteredRows();gcSetSearchFeedback('gcExpSearch',$('gcExpSearch')?.value||'',data.length,rows.length,'expenses');$('gcExpRows').innerHTML=tbl([['Date','Area / category','Description / supplier','Amount','Frequency','Due date','Payment plan','Status','Receipt','Action'],...data.map(r=>{const att=r.attachment_path?`<button class="soft small" onclick="gcExpenseOpenFile('${r.id}')">View file</button>`:'—';let actions='—';if(userRole==='administrator'){actions=r.status==='Pending'?`<button class="primary small" onclick="gcExpenseStatus('${r.id}','Approved')">Approve</button> <button class="soft small" onclick="gcExpenseStatus('${r.id}','Rejected')">Reject</button>`:r.status==='Approved'?`<button class="soft small" onclick="gcExpenseStatus('${r.id}','Paid')">Mark paid</button>`:'—'}return [esc(r.expense_date),esc(r.business_area)+'<div class="gc-exp-note">'+esc(r.category)+'</div>',esc(r.description)+'<div class="gc-exp-note">'+esc(r.supplier||'')+(r.invoice_reference?' · Ref '+esc(r.invoice_reference):'')+'</div>',safeMoney(r.amount),esc(r.frequency||'One-time'),esc(r.due_date||'—'),r.auto_pay?'Yes':'No',`<span class="gc-status ${esc(r.status)}">${esc(r.status)}</span>`,att,actions]})],'No expenses match your filters.')}
@@ -5425,19 +5483,25 @@ $('gcProductEditCancel').addEventListener('click',gcCloseProductEdit);
 $('gcProductEditOverlay').addEventListener('click',e=>{if(e.target===$('gcProductEditOverlay'))gcCloseProductEdit()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('gcProductEditOverlay')?.classList.contains('open'))gcCloseProductEdit()});
 $('gcProductEditForm').addEventListener('submit',async e=>{
- e.preventDefault();const id=$('gcProductEditId').value,p=gcProducts.find(x=>String(x.id)===String(id));if(!p)return;
- const name=$('gcProductEditName').value.trim(),code=$('gcProductEditCode').value.trim(),barcode=$('gcProductEditBarcode').value.trim(),category=$('gcProductEditCategory').value.trim(),supplier=$('gcProductEditSupplier').value.trim(),nPrice=Number($('gcProductEditPrice').value),nCost=Number($('gcProductEditCost').value),nReorder=Number($('gcProductEditReorder').value),active=$('gcProductEditActive').value==='true';
- if(!name)return appAlert('Product name cannot be empty.');
- if(!Number.isFinite(nPrice)||!Number.isFinite(nCost)||!Number.isFinite(nReorder)||nPrice<0||nCost<0||nReorder<0||Math.round(nPrice*100)!==nPrice*100||Math.round(nCost*100)!==nCost*100||Math.round(nReorder*1000)!==nReorder*1000)return appAlert('Enter valid non-negative prices (2 decimals) and reorder quantity (3 decimals).');
- if(name.length>160||code.length>80||barcode.length>120||category.length>100||supplier.length>160)return appAlert('One or more product fields exceed the allowed length.');
- if(gcProducts.some(x=>String(x.id)!==String(id)&&x.shop===p.shop&&String(x.product_name||'').trim().replace(/\s+/g,' ').toLowerCase()===name.replace(/\s+/g,' ').toLowerCase()))return appAlert('A product with this name already exists in this shop.');
- if(code&&gcProducts.some(x=>String(x.id)!==String(id)&&String(x.product_code||'').trim().toLowerCase()===code.toLowerCase()))return appAlert('That product code is already in use.');
- if(barcode&&gcProducts.some(x=>String(x.id)!==String(id)&&String(x.barcode||'').trim()===barcode))return appAlert('That barcode is already in use.');
- if(Number(p.quantity)>0&&!await themedConfirm(`This item still has ${p.quantity} units (stock value ${money(Number(p.quantity)*Number(p.unit_cost||0))}). Continue editing its details?`))return;
- const save=$('gcProductEditSave');save.disabled=true;save.textContent='Saving…';
- try{const {data,error}=await sb.from('gc_shop_products').update({product_name:name,product_code:code||null,barcode:barcode||null,category:category||null,supplier_name:supplier||null,selling_price:nPrice,unit_cost:nCost,reorder_level:nReorder,is_active:active,updated_at:new Date().toISOString()}).eq('id',id).eq('user_id',user.id).select('id').maybeSingle();if(error)throw error;if(!data?.id)throw new Error('Supabase did not confirm that the product was updated. It may have been removed or your account may not have update permission.');gcCloseProductEdit();await gcLoadExtra();gcRenderExtra();toast('Product details updated')}
- catch(err){appAlert('Product details could not be updated: '+(err.message||String(err)))}
- finally{save.disabled=false;save.textContent='Save changes'}
+ e.preventDefault();const form=e.currentTarget;if(form.dataset.saving==='true')return;form.dataset.saving='true';
+ const save=$('gcProductEditSave');if(save){save.disabled=true;save.dataset.oldText=save.textContent;save.textContent='Saving…'}
+ try{
+  const id=$('gcProductEditId').value,p=gcProducts.find(x=>String(x.id)===String(id));if(!p)throw new Error('The stock item is no longer available. Refresh the register.');
+  const name=$('gcProductEditName').value.trim(),code=$('gcProductEditCode').value.trim(),barcode=$('gcProductEditBarcode').value.trim(),category=$('gcProductEditCategory').value.trim(),supplier=$('gcProductEditSupplier').value.trim(),nPrice=Number($('gcProductEditPrice').value),nCost=Number($('gcProductEditCost').value),nReorder=Number($('gcProductEditReorder').value),active=$('gcProductEditActive').value==='true';
+  if(!name)throw new Error('Product name cannot be empty.');
+  if(!Number.isFinite(nPrice)||!Number.isFinite(nCost)||!Number.isFinite(nReorder)||nPrice<0||nCost<0||nReorder<0||Math.round(nPrice*100)!==nPrice*100||Math.round(nCost*100)!==nCost*100||Math.round(nReorder*1000)!==nReorder*1000)throw new Error('Enter valid non-negative prices (2 decimals) and reorder quantity (3 decimals).');
+  if(name.length>160||code.length>80||barcode.length>120||category.length>100||supplier.length>160)throw new Error('One or more product fields exceed the allowed length.');
+  if(gcProducts.some(x=>String(x.id)!==String(id)&&x.shop===p.shop&&String(x.product_name||'').trim().replace(/\s+/g,' ').toLowerCase()===name.replace(/\s+/g,' ').toLowerCase()))throw new Error('A product with this name already exists in this shop.');
+  if(code&&gcProducts.some(x=>String(x.id)!==String(id)&&String(x.product_code||'').trim().toLowerCase()===code.toLowerCase()))throw new Error('That product code is already in use.');
+  if(barcode&&gcProducts.some(x=>String(x.id)!==String(id)&&String(x.barcode||'').trim()===barcode))throw new Error('That barcode is already in use.');
+  if(Number(p.quantity)>0&&!await themedConfirm(`This item still has ${p.quantity} units (stock value ${money(Number(p.quantity)*Number(p.unit_cost||0))}). Continue editing its details?`))return;
+  const {data,error}=await sb.from('gc_shop_products').update({product_name:name,product_code:code||null,barcode:barcode||null,category:category||null,supplier_name:supplier||null,selling_price:nPrice,unit_cost:nCost,reorder_level:nReorder,is_active:active,updated_at:new Date().toISOString()}).eq('id',id).eq('user_id',user.id).select('id').maybeSingle();
+  if(error)throw error;if(!data?.id)throw new Error('Supabase did not confirm that the product was updated. It may have been removed or your account may not have update permission.');
+  gcCloseProductEdit();
+  try{await gcLoadExtra();gcRenderExtra();toast('Product details updated')}
+  catch(refreshError){appAlert('Product details were saved, but the stock register could not refresh. Do not edit it again; refresh the page. '+(refreshError?.message||''))}
+ }catch(err){appAlert('Product details could not be updated: '+(err?.message||String(err)))}
+ finally{form.dataset.saving='false';if(save){save.disabled=false;save.textContent=save.dataset.oldText||'Save changes'}}
 });
 window.gcStockAdjustmentLocksV126=window.gcStockAdjustmentLocksV126||new Set();
 window.gcAdjustStock=async(id,kind)=>{
