@@ -1,186 +1,277 @@
 
-name: Grateful Collective Automatic Website Repair
+name: Grateful Collective Free Website Auditor
 
 on:
   schedule:
-    - cron: "2,7,12,17,22,27,32,37,42,47,52,57 * * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 concurrency:
-  group: grateful-collective-automatic-repair
-  cancel-in-progress: false
+  group: grateful-collective-free-audit
+  cancel-in-progress: true
 
 jobs:
-  audit-and-repair:
+  audit:
     if: vars.AUDIT_LOOP_ENABLED == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 10
 
     steps:
-      - name: Checkout repository
+      - name: Download website source
         uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
-          ref: main
-          fetch-depth: 0
+          node-version: 22
 
-      - name: Prepare repair branch
+      - name: Check JavaScript syntax
+        id: js
+        continue-on-error: true
+        shell: bash
         run: |
-          git config user.name "Grateful Collective Repair Agent"
-          git config user.email "actions@users.noreply.github.com"
-          git fetch origin
+          set -u
+          mkdir -p audit
+          : > audit/javascript.txt
+          count=0
+          failed=0
 
-          if git ls-remote --exit-code --heads origin audit-agent >/dev/null 2>&1; then
-            git fetch origin audit-agent
-            git checkout -B audit-agent origin/audit-agent
-            git merge origin/main --no-edit
-          else
-            git checkout -b audit-agent
-          fi
+          while IFS= read -r -d '' file; do
+            count=$((count + 1))
+            if node --check --input-type=module < "$file" \
+              >> audit/javascript.txt 2>&1; then
+              echo "PASS: $file" >> audit/javascript.txt
+            else
+              echo "FAIL: $file" >> audit/javascript.txt
+              failed=1
+            fi
+          done < <(find . -maxdepth 1 -type f \( -name 'script_*.js' -o -name 'service-worker.js' \) -print0)
 
-      - name: Run Codex
-        uses: openai/codex-action@v1
-        with:
-          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
-          prompt-file: .github/codex/website-audit.md
-          permission-profile: ":workspace"
-          safety-strategy: drop-sudo
+          echo "JavaScript files checked: $count" >> audit/javascript.txt
+          test "$count" -gt 0
+          test "$failed" -eq 0
 
-      - name: Detect website changes
-        id: changes
+      - name: Check HTML, assets and manifest
+        id: html
+        continue-on-error: true
+        shell: bash
         run: |
-          if ! git diff --quiet -- \
-            index.html \
-            service-worker.js \
-            manifest.webmanifest \
-            gc-192.png \
-            gc-512.png \
-            gc-business-logo.png \
-            school-logo.jpg; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Validate repaired website
-        if: steps.changes.outputs.changed == 'true'
-        run: |
-          set -euo pipefail
-
-          files=(
-            index.html
-            service-worker.js
-            manifest.webmanifest
-            gc-192.png
-            gc-512.png
-            gc-business-logo.png
-            school-logo.jpg
-          )
-
-          for file in "${files[@]}"; do
-            test -s "$file"
-          done
-
-          node --check service-worker.js
-
           python - <<'PY'
-          import zipfile
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from urllib.parse import urlsplit, unquote
           import json
-          import os
+          import re
+          import sys
 
-          files = [
+          errors = []
+          checks = []
+
+          required = [
               "index.html",
               "service-worker.js",
               "manifest.webmanifest",
               "gc-192.png",
               "gc-512.png",
               "gc-business-logo.png",
-              "school-logo.jpg",
+              "school-logo.jpg"
           ]
 
-          for name in files:
-              if not os.path.isfile(name) or os.path.getsize(name) == 0:
-                  raise SystemExit("Invalid or missing file: " + name)
+          for name in required:
+              p = Path(name)
+              if not p.is_file() or p.stat().st_size == 0:
+                  errors.append("Missing or empty required file: " + name)
+              else:
+                  checks.append("Present: " + name)
 
-          with open("manifest.webmanifest", encoding="utf-8") as f:
-              json.load(f)
+          class AuditParser(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.ids = set()
+                  self.duplicates = set()
+                  self.refs = []
+                  self.styles = []
+                  self.in_style = False
+                  self.style_text = []
 
-          with zipfile.ZipFile("/tmp/website-test.zip", "w") as z:
-              for name in files:
-                  z.write(name, name)
+              def handle_starttag(self, tag, attrs):
+                  a = dict(attrs)
+                  ident = a.get("id")
+                  if ident:
+                      if ident in self.ids:
+                          self.duplicates.add(ident)
+                      self.ids.add(ident)
 
-          with zipfile.ZipFile("/tmp/website-test.zip") as z:
-              assert sorted(z.namelist()) == sorted(files)
-              assert z.testzip() is None
+                  for key in ("src", "href", "poster"):
+                      if a.get(key):
+                          self.refs.append((tag, key, a[key]))
 
-          print("Seven-file package and manifest validation passed.")
+                  if tag == "style":
+                      self.in_style = True
+                      self.style_text = []
+
+              def handle_data(self, data):
+                  if self.in_style:
+                      self.style_text.append(data)
+
+              def handle_endtag(self, tag):
+                  if tag == "style" and self.in_style:
+                      self.styles.append("".join(self.style_text))
+                      self.in_style = False
+
+          html = Path("index.html")
+          parser = AuditParser()
+
+          if html.exists():
+              try:
+                  parser.feed(html.read_text(encoding="utf-8"))
+                  parser.close()
+                  checks.append("HTML parser completed")
+              except Exception as e:
+                  errors.append("HTML parsing failed: " + str(e))
+
+              for ident in sorted(parser.duplicates):
+                  errors.append("Duplicate HTML id: " + ident)
+
+              for tag, attr, raw in parser.refs:
+                  raw = raw.strip()
+                  if not raw or raw.startswith(
+                      ("#", "data:", "blob:", "javascript:",
+                       "mailto:", "tel:")
+                  ):
+                      continue
+
+                  u = urlsplit(raw)
+                  if u.scheme or u.netloc:
+                      continue
+
+                  path = unquote(u.path)
+                  if not path:
+                      continue
+
+                  # Ignore extensionless application routes.
+                  if not Path(path).suffix:
+                      continue
+
+                  target = Path(path.lstrip("/"))
+                  if not target.exists():
+                      errors.append(
+                          f"Missing local {attr} reference: {raw}"
+                      )
+
+              for i, css in enumerate(parser.styles, 1):
+                  clean = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+                  depth = clean.count("{") - clean.count("}")
+                  if depth != 0:
+                      errors.append(
+                          f"Inline CSS block {i}: unbalanced braces"
+                      )
+                  else:
+                      checks.append(f"Inline CSS block {i}: braces balanced")
+
+          manifest = Path("manifest.webmanifest")
+          if manifest.exists():
+              try:
+                  json.loads(manifest.read_text(encoding="utf-8"))
+                  checks.append("Manifest JSON valid")
+              except Exception as e:
+                  errors.append("Manifest JSON invalid: " + str(e))
+
+          report = [
+              "GRATEFUL COLLECTIVE FREE WEBSITE AUDIT",
+              "",
+              "CHECKS",
+              *["PASS: " + x for x in checks],
+              "",
+              "FINDINGS",
+              *(["FAIL: " + x for x in errors] if errors
+                else ["No defects detected by these checks."]),
+              "",
+              "LIMITATIONS",
+              "Static checks cannot prove that every interactive feature,",
+              "Supabase operation, payment or live integration works.",
+              "This free workflow reports defects; it does not repair code."
+          ]
+
+          Path("audit/report.txt").write_text(
+              "\n".join(report) + "\n", encoding="utf-8"
+          )
+
+          print("\n".join(report))
+          sys.exit(1 if errors else 0)
           PY
 
-      - name: Commit validated website repair
-        if: steps.changes.outputs.changed == 'true'
+      - name: Check CSS files
+        id: css
+        continue-on-error: true
+        shell: bash
         run: |
-          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          import sys
 
-          git add -- \
-            index.html \
-            service-worker.js \
-            manifest.webmanifest \
-            gc-192.png \
-            gc-512.png \
-            gc-business-logo.png \
-            school-logo.jpg
+          errors = []
+          files = list(Path(".").glob("*.css"))
 
-          git commit -m "Automated verified website repair"
-          git push origin HEAD:audit-agent
+          for p in files:
+              text = p.read_text(encoding="utf-8", errors="replace")
+              text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+              depth = text.count("{") - text.count("}")
+              if depth != 0:
+                  errors.append(f"{p}: unbalanced CSS braces")
+              else:
+                  print(f"PASS: {p}")
 
-      - name: Create versioned ZIP
-        if: steps.changes.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
+          if not files:
+              print("No separate root CSS files found; inline CSS was checked separately.")
+
+          Path("audit/css.txt").write_text(
+              "\n".join(errors) if errors else "CSS brace checks passed.",
+              encoding="utf-8"
+          )
+
+          sys.exit(1 if errors else 0)
+          PY
+
+      - name: Build final audit report
+        if: always()
+        shell: bash
         run: |
-          set -euo pipefail
+          {
+            echo "GRATEFUL COLLECTIVE AUDIT SUMMARY"
+            echo "Run: $GITHUB_RUN_NUMBER"
+            echo "Commit: $GITHUB_SHA"
+            echo
+            for f in audit/javascript.txt audit/css.txt audit/report.txt; do
+              if [ -f "$f" ]; then
+                echo "================================"
+                cat "$f"
+                echo
+              fi
+            done
+            echo "================================"
+            echo "Step results:"
+            echo "JavaScript: ${{ steps.js.outcome }}"
+            echo "HTML/assets: ${{ steps.html.outcome }}"
+            echo "CSS: ${{ steps.css.outcome }}"
+          } > audit/complete-report.txt
 
-          mkdir -p release
+      - name: Save audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: website-audit-${{ github.run_number }}
+          path: audit/
+          retention-days: 14
 
-          zip -j \
-            "release/GRATEFUL_COLLECTIVE_AUTO_${GITHUB_RUN_NUMBER}.zip" \
-            index.html \
-            service-worker.js \
-            manifest.webmanifest \
-            gc-192.png \
-            gc-512.png \
-            gc-business-logo.png \
-            school-logo.jpg
-
-          unzip -t \
-            "release/GRATEFUL_COLLECTIVE_AUTO_${GITHUB_RUN_NUMBER}.zip"
-
-          gh release create "auto-audit-${GITHUB_RUN_NUMBER}" \
-            "release/GRATEFUL_COLLECTIVE_AUTO_${GITHUB_RUN_NUMBER}.zip" \
-            --repo "$GITHUB_REPOSITORY" \
-            --target audit-agent \
-            --title "Automatic Website Repair ${GITHUB_RUN_NUMBER}" \
-            --notes "Validated seven-file website package. Live deployment not authorized."
-
-      - name: Create review pull request
-        if: steps.changes.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Fail if checks found defects
+        if: always()
+        shell: bash
         run: |
-          if [ "$(gh pr list \
-            --repo "$GITHUB_REPOSITORY" \
-            --head audit-agent \
-            --state open \
-            --json number \
-            --jq 'length')" = "0" ]; then
-
-            gh pr create \
-              --repo "$GITHUB_REPOSITORY" \
-              --base main \
-              --head audit-agent \
-              --title "Automated Grateful Collective website repairs" \
-              --body "Contains validated website changes. Review before merging. No live deployment is authorized."
-          fi
+          test "${{ steps.js.outcome }}" = "success"
+          test "${{ steps.html.outcome }}" = "success"
+          test "${{ steps.css.outcome }}" = "success"
