@@ -224,9 +224,9 @@ assert.ok(moneyChannelScript.includes('window.gcSchoolTestPaymentMatchesTransact
   'Cash and bank balances use the same identity-safe test-payment mirror rule');
 
 const shopMirrorStart = html.indexOf('function gcShopLedgerTransactionMatchesTransaction(');
-const shopMirrorEnd = html.indexOf('\\n window.gcShopLedgerTransactionMatchesTransaction', shopMirrorStart);
+const shopMirrorEnd = html.indexOf('\n window.gcShopLedgerTransactionMatchesTransaction', shopMirrorStart);
 assert.ok(shopMirrorStart >= 0 && shopMirrorEnd > shopMirrorStart, 'Receipt-aware shop ledger matcher exists');
-const shopMirrorSource = html.slice(shopMirrorStart, shopMirrorEnd) + '\\nthis.matchShopLedger = gcShopLedgerTransactionMatchesTransaction;';
+const shopMirrorSource = html.slice(shopMirrorStart, shopMirrorEnd) + '\nthis.matchShopLedger = gcShopLedgerTransactionMatchesTransaction;';
 const shopMirrorSandbox = {};
 vm.runInNewContext(shopMirrorSource, shopMirrorSandbox, { filename: 'shop-ledger-mirror.js' });
 const shopSale = {
