@@ -1,6 +1,13 @@
 import unittest
 
-from scripts.verify_website import (\n    CSS_IMPORT_RE,\n    PageParser,\n    find_unresolved_dom_references,\n    local_file_reference,\n    manifest_asset_references,\n    service_worker_asset_references,\n)
+from scripts.verify_website import (
+    CSS_IMPORT_RE,
+    PageParser,
+    find_unresolved_dom_references,
+    local_file_reference,
+    manifest_asset_references,
+    service_worker_asset_references,
+)
 
 
 class PageParserDetectionTests(unittest.TestCase):
