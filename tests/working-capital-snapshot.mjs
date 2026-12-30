@@ -380,6 +380,7 @@ const shopCostHelperSource = html.slice(shopCostHelperStart, shopCostHelperEnd)
   + '\nthis.matchShopCogs = gcShopCogsLedgerMatchesTransaction;'
   + '\nthis.matchShopStockLoss = gcShopStockLossMatchesTransaction;';
 const shopCostSandbox = {
+  window: {},
   dateOf(value) { return String(value || '').slice(0, 10); }
 };
 vm.runInNewContext(shopCostHelperSource, shopCostSandbox, { filename: 'shop-cost-stock-loss-mirrors.js' });
