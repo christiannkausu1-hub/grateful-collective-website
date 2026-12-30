@@ -4795,7 +4795,21 @@ window.deleteWorker=async id=>{
  }catch(error){appAlert('Worker could not be removed: '+(error?.message||String(error)))}
 };
 function calcNetPay(){const val=id=>Number($(id)?.value)||0;const gross=val('basicPay')+val('allowances')+val('overtimePay')+val('bonusPay')+val('commissionPay');const selected=workers.find(w=>String(w.id)===String($('payrollWorker')?.value));const isTeacher=String(selected?.job_title||'').trim().toLowerCase().includes('teacher');const napsa=isTeacher?Math.round(val('basicPay')*0.05*100)/100:0;const deductions=napsa+val('advanceDeduction')+val('otherDeductions');$('grossPay').value=gross.toFixed(2);if($('payrollNapsa'))$('payrollNapsa').value=napsa.toFixed(2);$('netPay').value=Math.max(0,gross-deductions).toFixed(2)}
-$('workerForm').addEventListener('submit',async e=>{e.preventDefault();const row={user_id:user.id,full_name:$('workerName').value.trim(),job_title:$('workerTitle').value.trim()||null,basic_salary:Number($('workerSalary').value),department:$('workerDepartment').value,employment_type:$('workerEmployment').value,pay_frequency:$('workerFrequency').value,phone:$('workerPhone').value.trim()||null,start_date:$('workerStart').value||null,bank_name:$('workerBank').value.trim()||null,payment_account:$('workerAccount').value.trim()||null,is_active:true};if(row.basic_salary<0){appAlert('Basic salary cannot be negative.');return}const {error}=await sb.from('workers').insert(row);if(error){appAlert('Worker could not be saved: '+error.message);return}e.target.reset();$('workerSalary').value='0';await loadRecords();toast('Worker saved')});
+$('workerForm').addEventListener('submit',async e=>{
+ e.preventDefault();const form=e.currentTarget;if(form.dataset.saving==='true')return;form.dataset.saving='true';
+ const button=form.querySelector('button[type=submit],button:not([type])');if(button){button.disabled=true;button.dataset.oldText=button.textContent;button.textContent='Saving worker…'}
+ try{
+  if(!user?.id||!sb)throw new Error('Your session has expired. Sign in again.');
+  const row={user_id:user.id,full_name:$('workerName').value.trim(),job_title:$('workerTitle').value.trim()||null,basic_salary:Number($('workerSalary').value),department:$('workerDepartment').value,employment_type:$('workerEmployment').value,pay_frequency:$('workerFrequency').value,phone:$('workerPhone').value.trim()||null,start_date:$('workerStart').value||null,bank_name:$('workerBank').value.trim()||null,payment_account:$('workerAccount').value.trim()||null,is_active:true};
+  if(!row.full_name||!Number.isFinite(row.basic_salary)||row.basic_salary<0||Math.round(row.basic_salary*100)!==row.basic_salary*100)throw new Error('Enter a worker name and a non-negative basic salary to two decimal places.');
+  const {data,error}=await sb.from('workers').insert(row).select('id').maybeSingle();
+  if(error)throw error;if(!data?.id)throw new Error('Supabase did not confirm the worker record.');
+  form.reset();$('workerSalary').value='0';
+  try{await loadRecords();toast('Worker saved')}
+  catch(refreshError){appAlert('Worker was saved, but the register could not refresh. Do not add the worker again; refresh the page. '+(refreshError?.message||''))}
+ }catch(error){appAlert('Worker could not be saved: '+(error?.message||String(error)))}
+ finally{form.dataset.saving='false';if(button){button.disabled=false;button.textContent=button.dataset.oldText||'Save worker'}}
+});
 $('payrollWorker').addEventListener('change',()=>{const w=workers.find(x=>String(x.id)===$('payrollWorker').value);if(w)$('basicPay').value=Number(w.basic_salary||0).toFixed(2);calcNetPay()});
 ['basicPay','allowances','overtimePay','bonusPay','commissionPay','advanceDeduction','otherDeductions'].forEach(id=>$(id).addEventListener('input',calcNetPay)); $('payPeriod').value=today;$('payrollPaymentDate').value=today;
 $('payPeriod').addEventListener('change',()=>{renderPayroll();if(typeof renderDashExtras==='function')renderDashExtras()});$('payrollSearch').addEventListener('input',renderPayroll);$('payrollStatusFilter').addEventListener('change',renderPayroll);
@@ -5298,7 +5312,23 @@ $('gcSaleForm').addEventListener('submit',async e=>{
  }catch(error){appAlert(saved?'Sale was saved, but the screen could not refresh. Do not submit it again; refresh the page.':'Sale could not be saved or confirmed: '+(error?.message||String(error)))}
  finally{form.dataset.saving='false';if(submit){submit.dataset.busy='';submit.disabled=false;submit.textContent=submit.dataset.oldText||'Complete sale & generate receipt'}}
 });
-$('gcCustomerForm').addEventListener('submit',async e=>{e.preventDefault();const customerName=$('gcCustomerName').value.trim(),customerPhone=$('gcCustomerPhone').value.trim()||null;if(gcShopCustomers.some(c=>String(c.customer_name||'').toLowerCase()===customerName.toLowerCase()&&String(c.phone||'')===String(customerPhone||''))){appAlert('This customer name and phone are already registered.');return}const row={user_id:user.id,customer_name:customerName,phone:customerPhone,notes:$('gcCustomerNotes').value.trim()||null};const {error}=await sb.from('gc_shop_customers').insert(row);if(error){appAlert(error.message);return}e.target.reset();await gcLoadExtra();gcRenderShopAdvanced();toast('Customer saved')});
+$('gcCustomerForm').addEventListener('submit',async e=>{
+ e.preventDefault();const form=e.currentTarget;if(form.dataset.saving==='true')return;form.dataset.saving='true';
+ const submit=form.querySelector('button[type=submit],button:not([type])');if(submit){submit.disabled=true;submit.dataset.oldText=submit.textContent;submit.textContent='Saving customer…'}
+ try{
+  if(!user?.id||!sb)throw new Error('Your session has expired. Sign in again.');
+  const customerName=$('gcCustomerName').value.trim(),customerPhone=$('gcCustomerPhone').value.trim()||null;
+  if(!customerName)throw new Error('Enter the customer name.');
+  if(gcShopCustomers.some(c=>String(c.customer_name||'').trim().replace(/\\s+/g,' ').toLowerCase()===customerName.replace(/\\s+/g,' ').toLowerCase()&&String(c.phone||'').replace(/\\D/g,'')===String(customerPhone||'').replace(/\\D/g,'')))throw new Error('This customer name and phone are already registered.');
+  const row={user_id:user.id,customer_name:customerName,phone:customerPhone,notes:$('gcCustomerNotes').value.trim()||null};
+  const {data,error}=await sb.from('gc_shop_customers').insert(row).select('id').maybeSingle();
+  if(error)throw error;if(!data?.id)throw new Error('Supabase did not confirm the customer record.');
+  form.reset();
+  try{await gcLoadExtra();gcRenderShopAdvanced();toast('Customer saved')}
+  catch(refreshError){appAlert('Customer was saved, but the register could not refresh. Do not add the customer again; refresh the page. '+(refreshError?.message||''))}
+ }catch(error){appAlert('Customer could not be saved: '+(error?.message||String(error)))}
+ finally{form.dataset.saving='false';if(submit){submit.disabled=false;submit.textContent=submit.dataset.oldText||'Save customer'}}
+});
 $('gcCreditPaymentForm').addEventListener('submit',async e=>{
  e.preventDefault();const form=e.currentTarget;if(form.dataset.saving==='true')return;form.dataset.saving='true';const submit=form.querySelector('button[type=submit],button:not([type])');if(submit){submit.dataset.busy='1';submit.disabled=true;submit.dataset.oldText=submit.textContent;submit.textContent='Recording payment…'}
  let saved=false;
@@ -5974,7 +6004,21 @@ async function gcRenderFixedAssets(forceRefresh=false){
  const filtered=gcFixedAssetRows.filter(a=>gcSearchMatches([a.asset_name,a.category,a.location,a.condition,a.notes,a.purchase_date,a.purchase_cost,a.quantity],q));
  host.innerHTML=tbl([['Asset name','Category','Purchase date','Unit cost (ZMW)','Quantity','Total cost (ZMW)','Condition','Location','Notes','Action'],...filtered.map(a=>[esc(a.asset_name),esc(a.category),esc(a.purchase_date||''),money(a.purchase_cost),String(a.quantity),money(Number(a.purchase_cost||0)*Number(a.quantity||0)),esc(a.condition||''),esc(a.location||''),esc(a.notes||''),`<button class="danger small" type="button" onclick="gcDeleteFixedAsset('${a.id}')">Delete</button>`])],'No fixed assets match your search.');gcSetSearchFeedback('gcAssetSearch',q,filtered.length,gcFixedAssetRows.length,'assets');
 }
-document.getElementById('gcFixedAssetForm')?.addEventListener('submit',async e=>{e.preventDefault();if(userRole!=='administrator'||!sb||!user){appAlert('Administrator access required.');return;}const row={user_id:user.id,asset_name:document.getElementById('gcAssetName').value.trim(),category:document.getElementById('gcAssetCategory').value,purchase_date:document.getElementById('gcAssetPurchaseDate').value,purchase_cost:Number(document.getElementById('gcAssetCost').value),quantity:Number(document.getElementById('gcAssetQuantity').value),condition:document.getElementById('gcAssetCondition').value,location:document.getElementById('gcAssetLocation').value.trim()||null,notes:document.getElementById('gcAssetNotes').value.trim()||null};const {error}=await sb.from('gc_fixed_assets').insert(row);if(error){appAlert('Fixed asset could not be saved: '+error.message);return;}e.target.reset();document.getElementById('gcAssetQuantity').value='1';document.getElementById('gcAssetPurchaseDate').value=typeof today==='string'?today:new Date().toISOString().slice(0,10);await gcRenderFixedAssets(true);window.dispatchEvent(new Event('gcWorkingCapitalSourcesUpdated'));toast('Fixed asset saved');});
+document.getElementById('gcFixedAssetForm')?.addEventListener('submit',async e=>{
+ e.preventDefault();const form=e.currentTarget;if(form.dataset.saving==='true')return;form.dataset.saving='true';
+ const button=form.querySelector('button[type=submit],button:not([type])');if(button){button.disabled=true;button.dataset.oldText=button.textContent;button.textContent='Saving asset…'}
+ try{
+  if(userRole!=='administrator'||!sb||!user?.id)throw new Error('Administrator access required.');
+  const row={user_id:user.id,asset_name:document.getElementById('gcAssetName').value.trim(),category:document.getElementById('gcAssetCategory').value,purchase_date:document.getElementById('gcAssetPurchaseDate').value,purchase_cost:Number(document.getElementById('gcAssetCost').value),quantity:Number(document.getElementById('gcAssetQuantity').value),condition:document.getElementById('gcAssetCondition').value,location:document.getElementById('gcAssetLocation').value.trim()||null,notes:document.getElementById('gcAssetNotes').value.trim()||null};
+  if(!row.asset_name||!Number.isFinite(row.purchase_cost)||row.purchase_cost<0||Math.round(row.purchase_cost*100)!==row.purchase_cost*100||!Number.isInteger(row.quantity)||row.quantity<1||!window.gcIsValidIsoDateV98(row.purchase_date))throw new Error('Enter a valid asset name, purchase date, non-negative cost to two decimal places and whole-number quantity.');
+  const {data,error}=await sb.from('gc_fixed_assets').insert(row).select('id').maybeSingle();
+  if(error)throw error;if(!data?.id)throw new Error('Supabase did not confirm the fixed asset record.');
+  form.reset();document.getElementById('gcAssetQuantity').value='1';document.getElementById('gcAssetPurchaseDate').value=typeof today==='string'?today:new Date().toISOString().slice(0,10);
+  try{await gcRenderFixedAssets(true);window.dispatchEvent(new Event('gcWorkingCapitalSourcesUpdated'));toast('Fixed asset saved')}
+  catch(refreshError){appAlert('Fixed asset was saved, but the register could not refresh. Do not add it again; refresh the page. '+(refreshError?.message||''))}
+ }catch(error){appAlert('Fixed asset could not be saved: '+(error?.message||String(error)))}
+ finally{form.dataset.saving='false';if(button){button.disabled=false;button.textContent=button.dataset.oldText||'Save fixed asset'}}
+});
 document.getElementById('gcAssetSearch')?.addEventListener('input',()=>gcRenderFixedAssets(false));
 window.gcDeleteFixedAsset=async id=>{if(userRole!=='administrator')return appAlert('Administrator access required.');if(!await themedConfirm('Delete this fixed asset record?'))return;try{const {data,error}=await sb.from('gc_fixed_assets').delete().eq('id',id).eq('user_id',user.id).select('id').maybeSingle();if(error){appAlert('Fixed asset could not be deleted: '+error.message);return}if(!data){appAlert('No fixed asset was deleted. Refresh the register and check your permissions.');return}await gcRenderFixedAssets(true);window.dispatchEvent(new Event('gcWorkingCapitalSourcesUpdated'));toast('Fixed asset deleted')}catch(error){appAlert('Fixed asset could not be deleted: '+(error?.message||String(error)))}};
 document.getElementById('gcAssetExport')?.addEventListener('click',()=>window.gcDownloadCsv('grateful-collective-fixed-assets.csv',[['Asset name','Category','Purchase date','Purchase cost ZMW','Quantity','Total cost ZMW','Condition','Location','Notes'],...gcFixedAssetRows.map(a=>[a.asset_name,a.category,a.purchase_date,a.purchase_cost,a.quantity,Number(a.purchase_cost||0)*Number(a.quantity||0),a.condition,a.location,a.notes])]));
