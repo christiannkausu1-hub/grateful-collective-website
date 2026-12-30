@@ -15861,16 +15861,7 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
   while(i<rows.length)pay(rows[i]);return round2(principal+interest);
  }
  window.gcGetWorkingCapitalSnapshot=currentSnapshot;
- function addDashboardDetails(){
-  const page=document.getElementById('page-dashboard');if(!page)return;
-  const extra=page.querySelector('.gc-dashboard-extra');
-  if(extra&&!document.getElementById('gcDashTradeReceivables')){
-   const card=document.createElement('div');card.className='card';card.innerHTML='<div class="statlabel">OUTSTANDING TRADE RECEIVABLES</div><div class="statvalue" id="gcDashTradeReceivables">—</div><div class="small muted">Unpaid customer invoices and accrued increases · not cash</div>';extra.appendChild(card);
-  }
-  if(!document.getElementById('gcWorkingCapitalPanel')){
-   const panel=document.createElement('section');panel.className='gc-report-tools';panel.id='gcWorkingCapitalPanel';panel.innerHTML='<h3>WORKING CAPITAL &amp; RECORDED ASSETS</h3><p class="hint">Receivables, recoverable staff advances, inventory and petty cash are shown as assets. Supplier and approved payroll balances are obligations. Fixed assets are shown at gross recorded purchase cost (before depreciation). None of these non-cash amounts changes Bank, Cash, Airtel Money or MTN MoMo balances.</p><div class="gc-working-capital-grid"><div><b>RECEIVABLES &amp; CURRENT ASSETS</b><span id="gcWcTrade">Trade receivables: —</span><span id="gcWcSchool">School fees: —</span><span id="gcWcRent">Rental arrears: —</span><span id="gcWcShop">Shop credit: —</span><span id="gcWcAdvances">Staff advances recoverable: —</span><span id="gcWcInventory">Shop inventory at recorded cost: —</span><span id="gcWcPetty">Petty cash book balance: —</span><strong id="gcWcAssets">Total tracked current assets: —</strong><span id="gcWcFixed">Fixed assets gross cost: —</span><strong id="gcWcTotalAssets">Total recorded assets: —</strong></div><div><b>OUTSTANDING OBLIGATIONS</b><span id="gcWcPayables">Trade payables: —</span><span id="gcWcOpening">Supplier opening balances: —</span><span id="gcWcPayroll">Approved payroll: —</span><strong id="gcWcLiabilities">Total obligations: —</strong><strong id="gcWcNet">Tracked assets less obligations: —</strong></div></div><p class="hint" id="gcWcOtherAssets">Tracked assets exclude bank and other account balances to avoid mixing cash availability with non-cash assets. Fixed assets are gross historical costs, not a depreciated valuation. Requirement payments remain separate from tuition and use pupil update/creation date because individual receipt dates and channels are not stored. Teacher NAPSA return entries have no paid/unpaid status or remittance date, so they are excluded from automatic totals until settlement is recorded.</p>';const summary=page.querySelector('.gc-dashboard-financial-summary');if(summary)summary.insertAdjacentElement('afterend',panel);else page.appendChild(panel);
-  }
- }
+ function addDashboardDetails(){ /* Dashboard working-capital card intentionally removed at user request. */ }
  function moneyText(v){return typeof money==='function'?money(v):'K'+round2(v).toFixed(2)}
  function renderDetails(){
   if(typeof userRole!=='undefined'&&userRole!=='administrator')return;
