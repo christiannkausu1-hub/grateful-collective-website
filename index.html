@@ -3683,7 +3683,7 @@ window.closeRentalEdit=()=>{$('gcRentalEditOverlay').classList.remove('open')};
 $('gcRentalEditCancel').addEventListener('click',closeRentalEdit);
 $('gcRentalEditOverlay').addEventListener('click',e=>{if(e.target===$('gcRentalEditOverlay'))closeRentalEdit()});
 $('gcRentalEditForm').addEventListener('submit',async e=>{
- e.preventDefault();
+ e.preventDefault();const form=e.currentTarget;if(form.dataset.saving==='true')return;form.dataset.saving='true';
  const id=$('gcRentalEditId').value,building=$('gcRentalEditBuilding').value.trim(),tenant_name=$('gcRentalEditTenant').value.trim();
  const monthly_rent=Number($('gcRentalEditRent').value),due_day=Number($('gcRentalEditDueDay').value),rent_start_date=$('gcRentalEditStart').value;
  if(!building||!tenant_name||!(monthly_rent>0)||!Number.isInteger(due_day)||due_day<1||due_day>31||!/^\d{4}-\d{2}-\d{2}$/.test(rent_start_date)){
@@ -3700,7 +3700,7 @@ $('gcRentalEditForm').addEventListener('submit',async e=>{
   closeRentalEdit();renderRentalTables();toast('Rental details updated');
   try{await loadRecords()}catch(refreshError){console.error('Rental was saved, but the register refresh failed:',refreshError);toast('Rental saved. Register refresh will retry when you refresh the page.')}
  }catch(err){appAlert('Rental details were not updated: '+(err.message||String(err)))}
- finally{save.disabled=false;save.textContent='Save changes'}
+ finally{form.dataset.saving='false';save.disabled=false;save.textContent='Save changes'}
 });
 function plusMonthsClamped(iso,n){const [y,m,d]=iso.split('-').map(Number);const targetMonth=m-1+n;const ty=y+Math.floor(targetMonth/12),tm=((targetMonth%12)+12)%12;const last=new Date(Date.UTC(ty,tm+1,0)).getUTCDate();return `${ty}-${String(tm+1).padStart(2,'0')}-${String(Math.min(d,last)).padStart(2,'0')}`}
 function rentalPeriods(t){
