@@ -5066,7 +5066,8 @@ function gcRenderExtra(){
  $('gcTransferRows').innerHTML=tbl([['Date','From','To','Amount','Reference / notes','Action'],...gcTransfers.map(t=>[esc(t.transfer_date),esc(t.from_channel),esc(t.to_channel),money(t.amount),esc(t.reference||t.notes||''),`<button class="danger small" onclick="gcDeleteTransfer(${t.id})">Delete</button>`])],'No transfers recorded.');
  const arrears=[];
  const todayKey=String(today||new Date().toISOString().slice(0,10));
- pupils.forEach(p=>{const grade=gradeFees.find(f=>String(f.grade_name||'').trim().toLowerCase()===String(p.class_name||'').trim().toLowerCase()),fee=Number(grade?.fee_amount||0),paid=Number(p.amount_paid||0),balance=Math.max(0,fee-paid);if(balance>0)arrears.push(['SCHOOL FEES',`${p.full_name||'Pupil'} — ${p.class_name||'No grade'}`,'—',money(balance),'PUPILS','—'])});
+ const schoolArrears=typeof window.gcGetSchoolFeeArrearsByPupil==='function'?window.gcGetSchoolFeeArrearsByPupil():[];
+ schoolArrears.filter(row=>Number(row.balance)>0).forEach(row=>arrears.push(['SCHOOL FEES',`${row.name||'Pupil'} — ${row.className||'No grade'}`,'—',money(row.balance),'PUPILS','—']));
  // Group overdue periods by rental unit so the destructive unit-level action is shown once, not once per month.
  tenants.forEach(t=>{const overduePeriods=rentalPeriods(t).filter(p=>p.balance>0&&p.dueDate<=todayKey);if(!overduePeriods.length)return;const overdueTotal=overduePeriods.reduce((sum,p)=>sum+Number(p.balance||0),0),firstDue=overduePeriods.map(p=>p.dueDate).sort()[0];arrears.push(['RENTAL ARREARS',`${t.building||'Property'} / ${t.tenant_name||'Tenant'} · ${overduePeriods.length} overdue period(s)`,firstDue,money(overdueTotal),'RENTALS',`<button class="danger small" type="button" onclick="delTenant('${String(t.id).replace(/'/g, '&#39;')}')">Delete unit</button>`])});
  payables.filter(p=>payableBalance(p)>0).forEach(p=>{const supplier=suppliers.find(x=>String(x.id)===String(p.supplier_id)),due=String(p.due_date||''),status=due&&due<todayKey?'OVERDUE':due&&due===todayKey?'DUE TODAY':'OPEN';arrears.push([`TRADE PAYABLE · ${status}`,`${supplierDisplayName(supplier)} / ${p.invoice_number||('Invoice #'+p.id)}`,due||'—',money(payableBalance(p)),'TRADE PAYABLES','—'])});
@@ -16078,6 +16079,21 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
   if(remaining>0){const fallback=dateOf(p.updated_at)||dateOf(p.created_at)||todayKey();out.push({payment_date:fallback,amount:remaining,undatedResidual:true})}
   return out;
  }
+ function schoolFeeArrearsByPupil(){
+  const now=todayKey();
+  return arr(pupils).map(p=>{
+   const grade=arr(gradeFees).find(f=>cleanName(f.grade_name)===cleanName(p.class_name));
+   const fee=round2(moneyNum(grade?.fee_amount));
+   const issue=dateOf(p.enrollment_date)||dateOf(p.created_at)||now;
+   if(!fee||!issue||issue>now)return {id:p.id,name:p.full_name||'Pupil',className:p.class_name||'No grade',balance:0};
+   const payments=schoolPaymentsFor(p).filter(x=>validDate(x.payment_date)&&dateOf(x.payment_date)<=now&&moneyNum(x.amount)>0);
+   const prepaid=payments.filter(x=>dateOf(x.payment_date)<issue).reduce((sum,x)=>sum+moneyNum(x.amount),0);
+   let balance=Math.max(0,round2(fee-prepaid));
+   payments.filter(x=>dateOf(x.payment_date)>=issue).forEach(x=>{balance=round2(Math.max(0,balance-moneyNum(x.amount)))});
+   return {id:p.id,name:p.full_name||'Pupil',className:p.class_name||'No grade',balance};
+  });
+ }
+ window.gcGetSchoolFeeArrearsByPupil=schoolFeeArrearsByPupil;
  function rentDueDate(start,dueDay){const parts=start.split('-').map(Number);let y=parts[0],m=parts[1],day=parts[2];if(dueDay<day){m++;if(m>12){m=1;y++}}const last=new Date(y,m,0).getDate();return `${y}-${String(m).padStart(2,'0')}-${String(Math.min(dueDay,last)).padStart(2,'0')}`}
  function buildMovements(){
   const out=[],totals={assets:{'Trade Receivables':0,'School Fees':0,'Rental Arrears':0,'Shop Credit':0},liabilities:{'Trade Payables':0,'Supplier Opening Balances':0,'Approved Payroll':0}};
