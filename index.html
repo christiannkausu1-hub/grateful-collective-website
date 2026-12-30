@@ -4397,6 +4397,52 @@ button:disabled{opacity:.58;cursor:not-allowed}
   return false;
  }
  window.gcShopLedgerTransactionMatchesTransaction=gcShopLedgerTransactionMatchesTransaction;
+ function gcPayrollLedgerMatchesTransaction(payment,worker,transaction){
+  if(!payment||!transaction)return false;
+  const linkedId=payment.transaction_id||payment.accounting_transaction_id;
+  if(linkedId)return String(linkedId)===String(transaction.id);
+  const norm=value=>String(value??'').trim().toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+  if(String(transaction.type||'').trim().toLowerCase()!=='expense')return false;
+  if(!['payroll','workers payroll','workers and payroll'].includes(norm(transaction.area)))return false;
+  const date=payment.payment_date||payment.paid_date||payment.pay_date||payment.pay_period;
+  if(String(transaction.date||'').slice(0,10)!==String(date||'').slice(0,10))return false;
+  const amountCents=Math.round((Number(payment.net_pay||0)+Number.EPSILON)*100);
+  const transactionCents=Math.round((Number(transaction.amount||0)+Number.EPSILON)*100);
+  if(!Number.isFinite(amountCents)||amountCents<=0||amountCents!==transactionCents)return false;
+  const method=norm(payment.payment_method);
+  if(method&&method!==norm(transaction.method))return false;
+  const detail=norm([transaction.description,transaction.category,transaction.notes].filter(Boolean).join(' '));
+  const workerName=norm(worker?.full_name);
+  const reference=norm(payment.payment_reference);
+  const identifiesWorker=workerName.length>=3&&detail.includes(workerName);
+  const identifiesReference=reference.length>=4&&detail.includes(reference);
+  return identifiesWorker||identifiesReference;
+ }
+ window.gcPayrollLedgerMatchesTransaction=gcPayrollLedgerMatchesTransaction;
+ function gcPayableLedgerMatchesTransaction(payment,payable,supplier,transaction,methodOverride=null){
+  if(!payment||!transaction)return false;
+  const linkedId=payment.transaction_id||payment.accounting_transaction_id;
+  if(linkedId)return String(linkedId)===String(transaction.id);
+  const norm=value=>String(value??'').trim().toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+  if(String(transaction.type||'').trim().toLowerCase()!=='expense')return false;
+  if(!['trade payables','payables','supplier','suppliers'].includes(norm(transaction.area)))return false;
+  const date=payment.payment_date||payment.scheduled_date||payment.created_at;
+  if(String(transaction.date||'').slice(0,10)!==String(date||'').slice(0,10))return false;
+  const amountCents=Math.round((Number(payment.amount||0)+Number.EPSILON)*100);
+  const transactionCents=Math.round((Number(transaction.amount||0)+Number.EPSILON)*100);
+  if(!Number.isFinite(amountCents)||amountCents<=0||amountCents!==transactionCents)return false;
+  const expectedMethod=methodOverride||payment.method||payment.payment_method;
+  if(norm(expectedMethod)!==norm(transaction.method))return false;
+  const detail=norm([transaction.description,transaction.category,transaction.notes].filter(Boolean).join(' '));
+  const reference=norm(payment.reference);
+  const genericReferences=new Set(['automatic daily repayment','automatic repayment','daily repayment']);
+  const identifiesReference=reference.length>=4&&!genericReferences.has(reference)&&detail.includes(reference);
+  const invoiceNumber=norm(payable?.invoice_number);
+  const supplierName=norm(supplier?.name||supplier?.supplier_name||supplier?.business_name);
+  const identifiesInvoice=invoiceNumber.length>=3&&detail.includes(invoiceNumber)&&(!supplierName||detail.includes(supplierName));
+  return identifiesReference||identifiesInvoice;
+ }
+ window.gcPayableLedgerMatchesTransaction=gcPayableLedgerMatchesTransaction;
  function dashboardMovements(){
   const out=[],txRows=Array.isArray(transactions)?transactions:[],matched=new Set();
   const norm=v=>String(v||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,' ');
@@ -4427,8 +4473,21 @@ button:disabled{opacity:.58;cursor:not-allowed}
    const covered=feeTx.reduce((sum,t)=>sum+Math.max(0,Number(t.amount||0)),0);feeTx.forEach(t=>{const idx=txRows.indexOf(t);if(idx>=0)matched.add(idx)});
    const residualDate=String(r.updated_at||r.created_at||isoToday()).slice(0,10);const residual=Math.max(0,Number(r.amount_paid||0)-covered);if(residual>0)add(r,'Income','School fees',residualDate,residual,'School fees — '+(r.full_name||'Pupil'),['school','school fees']);
   });
-  (payrollRecords||[]).filter(r=>String(r.payment_status||'').trim().toLowerCase()==='paid').forEach(r=>add(r,'Expense','Workers & Payroll',r.payment_date||r.pay_period,r.net_pay,'Paid payroll',['payroll','workers payroll','workers and payroll']));
-  (payablePayments||[]).forEach(r=>add(r,'Expense','Trade Payables',r.payment_date||r.created_at,r.amount,'Supplier / trade payable payment',['trade payables','payables','supplier']));
+  const hasPayrollMirror=payment=>{
+   const worker=(workers||[]).find(w=>String(w.id)===String(payment.worker_id));
+   const idx=txRows.findIndex((tx,i)=>!matched.has(i)&&window.gcPayrollLedgerMatchesTransaction(payment,worker,tx));
+   if(idx>=0){matched.add(idx);return true}
+   return false;
+  };
+  (payrollRecords||[]).filter(r=>String(r.payment_status||'').trim().toLowerCase()==='paid').forEach(r=>add(r,'Expense','Workers & Payroll',r.payment_date||r.pay_period,r.net_pay,'Paid payroll',[],hasPayrollMirror));
+  const hasPayableMirror=payment=>{
+   const payable=(payables||[]).find(p=>String(p.id)===String(payment.payable_id));
+   const supplier=(suppliers||[]).find(s=>String(s.id)===String(payable?.supplier_id));
+   const idx=txRows.findIndex((tx,i)=>!matched.has(i)&&window.gcPayableLedgerMatchesTransaction(payment,payable,supplier,tx));
+   if(idx>=0){matched.add(idx);return true}
+   return false;
+  };
+  (payablePayments||[]).forEach(r=>add(r,'Expense','Trade Payables',r.payment_date||r.created_at,r.amount,'Supplier / trade payable payment',[],hasPayableMirror));
   const sales=typeof gcShopSales!=='undefined'&&Array.isArray(gcShopSales)?gcShopSales:[];
   const creditPayments=typeof gcShopCustomerPayments!=='undefined'&&Array.isArray(gcShopCustomerPayments)?gcShopCustomerPayments:[];
   const completed=sales.filter(x=>String(x.status||'').toUpperCase()==='COMPLETED');
