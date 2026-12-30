@@ -4482,13 +4482,65 @@ button:disabled{opacity:.58;cursor:not-allowed}
  </div></div>`;root.appendChild(s);
  s.querySelectorAll('[data-exp-tab]').forEach(b=>b.onclick=()=>{s.querySelectorAll('[data-exp-tab]').forEach(x=>x.classList.toggle('active',x===b));s.querySelectorAll('.gc-exp-pane').forEach(p=>p.classList.toggle('active',p.id==='gcExpPane-'+b.dataset.expTab))});
  $('gcExpDate').value=today();$('gcPettyDate').value=today();$('gcRecNext').value=today();$('gcBudgetMonth').value=month().slice(0,7);$('gcExpFrom').value=month();$('gcExpTo').value=today();
- $('gcExpenseForm').onsubmit=async e=>{e.preventDefault();if(userRole!=='administrator')return appAlert('Only an administrator can submit company expenses for approval.');const amount=Number($('gcExpAmount').value),ref=$('gcExpInvoice').value.trim();if(!(amount>0))return appAlert('Enter an amount greater than zero.');if(ref&&rows.some(r=>String(r.invoice_reference||'').trim().toLowerCase()===ref.toLowerCase()))return appAlert('That invoice/receipt reference already exists. Check the existing record before adding it again.');const file=$('gcExpFile').files[0];if(file&&file.size>10*1024*1024)return appAlert('Attachment exceeds 10 MB.');let attachment_path=null;if(file){const ext=(file.name.split('.').pop()||'file').toLowerCase(),path=`${user.id}/${Date.now()}-${crypto.randomUUID()}.${ext}`;const up=await sb.storage.from('gc-expense-attachments').upload(path,file,{contentType:file.type,upsert:false});if(up.error)return appAlert('Receipt upload failed. Apply the expense migration and check storage permissions. '+up.error.message);attachment_path=path}const payload={user_id:user.id,expense_date:$('gcExpDate').value,business_area:$('gcExpArea').value,category:$('gcExpCategory').value,description:$('gcExpDescription').value.trim(),amount,supplier:$('gcExpSupplier').value.trim()||null,invoice_reference:ref||null,payment_method:$('gcExpMethod').value,due_date:$('gcExpDue').value||null,frequency:$('gcExpFrequency').value||'One-time',auto_pay:$('gcExpAutoPay').value==='true',status:'Pending',notes:$('gcExpNotes').value.trim()||null,attachment_path};const {error}=await sb.from('gc_expense_management').insert(payload);if(error){if(attachment_path)await sb.storage.from('gc-expense-attachments').remove([attachment_path]);return appAlert('Expense could not be saved. Apply GC_EXPENSES_UPGRADE.sql first. '+error.message)}e.target.reset();$('gcExpDate').value=today();await refresh();toast('Expense saved as pending approval')};
+ $('gcExpenseForm').onsubmit=async e=>{
+ e.preventDefault();const form=e.currentTarget;if(form.dataset.saving==='true')return;
+ if(userRole!=='administrator')return appAlert('Only an administrator can submit company expenses for approval.');
+ form.dataset.saving='true';const button=form.querySelector('button[type=submit],button:not([type])');if(button){button.disabled=true;button.dataset.oldText=button.textContent;button.textContent='Saving expense…'}
+ let saved=false,attachment_path=form.dataset.gcPendingAttachmentPath||null;
+ const expenseId=form.dataset.gcPendingExpenseId||(crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(16).slice(2));
+ form.dataset.gcPendingExpenseId=expenseId;
+ try{
+  if(!user?.id||!sb)throw new Error('Your session has expired. Sign in again.');
+  const amount=Number($('gcExpAmount').value),ref=$('gcExpInvoice').value.trim();
+  if(!Number.isFinite(amount)||amount<=0||Math.round(amount*100)!==amount*100)throw new Error('Enter an amount greater than zero with no more than two decimal places.');
+  if(ref&&rows.some(r=>String(r.invoice_reference||'').trim().toLowerCase()===ref.toLowerCase()))throw new Error('That invoice/receipt reference already exists. Check the existing record before adding it again.');
+  const file=$('gcExpFile').files[0],allowedTypes=['image/jpeg','image/png','image/webp','application/pdf'];
+  if(file&&file.size>10*1024*1024)throw new Error('Attachment exceeds 10 MB.');
+  if(file&&!allowedTypes.includes(file.type))throw new Error('Use a JPG, PNG, WEBP or PDF attachment.');
+  if(file&&!attachment_path){
+   const ext=(file.name.split('.').pop()||'file').toLowerCase(),path=`${user.id}/${expenseId}-${crypto.randomUUID?crypto.randomUUID():Date.now()}.${ext}`;
+   const up=await sb.storage.from('gc-expense-attachments').upload(path,file,{contentType:file.type,upsert:false});
+   if(up.error)throw new Error('Receipt upload failed. Check the expense migration and storage permissions. '+up.error.message);
+   attachment_path=path;form.dataset.gcPendingAttachmentPath=path;
+  }
+  const payload={id:expenseId,user_id:user.id,expense_date:$('gcExpDate').value,business_area:$('gcExpArea').value,category:$('gcExpCategory').value,description:$('gcExpDescription').value.trim(),amount,supplier:$('gcExpSupplier').value.trim()||null,invoice_reference:ref||null,payment_method:$('gcExpMethod').value,due_date:$('gcExpDue').value||null,frequency:$('gcExpFrequency').value||'One-time',auto_pay:$('gcExpAutoPay').value==='true',status:'Pending',notes:$('gcExpNotes').value.trim()||null,attachment_path};
+  const result=await sb.from('gc_expense_management').insert(payload).select('id').maybeSingle();
+  if(result.error){
+   const check=await sb.from('gc_expense_management').select('id').eq('id',expenseId).eq('user_id',user.id).maybeSingle();
+   if(check.error)throw new Error('Expense save outcome is uncertain. Do not submit a new expense; retry this form or check the register. Original error: '+result.error.message+'; confirmation error: '+check.error.message);
+   if(!check.data?.id)throw new Error('Expense was not confirmed: '+result.error.message);
+  }else if(!result.data?.id){
+   const check=await sb.from('gc_expense_management').select('id').eq('id',expenseId).eq('user_id',user.id).maybeSingle();
+   if(check.error||!check.data?.id)throw new Error('Supabase did not confirm the expense. Check the register before trying again. '+(check.error?.message||''));
+  }
+  saved=true;form.reset();form.dataset.gcPendingExpenseId='';form.dataset.gcPendingAttachmentPath='';$('gcExpDate').value=today();
+  try{await refresh();toast('Expense saved as pending approval')}
+  catch(refreshError){appAlert('Expense was saved, but the register could not refresh. Do not submit it again; refresh the page. '+(refreshError?.message||''))}
+ }catch(error){appAlert(saved?'Expense was saved, but the register could not refresh. Do not submit it again; refresh the page.':'Expense could not be saved or confirmed: '+(error?.message||String(error)))}
+ finally{form.dataset.saving='false';if(button){button.disabled=false;button.textContent=button.dataset.oldText||'Submit expense'}}
+};
   function gcParseIsoDateV150(value){const m=String(value||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);if(!m)return null;try{const d=new Date(Date.UTC(Number(m[1]),Number(m[2])-1,Number(m[3])));return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===value?d:null}catch(_){return null}}
   function gcTodayZambiaV150(){const parts=new Intl.DateTimeFormat('en',{timeZone:'Africa/Lusaka',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const values=Object.fromEntries(parts.map(part=>[part.type,part.value]));return `${values.year}-${values.month}-${values.day}`}
   function gcIsoDateV150(d){return `${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}-${String(d.getUTCDate()).padStart(2,'0')}`}
   function gcNextRecurringDateV150(frequency,currentDue,anchorDate){const current=gcParseIsoDateV150(currentDue);if(!current)return null;const next=new Date(current.getTime());if(frequency==='Daily')next.setUTCDate(next.getUTCDate()+1);else if(frequency==='Weekly')next.setUTCDate(next.getUTCDate()+7);else if(frequency==='Monthly'||frequency==='Yearly'){const anchor=gcParseIsoDateV150(anchorDate);if(!anchor)return null;const year=frequency==='Monthly'?Math.floor((current.getUTCFullYear()*12+current.getUTCMonth()+1)/12):current.getUTCFullYear()+1;const month=frequency==='Monthly'?(current.getUTCMonth()+1)%12:anchor.getUTCMonth();const lastDay=new Date(Date.UTC(year,month+1,0)).getUTCDate();next.setUTCFullYear(year,month,Math.min(anchor.getUTCDate(),lastDay));}else return null;return gcIsoDateV150(next)}
   function gcMissingAnchorColumnV150(error){const code=String(error?.code||'');const message=String(error?.message||'');return code==='PGRST204'||code==='42703'||/recurrence_anchor_date.*(does not exist|schema cache|column)/i.test(message)}
-  $('gcRecurringForm').onsubmit=async e=>{e.preventDefault();const anchor=$('gcRecNext').value;const payload={user_id:user.id,business_area:$('gcRecArea').value,category:$('gcRecCategory').value,description:$('gcRecDescription').value.trim(),amount:Number($('gcRecAmount').value),supplier:$('gcRecSupplier').value.trim()||null,frequency:$('gcRecFrequency').value,next_due_date:anchor,...(['Monthly','Yearly'].includes($('gcRecFrequency').value)?{recurrence_anchor_date:anchor}:{}),end_date:$('gcRecEnd').value||null,auto_pay:$('gcRecAutoPay').value==='true',payment_method:$('gcRecMethod').value,notes:$('gcRecNotes').value.trim()||null};const {error}=await sb.from('gc_expense_recurring').insert(payload);if(error)return appAlert(gcMissingAnchorColumnV150(error)?'Recurring date-anchor support is not installed. No template was saved. Apply the targeted recurrence-anchor SQL before creating new monthly or yearly templates.':('Could not save template. '+error.message));e.target.reset();$('gcRecNext').value=today();await refresh();toast('Recurring template saved')};
+  $('gcRecurringForm').onsubmit=async e=>{
+ e.preventDefault();const form=e.currentTarget;if(form.dataset.saving==='true')return;form.dataset.saving='true';
+ const button=form.querySelector('button[type=submit],button:not([type])');if(button){button.disabled=true;button.dataset.oldText=button.textContent;button.textContent='Saving template…'}
+ try{
+  if(!user?.id||!sb)throw new Error('Your session has expired. Sign in again.');
+  const anchor=$('gcRecNext').value,amount=Number($('gcRecAmount').value);
+  if(!gcParseIsoDateV150(anchor)||!Number.isFinite(amount)||amount<=0||Math.round(amount*100)!==amount*100)throw new Error('Enter a valid next due date and a positive amount to two decimal places.');
+  const payload={user_id:user.id,business_area:$('gcRecArea').value,category:$('gcRecCategory').value,description:$('gcRecDescription').value.trim(),amount,supplier:$('gcRecSupplier').value.trim()||null,frequency:$('gcRecFrequency').value,next_due_date:anchor,...(['Monthly','Yearly'].includes($('gcRecFrequency').value)?{recurrence_anchor_date:anchor}:{}),end_date:$('gcRecEnd').value||null,auto_pay:$('gcRecAutoPay').value==='true',payment_method:$('gcRecMethod').value,notes:$('gcRecNotes').value.trim()||null};
+  const {data,error}=await sb.from('gc_expense_recurring').insert(payload).select('id').maybeSingle();
+  if(error)throw new Error(gcMissingAnchorColumnV150(error)?'Recurring date-anchor support is not installed. No template was saved. Apply the targeted recurrence-anchor SQL before creating new monthly or yearly templates. '+error.message:error.message);
+  if(!data?.id)throw new Error('Supabase did not confirm the recurring template.');
+  form.reset();$('gcRecNext').value=today();
+  try{await refresh();toast('Recurring template saved')}
+  catch(refreshError){appAlert('Recurring template was saved, but the register did not refresh. Do not submit it again; refresh the page. '+(refreshError?.message||''))}
+ }catch(error){appAlert('Could not save recurring template: '+(error?.message||String(error)))}
+ finally{form.dataset.saving='false';if(button){button.disabled=false;button.textContent=button.dataset.oldText||'Save recurring template'}}
+};
   $('gcRecGenerate').onclick=async()=>{
     const button=$('gcRecGenerate');
     if(button.dataset.busy==='true')return;
@@ -4550,7 +4602,22 @@ button:disabled{opacity:.58;cursor:not-allowed}
     }catch(error){appAlert('Recurring generation stopped: '+(error?.message||String(error))+' Check the register before retrying.')}
     finally{button.dataset.busy='false';button.disabled=false;button.textContent=oldText}
   };
- $('gcPettyForm').onsubmit=async e=>{e.preventDefault();const {error}=await sb.from('gc_petty_cash').insert({user_id:user.id,entry_date:$('gcPettyDate').value,entry_type:$('gcPettyType').value,business_area:$('gcPettyArea').value,description:$('gcPettyDescription').value.trim(),amount:Number($('gcPettyAmount').value),reference:$('gcPettyReference').value.trim()||null});if(error)return appAlert('Could not save petty cash entry. Apply migration first. '+error.message);e.target.reset();$('gcPettyDate').value=today();await refresh();toast('Petty cash entry saved')};
+ $('gcPettyForm').onsubmit=async e=>{
+ e.preventDefault();const form=e.currentTarget;if(form.dataset.saving==='true')return;form.dataset.saving='true';
+ const button=form.querySelector('button[type=submit],button:not([type])');if(button){button.disabled=true;button.dataset.oldText=button.textContent;button.textContent='Saving entry…'}
+ try{
+  if(!user?.id||!sb)throw new Error('Your session has expired. Sign in again.');
+  const amount=Number($('gcPettyAmount').value);
+  if(!Number.isFinite(amount)||amount<=0||Math.round(amount*100)!==amount*100)throw new Error('Enter an amount greater than zero to two decimal places.');
+  const payload={user_id:user.id,entry_date:$('gcPettyDate').value,entry_type:$('gcPettyType').value,business_area:$('gcPettyArea').value,description:$('gcPettyDescription').value.trim(),amount,reference:$('gcPettyReference').value.trim()||null};
+  const {data,error}=await sb.from('gc_petty_cash').insert(payload).select('id').maybeSingle();
+  if(error)throw error;if(!data?.id)throw new Error('Supabase did not confirm the petty cash entry.');
+  form.reset();$('gcPettyDate').value=today();
+  try{await refresh();toast('Petty cash entry saved')}
+  catch(refreshError){appAlert('Petty cash entry was saved, but the register did not refresh. Do not submit it again; refresh the page. '+(refreshError?.message||''))}
+ }catch(error){appAlert('Could not save petty cash entry: '+(error?.message||String(error)))}
+ finally{form.dataset.saving='false';if(button){button.disabled=false;button.textContent=button.dataset.oldText||'Save entry'}}
+};
  $('gcBudgetForm').onsubmit=async e=>{e.preventDefault();const payload={user_id:user.id,business_area:$('gcBudgetArea').value,category:$('gcBudgetCategory').value,period_month:$('gcBudgetMonth').value+'-01',budget_amount:Number($('gcBudgetAmount').value)};const {error}=await sb.from('gc_expense_budgets').upsert(payload,{onConflict:'user_id,business_area,category,period_month'});if(error)return appAlert('Could not save budget. Apply migration first. '+error.message);await refresh();toast('Department budget saved')};
  $('gcExpenseRefresh').onclick=refresh;$('gcExpGoPayables').onclick=()=>window.page('payables');$('gcExpGoPayroll').onclick=()=>window.page('payroll');['gcExpSearch','gcExpFilterArea','gcExpFilterStatus'].forEach(id=>$(id).addEventListener(id==='gcExpSearch'?'input':'change',renderRows));$('gcExpExport').onclick=()=>{const data=filteredRows();csv('grateful-collective-expenses.csv',['Date','Business area','Category','Description','Amount','Supplier','Invoice reference','Method','Frequency','Due date','Automatic payment','Status','Notes'],data.map(r=>[r.expense_date,gcAreaLabel(r.business_area),r.category,r.description,r.amount,r.supplier,r.invoice_reference,r.payment_method,r.frequency||'One-time',r.due_date,r.auto_pay?'Yes':'No',r.status,r.notes]))};$('gcExpPrint').onclick=()=>window.print();$('gcExpReportRun').onclick=renderReport;
  function filteredRows(){const q=($('gcExpSearch')?.value||'').trim(),a=$('gcExpFilterArea')?.value||'',st=$('gcExpFilterStatus')?.value||'';return rows.filter(r=>(!q||gcSearchMatches([r.expense_date,r.business_area,r.description,r.supplier,r.invoice_reference,r.category,r.notes,r.payment_method,r.due_date,r.amount,r.status],q))&&(!a||r.business_area===a)&&(!st||r.status===st))}
