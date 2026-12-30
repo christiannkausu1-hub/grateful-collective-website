@@ -157,6 +157,52 @@ try {
   assert.equal(clearedSearch.expanded, "false", "Clearing search did not collapse its results.");
   assert.equal(clearedSearch.hidden, true, "Clearing search left the results panel visible.");
 
+  // Exercise the custom searchable selects independently of account data.
+  // A one-character query must populate options immediately, not wait for a second key.
+  await page.evaluate(() => {
+    const host = document.createElement("div");
+    host.id = "gcSmokeSearchSelect";
+    const select = document.createElement("select");
+    select.innerHTML = [
+      '<option value="">Choose an item</option>',
+      '<option value="apple">Apple</option>',
+      '<option value="apricot">Apricot</option>',
+      '<option value="banana">Banana</option>',
+      '<option value="grape">Grape</option>',
+      '<option value="avocado">Avocado</option>',
+      '<option value="date">Date</option>'
+    ].join("");
+    host.append(select);
+    document.body.append(host);
+  });
+
+  const selectSearch = page.locator("#gcSmokeSearchSelect .gc-search-select-input");
+  await selectSearch.waitFor({ state: "attached", timeout: 5000 });
+  await selectSearch.fill("a");
+  const oneLetterSelectState = await page.locator("#gcSmokeSearchSelect").evaluate(host => ({
+    expanded: host.querySelector(".gc-search-select-input")?.getAttribute("aria-expanded"),
+    optionCount: host.querySelectorAll(".gc-search-select-option").length,
+    options: [...host.querySelectorAll(".gc-search-select-option")].map(option => option.textContent)
+  }));
+  assert.equal(oneLetterSelectState.expanded, "true", "One-character select query did not open its options.");
+  assert.equal(oneLetterSelectState.optionCount, 6, "One-character select query did not show every matching option immediately.");
+
+  await selectSearch.fill("ap");
+  const twoLetterSelectState = await page.locator("#gcSmokeSearchSelect").evaluate(host => ({
+    optionCount: host.querySelectorAll(".gc-search-select-option").length,
+    options: [...host.querySelectorAll(".gc-search-select-option")].map(option => option.textContent)
+  }));
+  assert.deepEqual(twoLetterSelectState.options, ["Apple", "Apricot", "Grape"], "Two-character select filtering returned unexpected options.");
+
+  await page.locator("#gcSmokeSearchSelect .gc-search-select-option").first().click();
+  const selectedEntryState = await page.locator("#gcSmokeSearchSelect").evaluate(host => ({
+    value: host.querySelector("select")?.value,
+    label: host.querySelector(".gc-search-select-input")?.value
+  }));
+  assert.deepEqual(selectedEntryState, { value: "apple", label: "Apple" }, "Selecting a searchable option did not update the underlying select.");
+  await page.locator("#gcSmokeSearchSelect").evaluate(host => host.remove());
+  await page.waitForTimeout(80);
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(120);
   const mobileLayout = await page.evaluate(() => ({
