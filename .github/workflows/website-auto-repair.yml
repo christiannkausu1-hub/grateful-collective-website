@@ -1,0 +1,163 @@
+name: Grateful Collective guarded automatic repair
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  push:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "*.css"
+      - "*.js"
+      - "manifest.webmanifest"
+      - "service-worker.js"
+      - "scripts/**"
+      - "tests/**"
+      - ".github/workflows/website-auto-repair.yml"
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: grateful-collective-automatic-repair
+  cancel-in-progress: false
+
+jobs:
+  verify-and-repair:
+    if: github.event_name != 'push' || github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out website source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          persist-credentials: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Cache Playwright package
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: gc-playwright-npm-${{ runner.os }}-v1
+
+      - name: Install pinned Playwright
+        run: npm install --no-save --no-package-lock playwright@1.56.1
+
+      - name: Cache Chromium
+        id: chromium-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: gc-playwright-chromium-${{ runner.os }}-1.56.1
+
+      - name: Install Chromium and system dependencies
+        if: steps.chromium-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+
+      - name: Run automatic repair unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Apply only approved deterministic repairs
+        run: |
+          mkdir -p "$RUNNER_TEMP/gc-repair"
+          python scripts/auto_repair.py \
+            --root . \
+            --report "$RUNNER_TEMP/gc-repair/auto-repair.json"
+
+      - name: Verify the complete website source
+        run: python scripts/verify_website.py
+
+      - name: Start local website for browser smoke test
+        shell: bash
+        run: |
+          python -m http.server 4173 --directory . \
+            > "$RUNNER_TEMP/gc-http-server.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/gc-http-server.pid"
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4173/ >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/gc-http-server.log"
+          exit 1
+
+      - name: Run unauthenticated browser smoke tests
+        run: node tests/browser-smoke.mjs
+
+      - name: Record repair and verification report
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/gc-repair"
+          {
+            echo "GRATEFUL COLLECTIVE GUARDED AUTOMATIC REPAIR"
+            echo "Run: $GITHUB_RUN_NUMBER"
+            echo "Commit: $GITHUB_SHA"
+            echo "Event: $GITHUB_EVENT_NAME"
+            echo
+            if [ -f "$RUNNER_TEMP/gc-repair/auto-repair.json" ]; then
+              cat "$RUNNER_TEMP/gc-repair/auto-repair.json"
+            else
+              echo "Repair engine did not produce a report."
+            fi
+            echo
+            echo "Git changes:"
+            git status --short
+          } > "$RUNNER_TEMP/gc-repair/complete-report.txt"
+
+      - name: Commit verified repairs to main
+        if: success() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          changed="$(git status --short)"
+          if [ -z "$changed" ]; then
+            echo "No eligible repair was needed."
+            exit 0
+          fi
+
+          while IFS= read -r path; do
+            case "$path" in
+              index.html|*.css) ;;
+              *)
+                echo "Blocked unexpected modified path: $path"
+                exit 1
+                ;;
+            esac
+          done < <(git status --short | sed -E 's/^...//')
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html '*.css'
+          if git diff --cached --quiet; then
+            echo "No eligible changes to commit."
+            exit 0
+          fi
+          git commit -m "fix(auto-repair): correct verified local asset paths"
+          git push origin HEAD:main
+
+      - name: Upload guarded repair report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: guarded-auto-repair-${{ github.run_number }}
+          path: ${{ runner.temp }}/gc-repair/
+          if-no-files-found: warn
+          retention-days: 30
