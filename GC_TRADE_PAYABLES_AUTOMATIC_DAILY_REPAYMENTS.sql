@@ -12,6 +12,45 @@ alter table public.trade_payable_payments
 create index if not exists gc_trade_payable_payments_schedule_date_idx
  on public.trade_payable_payments(user_id,payable_id,(coalesce(scheduled_date,payment_date)));
 
+-- Serialize manual payment entries and automatic daily catch-up on the same invoice.
+-- The daily function already holds this invoice row lock; manual inserts take it here
+-- before commit, so the next processor sees any payment entered for that date.
+create or replace function public.gc_lock_trade_payable_for_payment_v111()
+returns trigger
+language plpgsql
+security definer
+set search_path=public,pg_temp
+as $
+begin
+ if auth.uid() is null or new.user_id is distinct from auth.uid() then
+  raise exception 'Payment owner does not match the authenticated account';
+ end if;
+ if tg_op='UPDATE' and (
+   old.user_id is distinct from new.user_id
+   or old.payable_id is distinct from new.payable_id
+ ) then
+  raise exception 'A supplier payment cannot be moved to another account or invoice';
+ end if;
+ perform 1 from public.trade_payables
+ where id=new.payable_id and user_id=new.user_id
+ for update;
+ if not found then raise exception 'Supplier invoice not found or access denied'; end if;
+ return new;
+end;
+$;
+
+revoke all on function public.gc_lock_trade_payable_for_payment_v111() from public;
+
+drop trigger if exists gc_lock_trade_payable_for_payment_v111 on public.trade_payable_payments;
+create trigger gc_lock_trade_payable_for_payment_v111
+before insert or update on public.trade_payable_payments
+for each row execute function public.gc_lock_trade_payable_for_payment_v111();
+
+-- A database-level backstop: at most one automatic row can exist per invoice/date.
+create unique index if not exists gc_trade_payable_scheduled_daily_once_uidx
+ on public.trade_payable_payments(user_id,payable_id,scheduled_date)
+ where payment_source='scheduled_daily' and scheduled_date is not null;
+
 create or replace function public.gc_apply_daily_payable_repayments_v111(p_as_of date)
 returns integer
 language plpgsql
