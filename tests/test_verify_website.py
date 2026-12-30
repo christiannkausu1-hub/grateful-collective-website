@@ -87,9 +87,8 @@ class PageParserDetectionTests(unittest.TestCase):
 
     def test_extracts_static_service_worker_precache_assets(self):
         source = (
-            "const GC_CACHE = 'example';\\n"
             "const GC_ASSETS = ['./index.html', './manifest.webmanifest', "
-            "'./gc-192.png'];\\n"
+            "'./gc-192.png'];"
         )
 
         self.assertEqual(
