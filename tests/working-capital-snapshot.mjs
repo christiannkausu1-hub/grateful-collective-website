@@ -134,6 +134,9 @@ const totals = window.gcWorkingCapitalCurrent;
 assert.equal(snapshot.schoolFees, 700, 'School arrears include matched tuition receipts even if pupil.amount_paid is stale');
 const perPupilSchoolArrears = window.gcGetSchoolFeeArrearsByPupil();
 assert.equal(perPupilSchoolArrears[0]?.balance, 700, 'Per-pupil arrears use matched tuition receipts when pupil.amount_paid is stale');
+assert.equal(window.gcGetSchoolFeeArrearsForPupil(sandbox.pupils[0], '2026-12-09').paid, 0, 'Historical pupil fee totals exclude receipts after the selected term date');
+assert.equal(window.gcGetSchoolFeeArrearsForPupil(sandbox.pupils[0], '2026-12-09').balance, 1000, 'Historical pupil arrears retain fees that were unpaid at the selected term date');
+assert.equal(window.gcGetSchoolFeeArrearsForPupil(sandbox.pupils[0], '2026-12-30').paid, 300, 'Current pupil fee totals include matched tuition receipts');
 assert.equal(perPupilSchoolArrears.reduce((sum, row) => sum + row.balance, 0), snapshot.schoolFees, 'Per-pupil arrears reconcile exactly to the canonical school-fees snapshot');
 assert.equal(snapshot.rentArrears, 900, 'Rental arrears match the same due-period and receipt calculation as history');
 assert.equal(snapshot.shopCredit, 700, 'Shop credit balance reconciles initial deposits and linked instalments');
@@ -152,5 +155,12 @@ assert.ok(financialExtraScript.includes("gcWorkingCapitalSourcesUpdated"), 'The 
 const dashboardScript = scripts[3]?.[1] || '';
 assert.ok(dashboardScript.includes('const residualDate=String(r.updated_at||r.created_at||isoToday()).slice(0,10)'), 'School fee residual movements use the pupil update date when available');
 assert.ok(source.includes('const fallback=dateOf(p.updated_at)||dateOf(p.created_at)||todayKey()'), 'Working-capital school fee reductions use the same residual date fallback');
+
+const allInlineScripts = scripts.map(match => match[1]);
+const pupilTermScript = allInlineScripts.find(code => code.includes('function gcBuildClosedPupilArrearsRows')) || '';
+const pupilRegisterScript = allInlineScripts.find(code => code.includes('function renderPupils()')) || '';
+assert.ok(pupilTermScript.includes('gcGetSchoolFeeArrearsForPupil(p,term.termEndDate)'), 'Closed-term arrears use tuition receipts dated by term end');
+assert.ok(pupilRegisterScript.includes('gcGetSchoolFeeArrearsByPupil'), 'Pupil register uses the canonical tuition paid/balance breakdown');
+assert.ok(pupilRegisterScript.includes('summary?.balance??Math.max(0,fee-paid)'), 'Printed class lists use canonical tuition balances too');
 
 console.log('Working-capital snapshot calculation tests passed.');
