@@ -397,7 +397,7 @@ jobs:
           unzip -t "repair-package/GRATEFUL_COLLECTIVE_REPAIR_RUN_${GITHUB_RUN_NUMBER}.zip"
 
       - name: Preserve validated website ZIP
-        if: steps.js.outcome == 'success' && steps.html.outcome == 'success' && steps.css.outcome == 'success'
+        if: steps.js.outcome == 'success' && steps.html.outcome == 'success' && steps.css.outcome == 'success' && steps.sql.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: grateful-collective-website-zip-run-${{ github.run_number }}
