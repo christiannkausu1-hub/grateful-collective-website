@@ -81,7 +81,7 @@ jobs:
           failed=0
           while IFS= read -r -d '' file; do
             count=$((count + 1))
-            if node --check --input-type=module < "$file" >> audit/javascript.txt 2>&1; then
+            if node --check < "$file" >> audit/javascript.txt 2>&1; then
               echo "PASS: $file" >> audit/javascript.txt
             else
               echo "FAIL: $file" >> audit/javascript.txt
