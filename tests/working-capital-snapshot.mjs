@@ -163,4 +163,15 @@ assert.ok(pupilTermScript.includes('gcGetSchoolFeeArrearsForPupil(p,term.termEnd
 assert.ok(pupilRegisterScript.includes('gcGetSchoolFeeArrearsByPupil'), 'Pupil register uses the canonical tuition paid/balance breakdown');
 assert.ok(pupilRegisterScript.includes('summary?.balance??Math.max(0,fee-paid)'), 'Printed class lists use canonical tuition balances too');
 
+const pupilExportScript = allInlineScripts.find(code => code.includes('grateful-collective-pupils.csv')) || '';
+assert.ok(pupilExportScript.includes('gcGetSchoolFeeArrearsByPupil'), 'Pupil CSV export reads tuition paid totals from the canonical pupil helper');
+assert.ok(pupilExportScript.includes('schoolFeeSummaries.get(String(p.id))?.paid'), 'Pupil CSV export uses transaction-matched tuition receipts');
+const feeStatementScript = allInlineScripts.find(code => code.includes('pupil-fee-statement.csv')) || '';
+assert.ok(feeStatementScript.includes('gcGetSchoolFeeArrearsForPupil'), 'Pupil fee statements use the canonical per-pupil tuition helper');
+assert.ok(feeStatementScript.includes('schoolFeeSummary?.balance'), 'Pupil fee statements show the canonical outstanding tuition balance');
+const pupilDetailsScript = allInlineScripts.find(code => code.includes('function renderPupilRecordDetails')) || '';
+assert.ok(pupilDetailsScript.includes('gcGetSchoolFeeArrearsForPupil'), 'Pupil detail cards use the canonical tuition paid/balance calculation');
+const calculationHelpScript = allInlineScripts.find(code => code.includes('gcDashOutstanding:{')) || '';
+assert.ok(calculationHelpScript.includes('matched tuition receipts through today'), 'Dashboard calculation help accurately describes matched tuition receipts');
+
 console.log('Working-capital snapshot calculation tests passed.');
