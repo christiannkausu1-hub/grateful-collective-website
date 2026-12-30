@@ -4508,7 +4508,9 @@ button:disabled{opacity:.58;cursor:not-allowed}
 <script id="gc-expenses-upgrade">
 /* GC Expenses management: approvals, budgets, recurring templates, petty cash and reports. */
 (()=>{
- const $=id=>document.getElementById(id);let rows=[],recurring=[],petty=[],budgets=[];window.gcExpenseManagementRows=[];window.gcPettyCashRows=[];window.gcPettyCashLoaded=false;const areas=['School','TUCK SHOP','SALOON','GROCERY','Rentals','Administration'];
+ const $=id=>document.getElementById(id);
+ const escv=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ let rows=[],recurring=[],petty=[],budgets=[];window.gcExpenseManagementRows=[];window.gcPettyCashRows=[];window.gcPettyCashLoaded=false;const areas=['School','TUCK SHOP','SALOON','GROCERY','Rentals','Administration'];
  const cats=['Utilities','Rent','Stock / supplies','Salaries / wages','Transport','Repairs / maintenance','Stationery','Teaching materials','Cleaning supplies','Equipment','Internet / phone','Insurance','Other'];
  const opts=(arr,all=false)=>`${all?'<option value="">All areas</option>':''}`+arr.map(x=>`<option value="${escv(x)}">${escv(areaName(x))}</option>`).join('');
  const areaName=x=>x==='TUCK SHOP'?'GROCERY STORE':x;
