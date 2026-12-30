@@ -1,0 +1,11 @@
+{
+  "name": "grateful-collective-automation",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "wrangler": "4.102.0"
+  }
+}
