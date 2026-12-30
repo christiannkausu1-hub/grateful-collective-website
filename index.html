@@ -16281,6 +16281,39 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
  window.gcGetSchoolFeeArrearsForPupil=schoolFeeArrearsForPupil;
  window.gcGetSchoolFeeArrearsByPupil=schoolFeeArrearsByPupil;
  function rentDueDate(start,dueDay){const parts=start.split('-').map(Number);let y=parts[0],m=parts[1],day=parts[2];if(dueDay<day){m++;if(m>12){m=1;y++}}const last=new Date(y,m,0).getDate();return `${y}-${String(m).padStart(2,'0')}-${String(Math.min(dueDay,last)).padStart(2,'0')}`}
+ function gcShopCogsLedgerMatchesTransaction(sale,transaction,amount){
+  if(!sale||!transaction)return false;
+  const norm=value=>String(value??'').trim().toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+  const receipt=norm(sale.receipt_number);
+  if(receipt.length<4)return false;
+  const date=dateOf(sale.sale_date)||dateOf(sale.created_at);
+  if(dateOf(transaction.date)!==date)return false;
+  if(String(transaction.type||'').trim().toLowerCase()!=='expense')return false;
+  if(!/(shop|grocery|saloon|tuck)/.test(norm(transaction.area)))return false;
+  const expected=Math.round((Number(amount||0)+Number.EPSILON)*100);
+  const actual=Math.round((Number(transaction.amount||0)+Number.EPSILON)*100);
+  if(!Number.isFinite(expected)||expected<=0||expected!==actual)return false;
+  const detail=norm([transaction.description,transaction.category,transaction.notes].filter(Boolean).join(' '));
+  return detail.includes(receipt)&&/(cost of goods sold|cogs)/.test(detail);
+ }
+ window.gcShopCogsLedgerMatchesTransaction=gcShopCogsLedgerMatchesTransaction;
+ function gcShopStockLossMatchesTransaction(movement,product,transaction){
+  if(!movement||!transaction)return false;
+  if(movement.transaction_id)return String(movement.transaction_id)===String(transaction.id);
+  const kind=String(movement.movement_type||'').trim().toUpperCase();
+  if(!['DAMAGE','EXPIRED'].includes(kind)||!product?.product_name)return false;
+  const norm=value=>String(value??'').trim().toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+  if(dateOf(transaction.date)!==dateOf(movement.movement_date))return false;
+  if(String(transaction.type||'').trim().toLowerCase()!=='expense'||norm(transaction.method)!=='other')return false;
+  if(norm(transaction.area)!=='shop'||!norm(transaction.category).includes('stock loss'))return false;
+  const expected=Math.round((Number(movement.amount||0)+Number.EPSILON)*100);
+  const actual=Math.round((Number(transaction.amount||0)+Number.EPSILON)*100);
+  if(!Number.isFinite(expected)||expected<=0||expected!==actual)return false;
+  const detail=norm(transaction.description);
+  const productName=norm(product.product_name);
+  return detail.includes(kind.toLowerCase()+' stock loss')&&detail.includes(productName);
+ }
+ window.gcShopStockLossMatchesTransaction=gcShopStockLossMatchesTransaction;
  function buildMovements(){
   const out=[],totals={assets:{'Trade Receivables':0,'School Fees':0,'Rental Arrears':0,'Shop Credit':0},liabilities:{'Trade Payables':0,'Supplier Opening Balances':0,'Approved Payroll':0}};
   const recs=arr(window.gcTradeReceivables),recPays=arr(window.gcTradeReceivablePayments);
@@ -16330,11 +16363,20 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
   // Shop cost of goods sold and recorded stock losses were in detailed reports but
   // not in dashboard totals. Add them once here, suppressing any matching ledger entry.
   const tx=arr(transactions),used=new Set();
-  const mirror=(date,amount)=>{const target=Math.round(moneyNum(amount)*100),d=dateOf(date);const i=tx.findIndex((t,index)=>!used.has(index)&&String(t.type||'').toLowerCase()==='expense'&&dateOf(t.date)===d&&Math.round(moneyNum(t.amount)*100)===target&&/(shop|grocery|saloon|tuck)/.test(cleanName(t.area)));if(i>=0){used.add(i);return true}return false};
+  const mirrorShopCogs=(sale,amount)=>{
+   const i=tx.findIndex((t,index)=>!used.has(index)&&window.gcShopCogsLedgerMatchesTransaction(sale,t,amount));
+   if(i>=0){used.add(i);return true}
+   return false;
+  };
+  const mirrorStockLoss=(movement,product)=>{
+   const i=tx.findIndex((t,index)=>!used.has(index)&&window.gcShopStockLossMatchesTransaction(movement,product,t));
+   if(i>=0){used.add(i);return true}
+   return false;
+  };
   const completedSales=shopSales.filter(s=>String(s.status||'').toUpperCase()==='COMPLETED');
   const saleItems=arr(typeof gcShopSaleItems!=='undefined'?gcShopSaleItems:[]);
-  completedSales.forEach(s=>{const cost=round2(saleItems.filter(i=>String(i.sale_id)===String(s.id)).reduce((sum,i)=>sum+moneyNum(i.quantity)*moneyNum(i.unit_cost),0));if(cost>0&&!mirror(s.sale_date,cost))out.push({date:dateOf(s.sale_date)||dateOf(s.created_at),type:'Expense',amount:cost,area:'Shops · Cost of goods sold',description:'Shop cost of goods sold · '+(s.receipt_number||s.id),workingCapitalAdjustment:false,shopCostAdjustment:true})});
-  arr(typeof gcMovements!=='undefined'?gcMovements:[]).filter(m=>['EXPENSE','DAMAGE','EXPIRED'].includes(String(m.movement_type||'').toUpperCase())).forEach(m=>{const amount=moneyNum(m.amount),d=dateOf(m.movement_date);if(amount<=0||!d||m.transaction_id||mirror(d,amount))return;out.push({date:d,type:'Expense',amount,area:'Shops · Stock loss / expense',description:'Shop stock loss / expense · '+(m.product_name||m.reference||m.movement_type),workingCapitalAdjustment:false,shopCostAdjustment:true})});
+  completedSales.forEach(s=>{const cost=round2(saleItems.filter(i=>String(i.sale_id)===String(s.id)).reduce((sum,i)=>sum+moneyNum(i.quantity)*moneyNum(i.unit_cost),0));if(cost>0&&!mirrorShopCogs(s,cost))out.push({date:dateOf(s.sale_date)||dateOf(s.created_at),type:'Expense',amount:cost,area:'Shops · Cost of goods sold',description:'Shop cost of goods sold · '+(s.receipt_number||s.id),workingCapitalAdjustment:false,shopCostAdjustment:true})});
+  arr(typeof gcMovements!=='undefined'?gcMovements:[]).filter(m=>['EXPENSE','DAMAGE','EXPIRED'].includes(String(m.movement_type||'').toUpperCase())).forEach(m=>{const amount=moneyNum(m.amount),d=dateOf(m.movement_date),product=arr(typeof gcProducts!=='undefined'?gcProducts:[]).find(p=>String(p.id)===String(m.product_id));if(amount<=0||!d||m.transaction_id||mirrorStockLoss(m,product))return;out.push({date:d,type:'Expense',amount,area:'Shops · Stock loss / expense',description:'Shop stock loss / expense · '+(product?.product_name||m.product_name||m.reference||m.movement_type),workingCapitalAdjustment:false,shopCostAdjustment:true})});
   // Petty-cash book expenses are not transactions in this version of the schema.
   // Only actual Expense rows affect company negatives; opening funds, top-ups and
   // adjustments are movements within the cash book, not additional income.
