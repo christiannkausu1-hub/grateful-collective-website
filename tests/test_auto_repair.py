@@ -2,7 +2,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.auto_repair import (\n    correct_reference, repair_css_file, repair_html_file,\n    repair_manifest_file, repair_service_worker_file,\n)
+from scripts.auto_repair import (
+    correct_reference, repair_css_file, repair_html_file,
+    repair_manifest_file, repair_service_worker_file,
+)
 
 
 class CorrectReferenceTests(unittest.TestCase):
