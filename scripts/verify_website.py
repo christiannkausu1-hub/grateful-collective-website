@@ -27,10 +27,10 @@ CSS_IMPORT_RE = re.compile(
     re.IGNORECASE,
 )
 SERVICE_WORKER_ASSETS_RE = re.compile(
-    r"""\b(?:const|let|var)\s+GC_ASSETS\s*=\s*\[(?P<body>[\s\S]*?)\]""",
-    re.IGNORECASE,
+    r"\\b(?:const|let|var)\\s+GC_ASSETS\\s*=\\s*\\[(?P<body>.*?)\\]",
+    re.IGNORECASE | re.DOTALL,
 )
-JS_STRING_RE = re.compile(r"""(['"])(?P<value>[^'"\\\\]*)\\1""")
+JS_STRING_RE = re.compile(r"""(['"])(?P<value>[^'"]*)\\1""")
 
 
 DOM_ID_DEFINITION_PATTERNS = (
