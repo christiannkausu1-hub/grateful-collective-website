@@ -22,8 +22,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: grateful-collective-automatic-repair
-  cancel-in-progress: false
+  group: grateful-collective-auto-repair-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   verify-and-repair:
