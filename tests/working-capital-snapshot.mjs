@@ -453,14 +453,14 @@ assert.equal(shopCostSandbox.matchShopStockLoss({...damageMovement, movement_typ
   'Legacy generic EXPENSE movements cannot be hidden by a broad date/amount match');
 
 const workingCapitalScript = allInlineScripts.find(code => code.includes('function buildMovements()')) || '';
-const accurateReportScript = allInlineScripts.find(code => code.includes('window.gcRunAccurateReportV98=function')) || '';
+const accurateShopCostReportScript = allInlineScripts.find(code => code.includes('window.gcRunAccurateReportV98=function')) || '';
 assert.ok(workingCapitalScript.includes('window.gcShopCogsLedgerMatchesTransaction(sale,t,amount)'),
   'Working-capital totals use receipt-specific COGS matching');
 assert.ok(workingCapitalScript.includes('window.gcShopStockLossMatchesTransaction(movement,product,t)'),
   'Working-capital totals use product-specific stock-loss matching');
-assert.ok(accurateReportScript.includes('window.gcShopCogsLedgerMatchesTransaction(sale,tx,amount)'),
+assert.ok(accurateShopCostReportScript.includes('window.gcShopCogsLedgerMatchesTransaction(sale,tx,amount)'),
   'Accurate report fallback uses receipt-specific COGS matching');
-assert.ok(accurateReportScript.includes('window.gcShopStockLossMatchesTransaction(movement,product,tx)'),
+assert.ok(accurateShopCostReportScript.includes('window.gcShopStockLossMatchesTransaction(movement,product,tx)'),
   'Accurate report fallback uses product-specific stock-loss matching');
 
 console.log('Working-capital snapshot calculation tests passed.');
