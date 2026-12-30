@@ -70,14 +70,14 @@ try {
     }
 
     const workerSource = await workerResponse.text();
-    const cacheMatch = workerSource.match(/\\bconst\\s+GC_CACHE\\s*=\\s*(['"])(.*?)\\1/);
-    const assetsMatch = workerSource.match(/\\bconst\\s+GC_ASSETS\\s*=\\s*\\[([\\s\\S]*?)\\]/);
+    const cacheMatch = workerSource.match(/\bconst\s+GC_CACHE\s*=\s*(['"])(.*?)\1/);
+    const assetsMatch = workerSource.match(/\bconst\s+GC_ASSETS\s*=\s*\[([\s\S]*?)\]/);
     if (!cacheMatch || !assetsMatch) {
       throw new Error("Service worker cache declarations could not be inspected.");
     }
 
     const cacheName = cacheMatch[2];
-    const assetPaths = [...assetsMatch[1].matchAll(/(['"])(.*?)\\1/g)]
+    const assetPaths = [...assetsMatch[1].matchAll(/(['"])(.*?)\1/g)]
       .map(match => match[2]);
     const cacheNames = await caches.keys();
     if (!cacheNames.includes(cacheName)) {
