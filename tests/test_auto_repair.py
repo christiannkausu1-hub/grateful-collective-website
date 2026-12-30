@@ -44,12 +44,10 @@ class CorrectReferenceTests(unittest.TestCase):
         self.assertIsNone(correct_reference("missing.png", self.page, self.root))
 
     def test_path_traversal_is_rejected(self):
-        outside = self.root.parent / "outside.png"
-        outside.write_bytes(b"x")
-        try:
+        with tempfile.TemporaryDirectory() as outside_dir:
+            outside = Path(outside_dir) / "outside.png"
+            outside.write_bytes(b"x")
             self.assertIsNone(correct_reference("../outside.png", self.page, self.root))
-        finally:
-            outside.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
