@@ -175,9 +175,9 @@ const calculationHelpScript = allInlineScripts.find(code => code.includes('gcDas
 assert.ok(calculationHelpScript.includes('matched tuition receipts through today'), 'Dashboard calculation help accurately describes matched tuition receipts');
 
 const testMirrorStart = html.indexOf('function gcSchoolTestPaymentMatchesTransaction(');
-const testMirrorEnd = html.indexOf('\\n window.gcSchoolTestPaymentMatchesTransaction', testMirrorStart);
+const testMirrorEnd = html.indexOf('\n window.gcSchoolTestPaymentMatchesTransaction', testMirrorStart);
 assert.ok(testMirrorStart >= 0 && testMirrorEnd > testMirrorStart, 'Identity-safe test-payment mirror matcher exists');
-const testMirrorSource = html.slice(testMirrorStart, testMirrorEnd) + '\\nthis.matchTestPayment = gcSchoolTestPaymentMatchesTransaction;';
+const testMirrorSource = html.slice(testMirrorStart, testMirrorEnd) + '\nthis.matchTestPayment = gcSchoolTestPaymentMatchesTransaction;';
 const mirrorSandbox = {};
 vm.runInNewContext(testMirrorSource, mirrorSandbox, { filename: 'school-test-payment-mirror.js' });
 const payment = {
