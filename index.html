@@ -14645,21 +14645,26 @@ html body #app #page-pupils #pupilRows .gc-table-shell .tablewrap > table[data-g
   const shopSalesRange=(typeof gcShopSales!=='undefined'?gcShopSales:[]).filter(x=>String(x.status||'').toUpperCase()==='COMPLETED'&&inRange(x.sale_date)&&!x.transaction_id);
   const shopItemsRange=(typeof gcShopSaleItems!=='undefined'?gcShopSaleItems:[]).filter(i=>shopSalesRange.some(x=>String(x.id)===String(i.sale_id)));
   const expenseMirrorUsed=new Set();
-  const normArea=v=>String(v||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-  function hasShopExpenseMirror(date,amount){
-   const target=Math.round((Number(amount||0)+Number.EPSILON)*100),d=String(date||'').slice(0,10);
-   const idx=reportData.findIndex((t,i)=>!expenseMirrorUsed.has(i)&&String(t.type||'').toLowerCase()==='expense'&&String(t.date||'').slice(0,10)===d&&Math.round((Number(t.amount||0)+Number.EPSILON)*100)===target&&/(shop|grocery|saloon|tuck)/.test(normArea(t.area)));
-   if(idx>=0){expenseMirrorUsed.add(idx);return true}return false;
+  function hasShopCogsMirror(sale,amount){
+   const idx=reportData.findIndex((tx,i)=>!expenseMirrorUsed.has(i)&&window.gcShopCogsLedgerMatchesTransaction(sale,tx,amount));
+   if(idx>=0){expenseMirrorUsed.add(idx);return true}
+   return false;
+  }
+  function hasShopStockLossMirror(movement){
+   const product=typeof gcProducts!=='undefined'&&Array.isArray(gcProducts)?gcProducts.find(p=>String(p.id)===String(movement.product_id)):null;
+   const idx=reportData.findIndex((tx,i)=>!expenseMirrorUsed.has(i)&&window.gcShopStockLossMatchesTransaction(movement,product,tx));
+   if(idx>=0){expenseMirrorUsed.add(idx);return true}
+   return false;
   }
   let shopCogs=0;
   for(const sale of shopSalesRange){
    const saleCogs=shopItemsRange.filter(i=>String(i.sale_id)===String(sale.id)).reduce((sum,i)=>sum+Number(i.quantity||0)*Number(i.unit_cost||0),0);
-   if(saleCogs>0&&!hasShopExpenseMirror(sale.sale_date,saleCogs))shopCogs+=saleCogs;
+   if(saleCogs>0&&!hasShopCogsMirror(sale,saleCogs))shopCogs+=saleCogs;
   }
   const shopLossRows=(typeof gcMovements!=='undefined'?gcMovements:[]).filter(m=>['EXPENSE','DAMAGE','EXPIRED'].includes(String(m.movement_type||'').toUpperCase())&&inRange(m.movement_date));
   const shopLosses=shopLossRows.reduce((sum,m)=>{
    const amount=Number(m.amount||0);if(!(amount>0)||!Number.isFinite(amount)||m.transaction_id)return sum;
-   return sum+(hasShopExpenseMirror(m.movement_date,amount)?0:amount);
+   return sum+(hasShopStockLossMirror(m)?0:amount);
   },0);
   try{if(typeof window.gcRefreshDashboardFinancials==='function')window.gcRefreshDashboardFinancials()}catch(error){console.warn('Report could not refresh consolidated movement data:',error)}
   const hasConsolidatedSource=Array.isArray(window.gcCompanyMovements);
