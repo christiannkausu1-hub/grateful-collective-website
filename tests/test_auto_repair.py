@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.auto_repair import correct_reference, repair_css_file, repair_html_file
+from scripts.auto_repair import (\n    correct_reference, repair_css_file, repair_html_file,\n    repair_manifest_file, repair_service_worker_file,\n)
 
 
 class CorrectReferenceTests(unittest.TestCase):
@@ -162,6 +162,64 @@ class CorrectReferenceTests(unittest.TestCase):
         )
         from scripts.auto_repair import repair_expense_escape_helper
         self.assertEqual(repair_expense_escape_helper(page, self.root), [])
+
+    def test_manifest_icon_asset_case_is_corrected(self):
+        (self.root / "Brand.PNG").write_bytes(b"x")
+        manifest = self.root / "manifest.webmanifest"
+        manifest.write_text(
+            '{"icons":[{"src":"./brand.png"}],"shortcuts":'
+            '[{"icons":[{"src":"https://example.com/icon.png"}]}]}',
+            encoding="utf-8",
+        )
+
+        fixes = repair_manifest_file(manifest, self.root)
+        updated = json.loads(manifest.read_text(encoding="utf-8"))
+
+        self.assertEqual(updated["icons"][0]["src"], "./Brand.PNG")
+        self.assertEqual(
+            updated["shortcuts"][0]["icons"][0]["src"],
+            "https://example.com/icon.png",
+        )
+        self.assertEqual([fix["tag"] for fix in fixes], ["manifest-src"])
+
+    def test_manifest_dry_run_does_not_write_and_ambiguous_path_is_ignored(self):
+        (self.root / "Logo.PNG").write_bytes(b"x")
+        (self.root / "LOGO.PNG").write_bytes(b"y")
+        manifest = self.root / "manifest.webmanifest"
+        original = '{"icons":[{"src":"./logo.png"}]}'
+        manifest.write_text(original, encoding="utf-8")
+
+        fixes = repair_manifest_file(manifest, self.root, dry_run=True)
+
+        self.assertEqual(fixes, [])
+        self.assertEqual(manifest.read_text(encoding="utf-8"), original)
+
+    def test_service_worker_precache_asset_case_is_corrected(self):
+        (self.root / "Index.HTML").write_text("<html></html>", encoding="utf-8")
+        worker = self.root / "service-worker.js"
+        worker.write_text(
+            "const GC_CACHE = 'test-cache';\\n"
+            "const GC_ASSETS = ['./index.html', './missing.png'];\\n",
+            encoding="utf-8",
+        )
+
+        fixes = repair_service_worker_file(worker, self.root)
+        updated = worker.read_text(encoding="utf-8")
+
+        self.assertIn("'./Index.HTML'", updated)
+        self.assertIn("'./missing.png'", updated)
+        self.assertEqual([fix["tag"] for fix in fixes], ["service-worker-precache"])
+
+    def test_service_worker_dry_run_does_not_write(self):
+        (self.root / "Index.HTML").write_text("<html></html>", encoding="utf-8")
+        worker = self.root / "service-worker.js"
+        original = "const GC_ASSETS = ['./index.html'];"
+        worker.write_text(original, encoding="utf-8")
+
+        fixes = repair_service_worker_file(worker, self.root, dry_run=True)
+
+        self.assertEqual(len(fixes), 1)
+        self.assertEqual(worker.read_text(encoding="utf-8"), original)
 
     def test_path_traversal_is_rejected(self):
         with tempfile.TemporaryDirectory() as outside_dir:
