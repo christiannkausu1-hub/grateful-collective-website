@@ -217,5 +217,10 @@ assert.ok(dashboardUpgradeScript.includes('window.gcSchoolTestPaymentMatchesTran
 const accurateReportScript = allInlineScripts.find(code => code.includes('function hasSchoolPaymentMirror(r)')) || '';
 assert.ok(accurateReportScript.includes('window.gcSchoolTestPaymentMatchesTransaction(r,tx,pupil,test)'),
   'School operations report uses the same identity-safe test-payment mirror matching');
+const moneyChannelScript = allInlineScripts.find(code => code.includes('function gcRecordedBalance(channel,sinceDate,throughDate)')) || '';
+assert.ok(moneyChannelScript.includes('customMirror?customMirror(row):mirrored(aliases,type,when,value)'),
+  'Money-channel balances support source-specific ledger mirror matching');
+assert.ok(moneyChannelScript.includes('window.gcSchoolTestPaymentMatchesTransaction(payment,tx,pupil,test)'),
+  'Cash and bank balances use the same identity-safe test-payment mirror rule');
 
 console.log('Working-capital snapshot calculation tests passed.');
