@@ -29,6 +29,17 @@ class PageParserDetectionTests(unittest.TestCase):
             [("aria-describedby", "help"), ("aria-controls", "suggestions")],
         )
 
+    def test_collects_srcset_attributes(self):
+        parser = self.parse(
+            '<img srcset="small.png 1x, large.png 2x" alt="Brand">'
+            '<source srcset="data:image/png;base64,QUJD 1x">'
+        )
+
+        self.assertEqual(
+            parser.srcsets,
+            ["small.png 1x, large.png 2x", "data:image/png;base64,QUJD 1x"],
+        )
+
     def test_collects_inline_handlers_and_style_attributes(self):
         parser = self.parse(
             '<button onclick="return saveRecord(event)" '

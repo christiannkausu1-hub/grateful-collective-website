@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.auto_repair import correct_reference
+from scripts.auto_repair import correct_reference, repair_html_file
 
 
 class CorrectReferenceTests(unittest.TestCase):
@@ -42,6 +42,70 @@ class CorrectReferenceTests(unittest.TestCase):
 
     def test_missing_asset_is_not_fabricated(self):
         self.assertIsNone(correct_reference("missing.png", self.page, self.root))
+
+    def test_inline_style_attribute_asset_case_is_corrected(self):
+        (self.root / "Brand.PNG").write_bytes(b"x")
+        self.page.write_text(
+            '<html><body><div style="background-image:url(\'brand.png\')"></div></body></html>',
+            encoding="utf-8",
+        )
+
+        fixes = repair_html_file(self.page, self.root)
+
+        self.assertIn('url(\'Brand.PNG\')', self.page.read_text(encoding="utf-8"))
+        self.assertEqual(len(fixes), 1)
+        self.assertEqual(fixes[0]["tag"], "inline-style-attribute")
+
+    def test_inline_style_block_asset_case_is_corrected(self):
+        (self.root / "Brand.PNG").write_bytes(b"x")
+        self.page.write_text(
+            '<html><head><style>body{background:url("brand.png")}</style></head></html>',
+            encoding="utf-8",
+        )
+
+        fixes = repair_html_file(self.page, self.root)
+
+        self.assertIn('url("Brand.PNG")', self.page.read_text(encoding="utf-8"))
+        self.assertEqual(len(fixes), 1)
+        self.assertEqual(fixes[0]["tag"], "inline-style-block")
+
+    def test_srcset_unique_case_mismatch_is_corrected(self):
+        (self.root / "Small.PNG").write_bytes(b"x")
+        (self.root / "Large.PNG").write_bytes(b"y")
+        self.page.write_text(
+            '<img srcset="small.png 1x, large.png 2x" alt="Brand">',
+            encoding="utf-8",
+        )
+
+        fixes = repair_html_file(self.page, self.root)
+
+        updated = self.page.read_text(encoding="utf-8")
+        self.assertIn("Small.PNG 1x, Large.PNG 2x", updated)
+        self.assertEqual([fix["tag"] for fix in fixes], ["srcset", "srcset"])
+
+    def test_srcset_with_data_uri_is_left_entirely_unchanged(self):
+        (self.root / "Small.PNG").write_bytes(b"x")
+        srcset = 'small.png 1x, data:image/png;base64,QUJD 2x'
+        self.page.write_text(f'<img srcset="{srcset}">', encoding="utf-8")
+
+        fixes = repair_html_file(self.page, self.root)
+
+        self.assertEqual(fixes, [])
+        self.assertIn(srcset, self.page.read_text(encoding="utf-8"))
+
+    def test_inline_css_missing_or_ambiguous_asset_is_not_invented(self):
+        (self.root / "Brand.PNG").write_bytes(b"x")
+        (self.root / "BRAND.PNG").write_bytes(b"y")
+        self.page.write_text(
+            '<div style="background:url(\'brand.png\');mask:url(\'absent.svg\')"></div>',
+            encoding="utf-8",
+        )
+
+        fixes = repair_html_file(self.page, self.root)
+
+        self.assertEqual(fixes, [])
+        self.assertIn("brand.png", self.page.read_text(encoding="utf-8"))
+        self.assertIn("absent.svg", self.page.read_text(encoding="utf-8"))
 
     def test_missing_expense_escape_helper_is_restored(self):
         page = self.root / "index.html"
