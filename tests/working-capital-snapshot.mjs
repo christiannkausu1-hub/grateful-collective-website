@@ -297,4 +297,75 @@ assert.ok(moneyChannelScript.includes('window.gcShopLedgerTransactionMatchesTran
 assert.ok(moneyChannelScript.includes('row?.accounting_transaction_id'),
   'Money-channel balances recognise explicit accounting transaction links');
 
+const payrollMirrorStart = html.indexOf('function gcPayrollLedgerMatchesTransaction(');
+const payrollMirrorEnd = html.indexOf('\\n window.gcPayrollLedgerMatchesTransaction', payrollMirrorStart);
+assert.ok(payrollMirrorStart >= 0 && payrollMirrorEnd > payrollMirrorStart, 'Worker-specific payroll mirror matcher exists');
+const payrollMirrorSource = html.slice(payrollMirrorStart, payrollMirrorEnd) + '\\nthis.matchPayrollLedger = gcPayrollLedgerMatchesTransaction;';
+const payrollMirrorSandbox = {};
+vm.runInNewContext(payrollMirrorSource, payrollMirrorSandbox, { filename: 'payroll-ledger-mirror.js' });
+const payrollPayment = {
+  id: 801, worker_id: 81, pay_period: '2026-12-01',
+  payment_date: '2026-12-30', net_pay: 1500,
+  payment_method: 'Cash', payment_reference: 'PAY-REF-801'
+};
+const worker = { id: 81, full_name: 'Ada Worker' };
+const matchingPayrollTransaction = {
+  id: 'tx-payroll-801', date: '2026-12-30', type: 'Expense',
+  area: 'Workers & Payroll', category: 'Salary',
+  description: 'Salary payment — Ada Worker — PAY-REF-801',
+  amount: 1500, method: 'Cash'
+};
+assert.equal(payrollMirrorSandbox.matchPayrollLedger(payrollPayment, worker, matchingPayrollTransaction), true,
+  'A payroll transaction must identify the worker or payroll reference as well as amount/date/channel');
+assert.equal(payrollMirrorSandbox.matchPayrollLedger(payrollPayment, worker, {...matchingPayrollTransaction, description: 'Salary payment — Brian Worker — PAY-REF-999'}), false,
+  'An unrelated payroll expense with the same date, amount and channel cannot hide this worker payment');
+assert.equal(payrollMirrorSandbox.matchPayrollLedger(payrollPayment, worker, {...matchingPayrollTransaction, method: 'Bank'}), false,
+  'A different payroll payment channel is not treated as the same transaction');
+assert.equal(payrollMirrorSandbox.matchPayrollLedger({...payrollPayment, payment_reference: 'PAY-REF-801'}, null, matchingPayrollTransaction), true,
+  'A unique payroll reference can confirm the ledger link when the worker row is unavailable');
+assert.equal(payrollMirrorSandbox.matchPayrollLedger({...payrollPayment, accounting_transaction_id: 'tx-payroll-801'}, null, matchingPayrollTransaction), true,
+  'An explicit payroll accounting link is authoritative without a worker lookup');
+
+const payableMirrorStart = html.indexOf('function gcPayableLedgerMatchesTransaction(');
+const payableMirrorEnd = html.indexOf('\\n window.gcPayableLedgerMatchesTransaction', payableMirrorStart);
+assert.ok(payableMirrorStart >= 0 && payableMirrorEnd > payableMirrorStart, 'Invoice-specific supplier payment matcher exists');
+const payableMirrorSource = html.slice(payableMirrorStart, payableMirrorEnd) + '\\nthis.matchPayableLedger = gcPayableLedgerMatchesTransaction;';
+const payableMirrorSandbox = {};
+vm.runInNewContext(payableMirrorSource, payableMirrorSandbox, { filename: 'supplier-payment-ledger-mirror.js' });
+const supplierPayment = {
+  id: 901, payable_id: 91, payment_date: '2026-12-29',
+  amount: 800, method: 'Bank', reference: 'EFT-901'
+};
+const supplierInvoice = { id: 91, invoice_number: 'INV-2026-44', supplier_id: 92 };
+const supplier = { id: 92, name: 'Alpha Supplies' };
+const matchingSupplierTransaction = {
+  id: 'tx-supplier-901', date: '2026-12-29', type: 'Expense',
+  area: 'Trade Payables', category: 'Supplier payment',
+  description: 'Payment INV-2026-44 — Alpha Supplies',
+  amount: 800, method: 'Bank'
+};
+assert.equal(payableMirrorSandbox.matchPayableLedger(supplierPayment, supplierInvoice, supplier, matchingSupplierTransaction), true,
+  'A supplier payment can match through its invoice number and supplier identity');
+assert.equal(payableMirrorSandbox.matchPayableLedger(supplierPayment, supplierInvoice, supplier, {...matchingSupplierTransaction, description: 'Payment INV-2026-45 — Beta Traders'}), false,
+  'An unrelated supplier expense with the same date, amount and channel cannot hide this invoice payment');
+assert.equal(payableMirrorSandbox.matchPayableLedger(supplierPayment, supplierInvoice, supplier, {...matchingSupplierTransaction, method: 'Cash'}), false,
+  'A supplier payment on another channel cannot match the original payment');
+assert.equal(payableMirrorSandbox.matchPayableLedger({...supplierPayment, reference: 'Automatic daily repayment'}, supplierInvoice, supplier, matchingSupplierTransaction), true,
+  'A scheduled daily supplier payment is matched by its invoice and supplier, not its generic reference');
+assert.equal(payableMirrorSandbox.matchPayableLedger({...supplierPayment, reference: 'Automatic daily repayment'}, {id: 92, invoice_number: ''}, supplier, {...matchingSupplierTransaction, description: 'Automatic daily repayment'}), false,
+  'A generic automatic-repayment label alone is not sufficient identity to suppress a transaction');
+assert.equal(payableMirrorSandbox.matchPayableLedger({...supplierPayment, accounting_transaction_id: 'tx-supplier-901'}, null, null, matchingSupplierTransaction), true,
+  'An explicit supplier accounting link is authoritative without invoice or supplier lookups');
+
+const operationalDashboardScript = allInlineScripts.find(code => code.includes('function dashboardMovements()')) || '';
+assert.ok(operationalDashboardScript.includes('window.gcPayrollLedgerMatchesTransaction(payment,worker,tx)'),
+  'Company movements use worker-aware payroll mirror matching');
+assert.ok(operationalDashboardScript.includes('window.gcPayableLedgerMatchesTransaction(payment,payable,supplier,tx)'),
+  'Company movements use invoice-aware supplier payment mirror matching');
+const operationalChannelScript = allInlineScripts.find(code => code.includes('function gcRecordedBalance(channel,sinceDate,throughDate)')) || '';
+assert.ok(operationalChannelScript.includes('window.gcPayrollLedgerMatchesTransaction(payment,worker,tx)'),
+  'Money-channel balances use worker-aware payroll mirror matching');
+assert.ok(operationalChannelScript.includes('window.gcPayableLedgerMatchesTransaction(payment,payable,supplier,tx,methodOverride)'),
+  'Money-channel balances use invoice-aware supplier payment mirror matching');
+
 console.log('Working-capital snapshot calculation tests passed.');
