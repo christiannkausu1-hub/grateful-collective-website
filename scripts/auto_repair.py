@@ -155,6 +155,55 @@ def repair_html_file(path: Path, root: Path) -> list[dict[str, str]]:
     return report
 
 
+def repair_expense_escape_helper(
+    path: Path, root: Path, dry_run: bool = False
+) -> list[dict[str, str]]:
+    """Restore the known local HTML escaping helper if its expenses script calls it."""
+    text = path.read_text(encoding="utf-8")
+    pattern = re.compile(
+        r'(?P<open><script\b(?=[^>]*\bid=["\']gc-expenses-upgrade["\'])[^>]*>)'
+        r'(?P<body>[\s\S]*?)(?P<close></script\s*>)',
+        re.IGNORECASE,
+    )
+    match = pattern.search(text)
+    if not match:
+        return []
+
+    body = match.group("body")
+    if not re.search(r"\bescv\s*\(", body):
+        return []
+    if re.search(r"\b(?:const|let|var)\s+escv\b|\bfunction\s+escv\s*\(", body):
+        return []
+
+    anchor = re.search(
+        r"(?m)^[ \t]*const \$=id=>document\.getElementById\(id\);[ \t]*$",
+        body,
+    )
+    if not anchor:
+        return []
+
+    helper = (
+        "\n const escv=v=>String(v??'').replace(/[&<>\"']/g,c=>"
+        "({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"
+        "\"'\":'&#39;'}[c]));"
+    )
+    if not dry_run:
+        repaired_body = body[:anchor.end()] + helper + body[anchor.end():]
+        repaired = (
+            text[:match.start("body")]
+            + repaired_body
+            + text[match.end("body"):]
+        )
+        path.write_text(repaired, encoding="utf-8", newline="")
+
+    return [{
+        "file": path.relative_to(root).as_posix(),
+        "tag": "known-script-helper",
+        "from": "gc-expenses-upgrade: missing local escv helper",
+        "to": "gc-expenses-upgrade: local HTML escaping helper restored",
+    }]
+
+
 def repair_css_file(path: Path, root: Path) -> list[dict[str, str]]:
     text = path.read_text(encoding="utf-8")
     report: list[dict[str, str]] = []
@@ -200,6 +249,8 @@ def run(root: Path, dry_run: bool = False) -> dict[str, Any]:
                     })
         else:
             fixes.extend(repair_html_file(path, root))
+
+        fixes.extend(repair_expense_escape_helper(path, root, dry_run=dry_run))
 
     for path in sorted(root.glob("*.css")):
         if dry_run:
