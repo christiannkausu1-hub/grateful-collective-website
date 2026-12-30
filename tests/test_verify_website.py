@@ -1,6 +1,6 @@
 import unittest
 
-from scripts.verify_website import PageParser, find_unresolved_dom_references
+from scripts.verify_website import CSS_IMPORT_RE, PageParser, find_unresolved_dom_references
 
 
 class PageParserDetectionTests(unittest.TestCase):
@@ -57,6 +57,13 @@ class PageParserDetectionTests(unittest.TestCase):
         )
 
         self.assertEqual(parser.fragment_references, ["here"])
+
+    def test_detects_quoted_css_import_paths(self):
+        css = '@import "theme.css"; @import url("layout.css");'
+        self.assertEqual(
+            [match.group(1) for match in CSS_IMPORT_RE.finditer(css)],
+            ["theme.css"],
+        )
 
     def test_reports_fixed_dom_references_without_literal_definitions(self):
         findings = find_unresolved_dom_references([
