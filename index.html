@@ -15283,9 +15283,33 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
  if(typeof window.delTx==='function'){
   const oldDeleteTransaction=window.delTx;
   window.delTx=async function(id){
-   const linked=await sb.from('trade_receivable_payments').select('id').eq('transaction_id',id).eq('user_id',user.id).limit(1);
-   if(linked.error){window.appAlert?.('Could not check whether this transaction belongs to a receivable receipt. No deletion was made. '+linked.error.message);return;}
-   if((linked.data||[]).length){window.appAlert?.('This income transaction belongs to a trade receivable payment. Delete the receipt from the Receivable Payments register so both records stay in sync.');return;}
+   if(!user?.id||!sb){window.appAlert?.('Your session has expired. No transaction was deleted.');return;}
+   try{
+    const [receivable,rent,shopCredit,expense]=await Promise.all([
+     sb.from('trade_receivable_payments').select('id').eq('transaction_id',id).eq('user_id',user.id).limit(1),
+     sb.from('rental_payments').select('id').eq('transaction_id',id).eq('user_id',user.id).limit(1),
+     sb.from('gc_shop_customer_payments').select('id').eq('accounting_transaction_id',id).eq('user_id',user.id).limit(1),
+     sb.from('gc_expense_management').select('id').eq('transaction_id',id).eq('user_id',user.id).limit(1)
+    ]);
+    const failed=[receivable,rent,shopCredit,expense].find(result=>result.error);
+    if(failed){window.appAlert?.('Could not verify all linked source registers. No transaction was deleted. '+failed.error.message);return;}
+    if((receivable.data||[]).length){window.appAlert?.('This transaction belongs to a trade receivable payment. Delete the receipt from Receivables so both records stay in sync.');return;}
+    if((rent.data||[]).length){window.appAlert?.('This transaction belongs to a rent payment. Delete the receipt from Rent Payments so both records stay in sync.');return;}
+    if((shopCredit.data||[]).length){window.appAlert?.('This transaction belongs to a shop credit payment. Delete it from the Shop Credit Payments register so the sale balance is recalculated.');return;}
+    if((expense.data||[]).length){window.appAlert?.('This transaction belongs to a company expense. Change or manage it from Company Expenses so the source record and accounts stay in sync.');return;}
+
+    // Shop sale income mirrors do not carry a transaction_id on the sale row. Resolve
+    // their receipt reference and category before allowing direct ledger deletion.
+    const tx=(typeof transactions!=='undefined'?transactions:[]).find(row=>String(row.id)===String(id));
+    const saleMatch=tx&&tx.type==='Income'&&tx.area==='Shop'&&/ \\| Sales$/.test(String(tx.category||''))
+      ?String(tx.description||'').match(/^Shop sale (.+?) — /):null;
+    if(saleMatch){
+     const shop=String(tx.category).replace(/ \\| Sales$/,'');
+     const linkedSale=await sb.from('gc_shop_sales').select('id').eq('user_id',user.id).eq('shop',shop).eq('receipt_number',saleMatch[1]).limit(1);
+     if(linkedSale.error){window.appAlert?.('Could not verify the source shop sale. No transaction was deleted. '+linkedSale.error.message);return;}
+     if((linkedSale.data||[]).length){window.appAlert?.('This income entry belongs to a shop sale. Manage it from the Shop Sales register so its stock and paid totals remain consistent.');return;}
+    }
+   }catch(error){window.appAlert?.('Could not verify linked source records. No transaction was deleted. '+(error?.message||String(error)));return;}
    return oldDeleteTransaction(id);
   };
  }
