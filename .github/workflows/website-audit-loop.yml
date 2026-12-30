@@ -374,10 +374,40 @@ jobs:
         run: |
           set -euo pipefail
           test -s GC_DATABASE_REPAIRS_ALL_IN_ONE.sql
-          mkdir -p repair-sql-package
-          zip -j "repair-sql-package/GRATEFUL_COLLECTIVE_DATABASE_REPAIRS_RUN_${GITHUB_RUN_NUMBER}.zip" \
-            GC_DATABASE_REPAIRS_ALL_IN_ONE.sql
-          unzip -t "repair-sql-package/GRATEFUL_COLLECTIVE_DATABASE_REPAIRS_RUN_${GITHUB_RUN_NUMBER}.zip"
+          test -d supabase/migrations
+          migration_count=$(find supabase/migrations -maxdepth 1 -type f -name '*.sql' | wc -l)
+          test "$migration_count" -gt 0
+          mkdir -p repair-sql-package/supabase/migrations
+          cp GC_DATABASE_REPAIRS_ALL_IN_ONE.sql repair-sql-package/
+          cp supabase/migrations/*.sql repair-sql-package/supabase/migrations/
+          cat > repair-sql-package/README_DATABASE_REPAIRS.txt <<'EOF'
+          DATABASE REPAIR SOURCE ARCHIVE
+
+          This ZIP preserves both the consolidated SQL file and the versioned
+          Supabase migration history from the audited repository commit.
+
+          IMPORTANT:
+          - This is a source archive, not an instruction to execute every SQL
+            file in sequence.
+          - GC_DATABASE_REPAIRS_ALL_IN_ONE.sql is a consolidated repair script.
+          - Files under supabase/migrations/ are versioned migration sources;
+            some changes may overlap with the consolidated script.
+          - Before applying anything to an existing database, inspect its
+            migration history and compare the current schema and function state.
+          - The v151, v152 and v153 migrations in this repository snapshot have
+            already been applied to the connected production Supabase project.
+            Do not rerun them against that production database.
+          EOF
+          printf 'Versioned migration files included: %s\n' "$migration_count" > repair-sql-package/MIGRATION_FILE_COUNT.txt
+          (
+            cd repair-sql-package
+            zip -r "GRATEFUL_COLLECTIVE_DATABASE_REPAIRS_RUN_${GITHUB_RUN_NUMBER}.zip" \
+              GC_DATABASE_REPAIRS_ALL_IN_ONE.sql \
+              README_DATABASE_REPAIRS.txt \
+              MIGRATION_FILE_COUNT.txt \
+              supabase/migrations
+            unzip -t "GRATEFUL_COLLECTIVE_DATABASE_REPAIRS_RUN_${GITHUB_RUN_NUMBER}.zip"
+          )
 
       - name: Preserve database repair migration ZIP
         if: steps.sql.outcome == 'success'
