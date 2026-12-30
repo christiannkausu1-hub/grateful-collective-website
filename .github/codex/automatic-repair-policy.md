@@ -5,6 +5,7 @@ This policy governs the free scheduled repair workflow.
 ## Permitted automatic repairs
 - Correct local HTML src, href or poster asset paths when the only defect is letter casing and every path segment has exactly one unambiguous match.
 - Correct local CSS url() asset paths under the same unique-match rule.
+- Restore the local HTML-escaping helper in gc-expenses-upgrade only when that script calls escv, has no local declaration, and the exact safe insertion point exists.
 
 ## Required safeguards
 - Never invent, delete, replace, or download a website asset.
