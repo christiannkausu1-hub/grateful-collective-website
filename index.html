@@ -5185,13 +5185,26 @@ function gcRecordedBalance(channel,sinceDate,throughDate){
   return false;
  }
  (testPayments||[]).filter(r=>String(r.payment_status||'Paid').trim().toLowerCase()==='paid').forEach(r=>add(r,'Income',['school','tests','test fees'],amt(r,['amount','amount_paid']),date(r,['payment_date','paid_at','created_at']),1,hasTestPaymentMirror));
+ const hasPayrollMirror=payment=>{
+  const worker=(workers||[]).find(w=>String(w.id)===String(payment.worker_id));
+  const idx=txRows.findIndex((tx,i)=>!matched.has(i)&&window.gcPayrollLedgerMatchesTransaction(payment,worker,tx));
+  if(idx>=0){matched.add(idx);return true}
+  return false;
+ };
+ (payrollRecords||[]).filter(r=>/^(paid|complete|completed)$/i.test(String(r.payment_status||r.status||'').trim())).forEach(r=>add(r,'Expense',['payroll','workers payroll','workers and payroll'],amt(r,['net_pay','amount_paid','amount']),date(r,['payment_date','paid_date','pay_date','pay_period']),-1,hasPayrollMirror));
+ const hasPayableMirror=(payment,methodOverride)=>{
+  const payable=(payables||[]).find(p=>String(p.id)===String(payment.payable_id));
+  const supplier=(suppliers||[]).find(s=>String(s.id)===String(payable?.supplier_id));
+  const idx=txRows.findIndex((tx,i)=>!matched.has(i)&&window.gcPayableLedgerMatchesTransaction(payment,payable,supplier,tx,methodOverride));
+  if(idx>=0){matched.add(idx);return true}
+  return false;
+ };
  (payablePayments||[]).forEach(r=>{
   const effectiveChannel=gcAutomaticPayableChannelV121(r);
   const accountRow=effectiveChannel&&gcChannelKey(meth(r))!==effectiveChannel?{...r,method:effectiveChannel}:r;
   // Manual and scheduled supplier payments each reduce their actual selected channel once.
-  add(accountRow,'Expense',['trade payables','payables','supplier','suppliers'],amt(r,['amount','amount_paid','paid_amount']),date(r,['scheduled_date','payment_date','paid_at','created_at']),-1);
+  add(accountRow,'Expense',['trade payables','payables','supplier','suppliers'],amt(r,['amount','amount_paid','paid_amount']),date(r,['scheduled_date','payment_date','paid_at','created_at']),-1,row=>hasPayableMirror(row,effectiveChannel));
  });
- (payrollRecords||[]).filter(r=>/^(paid|complete|completed)$/i.test(String(r.payment_status||r.status||'').trim())).forEach(r=>add(r,'Expense',['payroll','workers payroll','workers and payroll'],amt(r,['net_pay','amount_paid','amount']),date(r,['payment_date','paid_date','pay_date','pay_period']),-1));
  const sales=rows('gcShopSales'),creditPayments=rows('gcShopCustomerPayments'),refunds=rows('gcShopRefunds');
  const hasShopSaleMirror=(sale,amount=amt(sale,['amount_paid','paid_amount']))=>{
   const idx=txRows.findIndex((tx,i)=>!matched.has(i)&&window.gcShopLedgerTransactionMatchesTransaction(sale,sale,tx,'sale',amount));
