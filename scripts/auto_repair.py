@@ -1,0 +1,248 @@
+#!/usr/bin/env python3
+"""Apply only deterministic, case-only corrections to local asset references.
+
+No files are created or deleted. No application logic, database source, credentials,
+or business records are modified. Only existing HTML/CSS asset URL spellings may
+be corrected, and only when every path segment has one unambiguous match.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import posixpath
+import re
+from html.parser import HTMLParser
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote, unquote, urlsplit, urlunsplit
+
+
+ATTRIBUTE_RE = re.compile(
+    r"""(?P<name>\b(?:src|href|poster)\s*=\s*)(?P<quote>["'])(?P<url>[^"']*)(?P=quote)""",
+    re.IGNORECASE,
+)
+CSS_URL_RE = re.compile(
+    r"""url\(\s*(?P<quote>["']?)(?P<url>[^)'"]+)(?P=quote)\s*\)""",
+    re.IGNORECASE,
+)
+
+
+def _inside_root(path: Path, root: Path) -> bool:
+    try:
+        path.resolve(strict=False).relative_to(root.resolve())
+        return True
+    except ValueError:
+        return False
+
+
+def correct_reference(raw_url: str, source_file: Path, root: Path) -> str | None:
+    """Return a corrected URL only for a unique case-insensitive path match."""
+    raw_url = raw_url.strip()
+    if not raw_url:
+        return None
+
+    parts = urlsplit(raw_url)
+    if parts.scheme or parts.netloc or parts.path.startswith("//") or not parts.path:
+        return None
+
+    decoded_path = unquote(parts.path)
+    if not Path(decoded_path).suffix:
+        return None
+
+    root = root.resolve()
+    source_file = source_file.resolve()
+    if not _inside_root(source_file, root):
+        return None
+
+    is_root_relative = decoded_path.startswith("/")
+    start = root if is_root_relative else source_file.parent
+    current = start
+    changed = False
+
+    for segment in decoded_path.replace("\\", "/").split("/"):
+        if segment in ("", "."):
+            continue
+        if segment == "..":
+            candidate = current / ".."
+            if not _inside_root(candidate, root):
+                return None
+            current = candidate.resolve(strict=False)
+            continue
+
+        exact = current / segment
+        if exact.exists():
+            selected = exact
+        else:
+            try:
+                matches = [
+                    child for child in current.iterdir()
+                    if child.name.casefold() == segment.casefold()
+                ]
+            except (OSError, NotADirectoryError):
+                return None
+            if len(matches) != 1:
+                return None
+            selected = matches[0]
+            changed = True
+
+        if not _inside_root(selected, root):
+            return None
+        current = selected
+
+    target = current.resolve(strict=False)
+    if not changed or not target.is_file() or not _inside_root(target, root):
+        return None
+
+    if is_root_relative:
+        new_path = "/" + target.relative_to(root).as_posix()
+    else:
+        rel_source = source_file.parent.relative_to(root).as_posix()
+        rel_target = target.relative_to(root).as_posix()
+        new_path = posixpath.relpath(rel_target, rel_source)
+        if decoded_path.startswith("./") and not new_path.startswith("."):
+            new_path = "./" + new_path
+
+    encoded_path = quote(new_path, safe="/-._~")
+    corrected = urlunsplit(("", "", encoded_path, parts.query, parts.fragment))
+    return corrected if corrected != raw_url else None
+
+
+class _HTMLReferences(HTMLParser):
+    def __init__(self, text: str):
+        super().__init__(convert_charrefs=False)
+        self.line_offsets = [0]
+        for match in re.finditer("\n", text):
+            self.line_offsets.append(match.end())
+        self.edits: list[tuple[int, int, str, str]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        raw = self.get_starttag_text() or ""
+        line, column = self.getpos()
+        tag_offset = self.line_offsets[line - 1] + column
+        for match in ATTRIBUTE_RE.finditer(raw):
+            self.edits.append(
+                (tag_offset + match.start("url"),
+                 tag_offset + match.end("url"),
+                 match.group("url"),
+                 tag)
+            )
+
+
+def repair_html_file(path: Path, root: Path) -> list[dict[str, str]]:
+    text = path.read_text(encoding="utf-8")
+    parser = _HTMLReferences(text)
+    parser.feed(text)
+    parser.close()
+
+    replacements: list[tuple[int, int, str]] = []
+    report: list[dict[str, str]] = []
+    for start, end, old_url, tag in parser.edits:
+        new_url = correct_reference(old_url, path, root)
+        if new_url:
+            replacements.append((start, end, new_url))
+            report.append({
+                "file": path.relative_to(root).as_posix(),
+                "tag": tag,
+                "from": old_url,
+                "to": new_url,
+            })
+
+    for start, end, new_url in sorted(replacements, reverse=True):
+        text = text[:start] + new_url + text[end:]
+
+    if replacements:
+        path.write_text(text, encoding="utf-8", newline="")
+    return report
+
+
+def repair_css_file(path: Path, root: Path) -> list[dict[str, str]]:
+    text = path.read_text(encoding="utf-8")
+    report: list[dict[str, str]] = []
+
+    def replace(match: re.Match[str]) -> str:
+        old_url = match.group("url").strip()
+        new_url = correct_reference(old_url, path, root)
+        if not new_url:
+            return match.group(0)
+        report.append({
+            "file": path.relative_to(root).as_posix(),
+            "tag": "css-url",
+            "from": old_url,
+            "to": new_url,
+        })
+        quote_char = match.group("quote")
+        return "url(" + quote_char + new_url + quote_char + ")"
+
+    updated = CSS_URL_RE.sub(replace, text)
+    if updated != text:
+        path.write_text(updated, encoding="utf-8", newline="")
+    return report
+
+
+def run(root: Path, dry_run: bool = False) -> dict[str, Any]:
+    root = root.resolve()
+    fixes: list[dict[str, str]] = []
+
+    for path in sorted(root.glob("*.html")):
+        if dry_run:
+            original = path.read_text(encoding="utf-8")
+            parser = _HTMLReferences(original)
+            parser.feed(original)
+            parser.close()
+            for _, _, old_url, tag in parser.edits:
+                new_url = correct_reference(old_url, path, root)
+                if new_url:
+                    fixes.append({
+                        "file": path.relative_to(root).as_posix(),
+                        "tag": tag,
+                        "from": old_url,
+                        "to": new_url,
+                    })
+        else:
+            fixes.extend(repair_html_file(path, root))
+
+    for path in sorted(root.glob("*.css")):
+        if dry_run:
+            original = path.read_text(encoding="utf-8")
+            for match in CSS_URL_RE.finditer(original):
+                old_url = match.group("url").strip()
+                new_url = correct_reference(old_url, path, root)
+                if new_url:
+                    fixes.append({
+                        "file": path.relative_to(root).as_posix(),
+                        "tag": "css-url",
+                        "from": old_url,
+                        "to": new_url,
+                    })
+        else:
+            fixes.extend(repair_css_file(path, root))
+
+    return {
+        "mode": "dry-run" if dry_run else "apply",
+        "fixed_count": len(fixes),
+        "fixes": fixes,
+        "scope": "unique case-only local asset reference corrections in root HTML/CSS files",
+        "changed_files": sorted({item["file"] for item in fixes}),
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
+    parser.add_argument("--report", type=Path)
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+
+    report = run(args.root, dry_run=args.dry_run)
+    rendered = json.dumps(report, indent=2, ensure_ascii=False)
+    print(rendered)
+
+    if args.report:
+        args.report.parent.mkdir(parents=True, exist_ok=True)
+        args.report.write_text(rendered + "\n", encoding="utf-8")
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
