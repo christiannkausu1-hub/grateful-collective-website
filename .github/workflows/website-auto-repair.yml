@@ -64,9 +64,12 @@ jobs:
           path: ~/.cache/ms-playwright
           key: gc-playwright-chromium-${{ runner.os }}-1.56.1
 
-      - name: Install Chromium and system dependencies
+      - name: Install Chromium system dependencies
+        run: npx playwright install-deps chromium
+
+      - name: Install Chromium browser
         if: steps.chromium-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
 
       - name: Run automatic repair unit tests
         run: python -m unittest discover -s tests -v
