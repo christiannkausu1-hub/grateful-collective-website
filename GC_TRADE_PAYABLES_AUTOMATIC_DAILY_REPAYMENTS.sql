@@ -45,7 +45,7 @@ declare
  v_to_principal numeric;
  v_payment_amount numeric;
  v_payment record;
- v_already_scheduled boolean;
+ v_day_has_payment boolean;
  v_created integer:=0;
 begin
  if v_uid is null then raise exception 'Authentication required'; end if;
@@ -152,7 +152,9 @@ begin
     v_interest:=v_interest+greatest(0,v_base*v_rate/100);
    end if;
 
-   -- Apply all already-recorded payments for this date in their original row order.
+   -- Apply existing manual or scheduled payments for this date first. A recorded
+   -- payment of any source satisfies the day's planned repayment and prevents a
+   -- second automatic deduction on the same date.
    for v_payment in
     select pp.amount
     from public.trade_payable_payments pp
@@ -172,11 +174,10 @@ begin
     select exists(
      select 1 from public.trade_payable_payments pp
      where pp.user_id=v_uid and pp.payable_id=v_invoice.id
-       and pp.payment_source='scheduled_daily'
        and coalesce(pp.scheduled_date,pp.payment_date)=v_day
-    ) into v_already_scheduled;
+    ) into v_day_has_payment;
 
-    if not v_already_scheduled then
+    if not v_day_has_payment then
      v_payment_amount:=round(least(v_daily_amount,v_principal+v_interest),2);
      if v_payment_amount>0 then
       insert into public.trade_payable_payments(
