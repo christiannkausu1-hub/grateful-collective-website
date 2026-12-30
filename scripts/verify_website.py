@@ -24,6 +24,38 @@ REQUIRED_FILES = [
 CSS_URL_RE = re.compile(r"""url\(\s*['"]?([^)'"]+)['"]?\s*\)""", re.IGNORECASE)
 
 
+DOM_ID_DEFINITION_PATTERNS = (
+    re.compile(r"""(?<![\w-])id\s*=\s*['"]([^'"]+)['"]""", re.IGNORECASE),
+    re.compile(r"""\.id\s*=\s*['"]([^'"]+)['"]""", re.IGNORECASE),
+    re.compile(r"""setAttribute\(\s*['"]id['"]\s*,\s*['"]([^'"]+)['"]""", re.IGNORECASE),
+)
+DOM_ID_REFERENCE_PATTERNS = (
+    re.compile(r"""(?:document\.)?getElementById\(\s*['"]([A-Za-z][\w:.-]*)['"]\s*\)"""),
+    re.compile(r"""\bbyId\(\s*['"]([A-Za-z][\w:.-]*)['"]\s*\)"""),
+    re.compile(r"""\$\(\s*['"]([A-Za-z][\w:.-]*)['"]\s*\)"""),
+    re.compile(r"""(?:document\.)?querySelector\(\s*['"]#([A-Za-z][\w:.-]*)['"]\s*\)"""),
+)
+
+
+def find_unresolved_dom_references(sources: list[str]) -> list[tuple[str, int]]:
+    """Return advisory-only fixed DOM ID references with no literal definition."""
+    combined = "\n".join(sources)
+    defined: set[str] = set()
+    for pattern in DOM_ID_DEFINITION_PATTERNS:
+        defined.update(match.group(1) for match in pattern.finditer(combined))
+
+    counts: dict[str, int] = {}
+    for pattern in DOM_ID_REFERENCE_PATTERNS:
+        for match in pattern.finditer(combined):
+            ident = match.group(1)
+            counts[ident] = counts.get(ident, 0) + 1
+
+    return sorted(
+        ((ident, count) for ident, count in counts.items() if ident not in defined),
+        key=lambda item: (-item[1], item[0]),
+    )
+
+
 class PageParser(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=False)
@@ -209,6 +241,10 @@ def main() -> int:
             errors.append(f"Manifest JSON invalid: {exc}")
 
     node_files = sorted(root.glob("*.js"))
+    source_texts = [html_path.read_text(encoding="utf-8")] if html_path.is_file() else []
+    source_texts.extend(path.read_text(encoding="utf-8") for path in node_files)
+    unresolved_dom = find_unresolved_dom_references(source_texts)
+
     with tempfile.TemporaryDirectory(prefix="gc-js-check-") as temp:
         temp_root = Path(temp)
         for js_path in node_files:
@@ -271,6 +307,14 @@ def main() -> int:
     print(f"Inline JavaScript event handlers checked: {len(parser.inline_handlers)}")
     print(f"Inline CSS blocks checked: {len(parser.inline_styles)}")
     print(f"Inline style attributes checked: {len(parser.inline_style_attributes)}")
+    print(
+        "Potential unresolved literal DOM references (advisory only): "
+        f"{len(unresolved_dom)}"
+    )
+    for ident, count in unresolved_dom[:40]:
+        print(f"WARN: DOM ID reference has no literal definition: {ident} (references: {count})")
+    if len(unresolved_dom) > 40:
+        print(f"WARN: {len(unresolved_dom) - 40} additional advisory DOM references omitted.")
     print("Manifest JSON is valid.")
     return 0
 
