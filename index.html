@@ -5264,7 +5264,7 @@ $('gcProductEditForm').addEventListener('submit',async e=>{
  if(barcode&&gcProducts.some(x=>String(x.id)!==String(id)&&String(x.barcode||'').trim()===barcode))return appAlert('That barcode is already in use.');
  if(Number(p.quantity)>0&&!await themedConfirm(`This item still has ${p.quantity} units (stock value ${money(Number(p.quantity)*Number(p.unit_cost||0))}). Continue editing its details?`))return;
  const save=$('gcProductEditSave');save.disabled=true;save.textContent='Saving…';
- try{const {data,error}=await sb.from('gc_shop_products').update({product_name:name,product_code:code||null,barcode:barcode||null,category:category||null,supplier_name:supplier||null,selling_price:nPrice,unit_cost:nCost,reorder_level:nReorder,is_active:active,updated_at:new Date().toISOString()}).eq('id',id).eq('user_id',user.id).select('id').maybeSingle();if(error)throw error;if(!data?.id)throw new Error('Supabase did not confirm that the product was updated. It may have been removed or your account may not have update permission.');gcCloseProductEdit();await gcLoadExtra();gcRenderExtra();toast('Product details updated')
+ try{const {data,error}=await sb.from('gc_shop_products').update({product_name:name,product_code:code||null,barcode:barcode||null,category:category||null,supplier_name:supplier||null,selling_price:nPrice,unit_cost:nCost,reorder_level:nReorder,is_active:active,updated_at:new Date().toISOString()}).eq('id',id).eq('user_id',user.id).select('id').maybeSingle();if(error)throw error;if(!data?.id)throw new Error('Supabase did not confirm that the product was updated. It may have been removed or your account may not have update permission.');gcCloseProductEdit();await gcLoadExtra();gcRenderExtra();toast('Product details updated')}
  catch(err){appAlert('Product details could not be updated: '+(err.message||String(err)))}
  finally{save.disabled=false;save.textContent='Save changes'}
 });
@@ -15080,7 +15080,7 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
    const payment=(typeof gcShopCustomerPayments!=='undefined'?gcShopCustomerPayments:[]).find(p=>String(p.id)===key);
    if(!payment){window.appAlert?.('Shop credit payment not found. Refresh the shop register.');return false;}
    const sale=(typeof gcShopSales!=='undefined'?gcShopSales:[]).find(s=>String(s.id)===String(payment.sale_id));
-   if(!await window.themedConfirm(`Delete this shop credit payment?\\n\\n${sale?.customer_name||'Customer'} · ${sale?.receipt_number||payment.sale_id}\\n${payment.payment_date||'—'} · ZMW ${Number(payment.amount||0).toFixed(2)}\\n\\nThe sale's amount-paid total will be recalculated. Any uniquely identifiable linked shop-income transaction will also be removed. This cannot be undone.`))return false;
+   if(!await window.themedConfirm(`Delete this shop credit payment?\n\n${sale?.customer_name||'Customer'} · ${sale?.receipt_number||payment.sale_id}\n${payment.payment_date||'—'} · ZMW ${Number(payment.amount||0).toFixed(2)}\n\nThe sale's amount-paid total will be recalculated. Any uniquely identifiable linked shop-income transaction will also be removed. This cannot be undone.`))return false;
    const {data,error}=await sb.rpc('gc_delete_shop_credit_payment_v120',{p_payment_id:key});
    if(error)throw new Error('Shop credit payment was not deleted: '+error.message);
    if(data!==true)throw new Error('Supabase did not confirm deletion of the shop credit payment.');
