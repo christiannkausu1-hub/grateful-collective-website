@@ -4347,7 +4347,7 @@ button:disabled{opacity:.58;cursor:not-allowed}
  function inRange(date){const d=String(date||'');return (!dashFrom||d>=dashFrom)&&(!dashTo||d<=dashTo)}
  function gcSchoolTestPaymentMatchesTransaction(payment,transaction,pupil,test){
   if(!payment||!transaction||!pupil?.full_name)return false;
-  const norm=value=>String(value??'').trim().toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+  const norm=value=>String(value??'').trim().toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
   if(payment.transaction_id&&String(payment.transaction_id)===String(transaction.id))return true;
   if(String(transaction.type||'').trim().toLowerCase()!=='income')return false;
   if(!['school','tests'].includes(norm(transaction.area)))return false;
@@ -4360,7 +4360,7 @@ button:disabled{opacity:.58;cursor:not-allowed}
   const detail=norm([transaction.description,transaction.category,transaction.notes].filter(Boolean).join(' '));
   const pupilName=norm(pupil.full_name),testName=norm(test?.test_name);
   const identifiesPupil=pupilName.length>=3&&detail.includes(pupilName);
-  const identifiesTest=/\\b(test|tests|exam|exams|assessment)\\b/.test(detail)||(testName.length>=4&&detail.includes(testName));
+  const identifiesTest=/\b(test|tests|exam|exams|assessment)\b/.test(detail)||(testName.length>=4&&detail.includes(testName));
   return identifiesPupil&&identifiesTest;
  }
  window.gcSchoolTestPaymentMatchesTransaction=gcSchoolTestPaymentMatchesTransaction;
