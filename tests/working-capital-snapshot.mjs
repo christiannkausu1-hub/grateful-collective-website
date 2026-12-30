@@ -208,7 +208,7 @@ assert.equal(mirrorSandbox.matchTestPayment(payment, {...matchingTestTransaction
   'A different payment channel must not be treated as the same test-payment mirror');
 assert.equal(mirrorSandbox.matchTestPayment(payment, {...matchingTestTransaction, amount: 301}, pupil, schoolTest), false,
   'A different payment amount must not be treated as the same test-payment mirror');
-assert.equal(mirrorSandbox.matchTestPayment({...payment, transaction_id: 'tx-tuition'}, unrelatedTuition, pupil, schoolTest), true,
+assert.equal(mirrorSandbox.matchTestPayment({...payment, transaction_id: 'tx-tuition'}, unrelatedTuition, null, schoolTest), true,
   'An explicit transaction ID is accepted as a definitive source link');
 
 const dashboardUpgradeScript = allInlineScripts.find(code => code.includes('function dashboardMovements()')) || '';
