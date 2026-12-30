@@ -146,7 +146,7 @@ assert.ok(financialExtraScript.includes("window.gcGetWorkingCapitalSnapshot"), '
 assert.ok(financialExtraScript.includes("gcWorkingCapitalSourcesUpdated"), 'The arrears register refreshes after receivables finish loading');
 
 const dashboardScript = scripts[3]?.[1] || '';
-assert.ok(dashboardScript.includes('const residualDate=r.updated_at||r.created_at||isoToday()'), 'School fee residual movements use the pupil update date when available');
+assert.ok(dashboardScript.includes('const residualDate=String(r.updated_at||r.created_at||isoToday()).slice(0,10)'), 'School fee residual movements use the pupil update date when available');
 assert.ok(source.includes('const fallback=dateOf(p.updated_at)||dateOf(p.created_at)||todayKey()'), 'Working-capital school fee reductions use the same residual date fallback');
 
 console.log('Working-capital snapshot calculation tests passed.');
