@@ -1,5 +1,5 @@
 CURRENT DATABASE REPAIR MIGRATIONS — 30 DECEMBER 2026
-- GC_SHOPS_ATOMIC_OPERATIONS.sql now includes the missing gc_delete_shop_credit_payment_v120 routine used by the shop credit-payment delete action. Re-run that additive migration to install the function.
+- GC_SHOP_CREDIT_PAYMENT_DELETE_FIX.sql installs the missing gc_delete_shop_credit_payment_v120 routine used by the shop credit-payment delete action. It is isolated so you do not need to rerun the complete shop setup migration.
 - GC_TRADE_PAYABLES_AUTOMATIC_DAILY_REPAYMENTS.sql adds the missing gc_apply_daily_payable_repayments_v111 routine and its payment_source / scheduled_date fields. Run it after the core finance tables and GC_PAYABLES_UPGRADE.sql exist.
 - Automatic daily supplier repayment processing writes entries to the supplier-payment ledger only; it does not transfer funds through a bank or mobile-money provider. The routine is administrator-only, account-scoped, date-idempotent, and limits replay to ten years.
 - These SQL files must be applied in Supabase SQL Editor by an authorised administrator. This repository change does not apply them to the live database or deploy the website.
