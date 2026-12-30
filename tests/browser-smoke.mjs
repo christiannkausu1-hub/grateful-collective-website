@@ -39,6 +39,71 @@ try {
   assert(shell.searchInput, "Global search input is missing.");
   assert(shell.searchResults, "Global search results container is missing.");
 
+  const pwaState = await page.evaluate(async () => {
+    if (!("serviceWorker" in navigator)) {
+      throw new Error("Service workers are not supported in the browser context.");
+    }
+
+    const registration = await new Promise((resolve, reject) => {
+      const timeout = setTimeout(
+        () => reject(new Error("The app service worker did not become ready within 15 seconds.")),
+        15000
+      );
+      navigator.serviceWorker.ready.then(
+        value => {
+          clearTimeout(timeout);
+          resolve(value);
+        },
+        error => {
+          clearTimeout(timeout);
+          reject(error);
+        }
+      );
+    });
+
+    const workerResponse = await fetch(
+      new URL("./service-worker.js", document.baseURI),
+      { cache: "no-store" }
+    );
+    if (!workerResponse.ok) {
+      throw new Error("Could not read the deployed service worker source.");
+    }
+
+    const workerSource = await workerResponse.text();
+    const cacheMatch = workerSource.match(/\bconst\s+GC_CACHE\s*=\s*(['"])(.*?)\1/);
+    const assetsMatch = workerSource.match(/\bconst\s+GC_ASSETS\s*=\s*\[([\s\S]*?)\]/);
+    if (!cacheMatch || !assetsMatch) {
+      throw new Error("Service worker cache declarations could not be inspected.");
+    }
+
+    const cacheName = cacheMatch[2];
+    const assetPaths = [...assetsMatch[1].matchAll(/(['"])(.*?)\1/g)]
+      .map(match => match[2]);
+    const cacheNames = await caches.keys();
+    if (!cacheNames.includes(cacheName)) {
+      throw new Error("The service worker activated without creating its declared cache.");
+    }
+
+    const cache = await caches.open(cacheName);
+    const assets = await Promise.all(assetPaths.map(async path => ({
+      path,
+      cached: Boolean(await cache.match(new URL(path, registration.scope).href))
+    })));
+
+    return {
+      activeWorker: Boolean(registration.active),
+      scope: registration.scope,
+      cacheName,
+      assets
+    };
+  });
+
+  assert(pwaState.activeWorker, "The app service worker is not active.");
+  assert(
+    pwaState.assets.length > 0 && pwaState.assets.every(asset => asset.cached),
+    "The service worker did not precache every declared asset: " + JSON.stringify(pwaState.assets)
+  );
+
   await page.evaluate(() => {
     const input = document.querySelector("#gcGlobalSearchInput");
     input.value = "a";
@@ -110,6 +175,7 @@ try {
   console.log(JSON.stringify({
     status: "passed",
     title: shell.title,
+    pwaServiceWorker: pwaState,
     oneCharacterSearch: searchState,
     twoCharacterSearch,
     clearedSearch,
