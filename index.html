@@ -4365,7 +4365,7 @@ button:disabled{opacity:.58;cursor:not-allowed}
   (pupils||[]).filter(r=>Number(r.amount_paid||0)>0).forEach(r=>{
    const pupilName=norm(r.full_name),feeTx=txRows.filter((t,i)=>!matched.has(i)&&String(t.type||'').toLowerCase()==='income'&&['school','school fees'].includes(norm(t.area))&&pupilName&&norm([t.description,t.category,t.notes].join(' ')).includes(pupilName)&&/fee|fees|tuition/i.test([t.description,t.category,t.notes].join(' ')));
    const covered=feeTx.reduce((sum,t)=>sum+Math.max(0,Number(t.amount||0)),0);feeTx.forEach(t=>{const idx=txRows.indexOf(t);if(idx>=0)matched.add(idx)});
-   const residual=Math.max(0,Number(r.amount_paid||0)-covered);if(residual>0)add(r,'Income','School fees',r.payment_date||r.enrollment_date||r.created_at,residual,'School fees — '+(r.full_name||'Pupil'),['school','school fees']);
+   const residualDate=String(r.updated_at||r.created_at||isoToday()).slice(0,10);const residual=Math.max(0,Number(r.amount_paid||0)-covered);if(residual>0)add(r,'Income','School fees',residualDate,residual,'School fees — '+(r.full_name||'Pupil'),['school','school fees']);
   });
   (payrollRecords||[]).filter(r=>String(r.payment_status||'').trim().toLowerCase()==='paid').forEach(r=>add(r,'Expense','Workers & Payroll',r.payment_date||r.pay_period,r.net_pay,'Paid payroll',['payroll','workers payroll','workers and payroll']));
   (payablePayments||[]).forEach(r=>add(r,'Expense','Trade Payables',r.payment_date||r.created_at,r.amount,'Supplier / trade payable payment',['trade payables','payables','supplier']));
