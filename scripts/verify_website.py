@@ -62,6 +62,7 @@ class PageParser(HTMLParser):
         self.ids: set[str] = set()
         self.duplicates: set[str] = set()
         self.references: list[str] = []
+        self.script_sources: list[str] = []
         self.fragment_references: list[str] = []
         self.label_references: list[str] = []
         self.aria_references: list[tuple[str, str]] = []
@@ -111,6 +112,8 @@ class PageParser(HTMLParser):
             self.inline_style_attributes.append(values["style"])
 
         if tag.lower() == "script":
+            if values.get("src"):
+                self.script_sources.append(values["src"])
             script_type = (values.get("type") or "").strip().lower()
             if not values.get("src") and script_type not in (
                 "application/json", "application/ld+json",
@@ -242,7 +245,13 @@ def main() -> int:
 
     node_files = sorted(root.glob("*.js"))
     source_texts = [html_path.read_text(encoding="utf-8")] if html_path.is_file() else []
-    source_texts.extend(path.read_text(encoding="utf-8") for path in node_files)
+    for raw_source in parser.script_sources:
+        parts = urlsplit(raw_source)
+        if parts.scheme or parts.netloc or parts.path.startswith("//") or not parts.path:
+            continue
+        candidate = root / unquote(parts.path).lstrip("/")
+        if inside(candidate, root) and candidate.is_file() and candidate.suffix.lower() in (".js", ".mjs"):
+            source_texts.append(candidate.read_text(encoding="utf-8"))
     unresolved_dom = find_unresolved_dom_references(source_texts)
 
     with tempfile.TemporaryDirectory(prefix="gc-js-check-") as temp:
