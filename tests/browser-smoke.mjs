@@ -126,6 +126,20 @@ try {
   assert.equal(searchState.expanded, "true", "One-character query did not expand search results.");
   assert.equal(searchState.hidden, false, "One-character query left search results hidden.");
 
+  // Simulate records arriving after the user has already typed a one-letter query.
+  // The open query must refresh from the new index without requiring another keystroke.
+  await page.evaluate(() => {
+    userRole = "administrator";
+    pupils = [{ id: "gc-search-smoke-1", full_name: "Ada Smoke", class_name: "Grade 1" }];
+    window.dispatchEvent(new Event("gcWorkingCapitalSourcesUpdated"));
+  });
+  const searchAfterDataLoad = await page.locator("#gcGlobalSearchResults").evaluate(root => ({
+    resultCount: root.querySelectorAll(".gc-search-result").length,
+    text: root.textContent
+  }));
+  assert.equal(searchAfterDataLoad.resultCount, 1, "One-character search did not refresh after records finished loading.");
+  assert.match(searchAfterDataLoad.text, /Ada Smoke/, "One-character search did not show the newly loaded pupil without another keystroke.");
+
   await page.evaluate(() => {
     const input = document.querySelector("#gcGlobalSearchInput");
     input.value = "ab";
