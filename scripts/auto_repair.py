@@ -272,7 +272,10 @@ def run(root: Path, dry_run: bool = False) -> dict[str, Any]:
         "mode": "dry-run" if dry_run else "apply",
         "fixed_count": len(fixes),
         "fixes": fixes,
-        "scope": "unique case-only local asset reference corrections in root HTML/CSS files",
+        "scope": (
+            "unique case-only local asset reference corrections in root HTML/CSS "
+            "plus restoration of the known missing expense HTML-escaping helper"
+        ),
         "changed_files": sorted({item["file"] for item in fixes}),
     }
 
