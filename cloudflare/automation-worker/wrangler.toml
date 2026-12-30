@@ -3,8 +3,7 @@ main = "src/index.js"
 compatibility_date = "2026-12-30"
 workers_dev = true
 
-# Cron triggers remain disabled until the Worker is connected to Cloudflare
-# and the GITHUB_TOKEN secret has been added in the Cloudflare dashboard.
+# UTC cron triggers dispatch the website audit and guarded repair workflows.
 [triggers]
 crons = ["*/5 * * * *", "*/15 * * * *"]
 
