@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.auto_repair import correct_reference, repair_html_file
+from scripts.auto_repair import correct_reference, repair_css_file, repair_html_file
 
 
 class CorrectReferenceTests(unittest.TestCase):
@@ -68,6 +68,29 @@ class CorrectReferenceTests(unittest.TestCase):
         self.assertIn('url("Brand.PNG")', self.page.read_text(encoding="utf-8"))
         self.assertEqual(len(fixes), 1)
         self.assertEqual(fixes[0]["tag"], "inline-style-block")
+
+    def test_quoted_css_import_path_case_is_corrected(self):
+        (self.root / "Theme.CSS").write_text("body{}", encoding="utf-8")
+        css = self.root / "main.css"
+        css.write_text('@import "theme.css";\\nbody{color:black}', encoding="utf-8")
+
+        fixes = repair_css_file(css, self.root)
+
+        self.assertIn('@import "Theme.CSS";', css.read_text(encoding="utf-8"))
+        self.assertEqual(len(fixes), 1)
+        self.assertEqual(fixes[0]["tag"], "css-import")
+
+    def test_inline_style_block_quoted_css_import_is_corrected(self):
+        (self.root / "Theme.CSS").write_text("body{}", encoding="utf-8")
+        self.page.write_text(
+            '<style>@import "theme.css"; body{color:black}</style>',
+            encoding="utf-8",
+        )
+
+        fixes = repair_html_file(self.page, self.root)
+
+        self.assertIn('@import "Theme.CSS";', self.page.read_text(encoding="utf-8"))
+        self.assertEqual([fix["tag"] for fix in fixes], ["css-import"])
 
     def test_srcset_unique_case_mismatch_is_corrected(self):
         (self.root / "Small.PNG").write_bytes(b"x")
