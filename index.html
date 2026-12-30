@@ -16316,6 +16316,8 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
   if(!Number.isFinite(expected)||expected<=0||expected!==actual)return false;
   const detail=norm(transaction.description);
   const productName=norm(product.product_name);
+  const movementNote=norm(movement.description),transactionNote=norm(transaction.notes);
+  if(movementNote&&transactionNote!==movementNote)return false;
   return detail.includes(kind.toLowerCase()+' stock loss')&&detail.includes(productName);
  }
  window.gcShopStockLossMatchesTransaction=gcShopStockLossMatchesTransaction;
