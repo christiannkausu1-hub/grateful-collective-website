@@ -20,7 +20,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path=public,pg_temp
-as $
+as $gc_payable_payment_lock$
 begin
  if auth.uid() is null or new.user_id is distinct from auth.uid() then
   raise exception 'Payment owner does not match the authenticated account';
@@ -37,7 +37,7 @@ begin
  if not found then raise exception 'Supplier invoice not found or access denied'; end if;
  return new;
 end;
-$;
+$gc_payable_payment_lock$;
 
 revoke all on function public.gc_lock_trade_payable_for_payment_v111() from public;
 
