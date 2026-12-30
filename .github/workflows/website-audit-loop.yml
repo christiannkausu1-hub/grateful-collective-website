@@ -25,10 +25,10 @@ jobs:
 
     steps:
       - name: Download website source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
@@ -362,7 +362,7 @@ jobs:
 
       - name: Save audit report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: website-audit-${{ github.run_number }}
           path: audit/
@@ -412,7 +412,7 @@ jobs:
 
       - name: Preserve database repair migration ZIP
         if: steps.sql.outcome == 'success'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: grateful-collective-database-repairs-run-${{ github.run_number }}
           path: repair-sql-package/*.zip
@@ -439,7 +439,7 @@ jobs:
 
       - name: Preserve validated eight-file website ZIP
         if: steps.js.outcome == 'success' && steps.html.outcome == 'success' && steps.css.outcome == 'success' && steps.sql.outcome == 'success'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: grateful-collective-website-zip-run-${{ github.run_number }}
           path: repair-package/*.zip
