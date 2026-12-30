@@ -215,7 +215,7 @@ class CorrectReferenceTests(unittest.TestCase):
         self.assertEqual([fix["tag"] for fix in fixes], ["service-worker-precache"])
 
     def test_service_worker_dry_run_does_not_write(self):
-        (self.root / "Index.HTML").write_text("<html></html>", encoding="utf-8")
+        (self.root / "AppShell.HTML").write_text("<html></html>", encoding="utf-8")
         worker = self.root / "service-worker.js"
         original = "const GC_ASSETS = ['./appshell.html'];"
         worker.write_text(original, encoding="utf-8")
