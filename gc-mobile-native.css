@@ -628,3 +628,15 @@ html[data-gc-device="mobile"] #app #gcBottomNav {
   display:grid!important;
   grid-template-columns:repeat(2,minmax(0,1fr))!important;
 }
+
+
+/* Mobile users do not need the desktop Quick Actions toolbar.
+   Remove it entirely from the phone flow; desktop keeps the toolbar. */
+@media (max-width:760px), (pointer:coarse) and (max-device-width:1000px) {
+  #app #gcQuickToolbar {
+    display:none!important;
+  }
+}
+html[data-gc-device="mobile"] #app #gcQuickToolbar {
+  display:none!important;
+}
