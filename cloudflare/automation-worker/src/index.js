@@ -26,7 +26,7 @@ function base64ToBytes(value) {
 function bytesToBase64Url(value) {
   let binary = "";
   for (const byte of new Uint8Array(value)) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+  return btoa(binary).replaceAll("=", "").split("+").join("-").split("/").join("_");
 }
 
 async function createSignedInputs(workflow, controller, scheduledAt, env) {
@@ -60,7 +60,7 @@ async function createSignedInputs(workflow, controller, scheduledAt, env) {
     values.automation_scheduled_at,
     values.automation_issued_at,
     values.automation_nonce,
-  ].join("\\n");
+  ].join(String.fromCharCode(10));
 
   const signature = await crypto.subtle.sign(
     { name: "ECDSA", hash: "SHA-256" },
