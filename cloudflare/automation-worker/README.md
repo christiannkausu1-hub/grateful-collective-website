@@ -1,95 +1,82 @@
 # Grateful Collective automation scheduler
 
-This Worker is the Cloudflare-hosted scheduler for the existing GitHub Actions
-audit and guarded-repair workflows. It does not change website files or perform
-repairs itself. GitHub Actions remains the execution and verification layer.
+This Worker is the only timer for the website audit and guarded-repair
+workflows. It dispatches signed workflow runs to GitHub Actions; it does not
+edit website files or perform repairs itself.
 
-## Workflow mapping
+## Active schedule
+
+The Wrangler configuration in this directory currently enables these UTC
+Cron Triggers:
 
 - Every 5 minutes: workflow ID 474056307 (website audit).
 - Every 15 minutes: workflow ID 474358009 (guarded automatic repair).
-- Both dispatches target the main branch.
-- The Worker uses controller.cron to identify which scheduled trigger fired.
 
-## Initial deployment — schedules intentionally disabled
+Both dispatches target the `main` branch. The Worker identifies the active
+trigger using `controller.cron`.
 
-The Wrangler configuration initially contains an empty cron list. Keep it
-disabled until the Worker is connected to the repository and its GitHub token
-secret has been installed. This prevents failed scheduled calls during setup.
+The GitHub Actions workflow files intentionally have no `schedule` trigger.
+Do not restore GitHub's native scheduled triggers while the Cloudflare Cron
+Triggers are active: doing so would create duplicate runs and unsigned
+schedule runs that cannot prove Cloudflare initiated them. Push,
+pull-request (where configured), and signed `workflow_dispatch` triggers
+remain available.
 
-In Cloudflare:
+## Cloudflare deployment
 
-1. Open Workers & Pages and choose Create application.
-2. Choose GitHub and connect the repository
-   christiannkausu1-hub/grateful-collective-website.
-3. Set the Worker name to grateful-collective-automation.
-4. Set the project root directory to cloudflare/automation-worker.
-5. Use main as the production branch.
-6. Leave the build command empty and use npx wrangler deploy as the deploy
-   command. Save and deploy the Worker.
+The Cloudflare Worker is named `grateful-collective-automation`.
 
-Cloudflare's Worker Git integration uses the Wrangler configuration in the
-selected root directory. The Worker name must match the Wrangler name above.
+Its Git-connected Worker Build should use:
 
-## Add the GitHub token as a Cloudflare secret
+1. Repository: `christiannkausu1-hub/grateful-collective-website`.
+2. Production branch: `main`.
+3. Project root directory: `cloudflare/automation-worker`.
+4. Build command: leave empty.
+5. Deploy command: `npx wrangler deploy`.
 
-Create a GitHub fine-grained personal access token with:
+Cloudflare reads `wrangler.toml` from that project root. The deployed
+Worker name must match the name in that file.
 
-- Resource owner: christiannkausu1-hub.
-- Repository access: only grateful-collective-website.
-- Repository permission: Actions — Read and write.
-- An expiry date that the owner can renew before it expires.
+## Required encrypted secrets
 
-Do not paste the token into source code, a URL, a GitHub file, or this chat.
+The Worker needs two Cloudflare Secrets:
 
-In the Cloudflare Worker dashboard, open Settings / Variables and Secrets,
-add a variable of type Secret named GITHUB_TOKEN, and paste the token value.
-Save the secret. A Worker secret is encrypted and is available to the Worker
-as env.GITHUB_TOKEN.
+- `GITHUB_TOKEN`: a GitHub fine-grained token scoped to this repository with
+  Actions read/write permission.
+- `AUTOMATION_SIGNING_PRIVATE_KEY`: the one-line PKCS#8 base64 P-256 private
+  key supplied separately to the repository owner.
 
-## Add the Cloudflare dispatch-signing secret
+Do not put either secret in source code, GitHub files, URLs, or logs. Do not
+paste either secret into chat. The private signing key belongs only in the
+Cloudflare Worker Secret store.
 
-Add a second variable of type Secret named
-`AUTOMATION_SIGNING_PRIVATE_KEY`. Paste the one-line PKCS#8 base64 private
-key supplied by the repository owner. Do not add this private key to GitHub,
-the repository, Worker variables, or logs.
+The corresponding public key is held in
+`scripts/verify_cloudflare_dispatch.mjs`. Each dispatch signs the proof
+version, target workflow ID, Cloudflare cron expression, scheduled time,
+issue time, and a unique nonce. The GitHub workflow verifies the signature
+before running its audit or repair steps. A missing or invalid proof blocks
+a `workflow_dispatch` run.
 
-The matching public key is held in
-`scripts/verify_cloudflare_dispatch.mjs`. Each Worker dispatch includes a
-timestamp, unique nonce, target workflow ID, cron expression and ECDSA
-signature. The GitHub workflow verifies that signature before running its
-audit or repair steps. A missing key or invalid signature blocks a
-workflow_dispatch run.
+## Verification
 
-## Activate the schedules after setup
+A GitHub HTTP 204 means that a dispatch was accepted, not that the workflow
+later succeeded. Verify the resulting GitHub Actions run and confirm its
+`Verify signed Cloudflare dispatch` step passed.
 
-Only after the repository-connected Worker is deployed and GITHUB_TOKEN has
-been saved as a Secret should the Wrangler cron list be enabled.
-
-The repository owner should then remove the old schedule stanzas from the two
-GitHub Actions workflow files at the same time the Cloudflare triggers are
-enabled. Keep each workflow's push, pull_request (where present), and
-workflow_dispatch triggers intact. That prevents double-running both timer
-systems.
-
-Cloudflare Cron Triggers use UTC. The two interval expressions are
-timezone-independent. Trigger changes can take several minutes and up to
-15 minutes to propagate.
+Cloudflare Worker Build history and Worker invocation logs are the source of
+truth for whether the latest Worker version deployed and whether Cron
+Triggers invoked it. The repository's automated tests validate the Worker
+code and Wrangler configuration but cannot inspect Cloudflare's live account.
 
 ## Local tests
 
-Run npm test from this directory. Tests use Node's built-in test runner and
-mock the GitHub API; they do not need a live token or network access.
+Run `npm test` from this directory. Tests use Node's built-in test runner
+and mock the GitHub API; they do not need a live token or network access.
 
 ## Operations and security
 
 - The GitHub token is sent only in the Authorization header to api.github.com.
-- The token is scoped to Actions write on this one repository.
-- The Worker logs dispatch acceptance or failure without logging the token.
-- A GitHub HTTP 204 means the dispatch was accepted, not that the workflow
-  run later succeeded. Check the GitHub Actions run itself for final status.
-- Scheduled invocations can be missed during Cloudflare trigger propagation.
-  Monitor Worker invocation logs and the resulting GitHub workflow_dispatch
-  runs after activation.
-- Renew the fine-grained token before it expires. If it expires, update the
-  Cloudflare GITHUB_TOKEN secret; never modify the source file.
+- A successful dispatch is recorded without logging either secret.
+- Renew the fine-grained GitHub token before it expires and update the
+  Cloudflare `GITHUB_TOKEN` Secret when it is renewed.
+- Keep the private signing key only in Cloudflare's encrypted Secret store.
