@@ -72,5 +72,16 @@ class MobileCompactLayoutTests(unittest.TestCase):
         self.assertIn("#app #gcBottomNav", css)
         self.assertIn("#app #gcBottomNav[hidden]", css)
 
+
+    def test_quick_actions_toolbar_is_removed_only_on_mobile(self):
+        css = (ROOT / "gc-mobile-native.css").read_text(encoding="utf-8")
+        html = (ROOT / "index.html").read_text(encoding="utf-8")
+        marker = '<link href="gc-mobile-native.css?v=3" rel="stylesheet"/>'
+        self.assertIn(marker, html)
+        self.assertIn("@media (max-width:760px), (pointer:coarse) and (max-device-width:1000px)", css)
+        self.assertIn("#app #gcQuickToolbar {\n    display:none!important;", css)
+        self.assertIn('html[data-gc-device="mobile"] #app #gcQuickToolbar {\n  display:none!important;', css)
+        self.assertIn("#gcQuickToolbar", html)
+
 if __name__ == "__main__":
     unittest.main()
