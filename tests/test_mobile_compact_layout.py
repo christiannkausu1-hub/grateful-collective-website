@@ -60,6 +60,7 @@ class MobileCompactLayoutTests(unittest.TestCase):
         self.assertIn("scroll-snap-type:x mandatory!important", css)
         self.assertIn("min-height:48px!important", css)
         self.assertIn("font-size:23px!important", css)
+        self.assertIn("> :not(.gc-dashboard-extra):not(.gc-dashboard-financial-summary):not(.gc-dashboard-attention-panel)", css)
         self.assertIn("grid-template-columns:repeat(2,minmax(0,1fr))!important", css)
 
 if __name__ == "__main__":
