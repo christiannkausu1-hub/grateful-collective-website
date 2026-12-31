@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class MobileCompactLayoutTests(unittest.TestCase):
     def test_mobile_stylesheet_is_loaded_after_legacy_inline_styles(self):
         html = (ROOT / "index.html").read_text(encoding="utf-8")
-        marker = '<link href="gc-mobile-compact.css?v=1" rel="stylesheet"/>'
+        marker = '<link href="gc-mobile-compact.css?v=2" rel="stylesheet"/>'
         self.assertIn(marker, html)
         self.assertLess(html.index(marker), html.lower().rindex("</head>"))
 
@@ -28,6 +28,15 @@ class MobileCompactLayoutTests(unittest.TestCase):
         self.assertIn(".gc-dashboard-chart-panel", css)
         self.assertIn("min-height:0!important", css)
         self.assertIn(".gc-dashboard-attention-panel .gc-attention-list:empty::before", css)
+
+    def test_v2_uses_readable_phone_sizing_and_overrides_desktop_grid(self):
+        css = (ROOT / "gc-mobile-compact.css").read_text(encoding="utf-8")
+        self.assertIn("@media (max-width:760px), (pointer:coarse) and (max-device-width:1000px)", css)
+        self.assertIn("font-size:22px!important", css)
+        self.assertIn("font-size:12px!important", css)
+        self.assertIn("#gcQuickToolbar:has(#exportPupils:not([hidden])) .gc-quick-toolbar-actions", css)
+        self.assertIn("html[data-gc-device] body #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden)", css)
+        self.assertIn("height:105px!important", css)
 
     def test_mobile_quick_actions_and_filters_wrap_instead_of_squeezing(self):
         css = (ROOT / "gc-mobile-compact.css").read_text(encoding="utf-8")
