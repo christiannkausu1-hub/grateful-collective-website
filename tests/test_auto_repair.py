@@ -505,3 +505,48 @@ class RepairIdempotenceTests(unittest.TestCase):
             self.assertEqual(run(root)["fixed_count"], 0)
             self.assertEqual(page.read_text(encoding="utf-8"), '<img src="./assets/Brand.PNG">')
             self.assertEqual(css.read_text(encoding="utf-8"), 'body{background:url("./assets/Brand.PNG")}')
+
+
+class ReportOutputSafetyTests(unittest.TestCase):
+    def test_report_write_is_atomic_and_preserves_permissions(self):
+        from scripts.auto_repair import _write_report
+
+        with tempfile.TemporaryDirectory() as directory:
+            report = Path(directory) / "report.json"
+            report.write_text("old", encoding="utf-8")
+            report.chmod(0o640)
+            _write_report(report, '{"ok": true}')
+            self.assertEqual(report.read_text(encoding="utf-8"), '{"ok": true}\n')
+            self.assertEqual(report.stat().st_mode & 0o777, 0o640)
+            self.assertEqual(list(Path(directory).glob(".report.json.*.tmp")), [])
+
+    def test_report_write_rejects_symlink_target_without_touching_destination(self):
+        from scripts.auto_repair import _write_report
+
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as outside:
+            target = Path(outside) / "protected.json"
+            target.write_text("protected", encoding="utf-8")
+            link = Path(directory) / "report.json"
+            link.symlink_to(target)
+            with self.assertRaises(OSError):
+                _write_report(link, '{"changed": true}')
+            self.assertEqual(target.read_text(encoding="utf-8"), "protected")
+
+    def test_report_write_rejects_symlinked_parent(self):
+        from scripts.auto_repair import _write_report
+
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as outside:
+            link = Path(directory) / "linked"
+            link.symlink_to(outside, target_is_directory=True)
+            with self.assertRaises(OSError):
+                _write_report(link / "report.json", "{}")
+            self.assertEqual(list(Path(outside).iterdir()), [])
+
+    def test_report_write_does_not_create_missing_parent(self):
+        from scripts.auto_repair import _write_report
+
+        with tempfile.TemporaryDirectory() as directory:
+            report = Path(directory) / "missing" / "report.json"
+            with self.assertRaises(OSError):
+                _write_report(report, "{}")
+            self.assertFalse(report.parent.exists())

@@ -12,7 +12,7 @@ This policy governs the free scheduled repair workflow.
 ## Required safeguards
 - Never invent, delete, replace, or download a website asset.
 - Never follow or rewrite a symlink, including symlinked parent directories during discovery, local asset-path resolution, or direct repair-helper calls; never read or write outside the repository root or modify a non-regular file.
-- Repair writes must use a same-directory atomic replacement, preserve existing permission bits, and leave the original file unchanged when a write fails.
+- Repair writes must use a same-directory atomic replacement, preserve existing permission bits, and leave the original file unchanged when a write fails. CLI report output must also use atomic replacement, reject symlinked targets and parent directories, preserve existing permissions, and refuse to create missing parent directories.
 - Never rewrite business logic, search algorithms, authentication, permissions, calculations, user data, payment code or service-worker behavior automatically.
 - Never edit SQL, Supabase migrations, database schemas, secrets or credentials.
 - Never apply a repair if the target is missing, ambiguous, outside the repository or not a regular file.

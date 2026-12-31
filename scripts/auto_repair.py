@@ -695,6 +695,48 @@ def run(root: Path, dry_run: bool = False) -> dict[str, Any]:
     }
 
 
+def _write_report(path: Path, rendered: str) -> None:
+    """Write a CLI report atomically without following a symlink target or parent."""
+    path = path.expanduser()
+    parent = path.parent
+    if not parent.is_dir():
+        raise OSError(f"Report directory does not exist: {parent}")
+
+    current = Path(parent.anchor) if parent.is_absolute() else Path.cwd()
+    parts = parent.parts[1:] if parent.is_absolute() else parent.parts
+    for part in parts:
+        current = current / part
+        metadata = current.lstat()
+        if stat.S_ISLNK(metadata.st_mode) or not stat.S_ISDIR(metadata.st_mode):
+            raise OSError(f"Refusing unsafe report directory: {current}")
+
+    try:
+        metadata = path.lstat()
+    except FileNotFoundError:
+        mode = 0o600
+    else:
+        if stat.S_ISLNK(metadata.st_mode) or not stat.S_ISREG(metadata.st_mode):
+            raise OSError(f"Refusing unsafe report target: {path}")
+        mode = stat.S_IMODE(metadata.st_mode)
+
+    descriptor, temporary_name = tempfile.mkstemp(
+        prefix=f".{path.name}.", suffix=".tmp", dir=str(parent)
+    )
+    temporary = Path(temporary_name)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8", newline="") as stream:
+            stream.write(rendered + "\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(temporary, mode)
+        os.replace(temporary, path)
+    finally:
+        try:
+            temporary.unlink()
+        except FileNotFoundError:
+            pass
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
@@ -707,8 +749,7 @@ def main() -> int:
     print(rendered)
 
     if args.report:
-        args.report.parent.mkdir(parents=True, exist_ok=True)
-        args.report.write_text(rendered + "\n", encoding="utf-8")
+        _write_report(args.report, rendered)
 
     return 0
 
