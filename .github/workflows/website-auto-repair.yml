@@ -46,7 +46,7 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: grateful-collective-auto-repair-${{ github.ref_name }}-${{ github.event_name }}
@@ -54,19 +54,21 @@ concurrency:
 
 jobs:
   verify-and-repair:
+    permissions:
+      contents: write
     if: (github.event_name != 'push' || github.actor != 'github-actions[bot]') && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
 
     steps:
       - name: Check out website source
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.ref_name }}
-          persist-credentials: true
+          persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
 
@@ -75,12 +77,12 @@ jobs:
         run: node scripts/verify_cloudflare_dispatch.mjs 474358009 "*/15 * * * *"
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.x"
 
       - name: Cache Playwright package
-        uses: actions/cache@v5
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.npm
           key: gc-playwright-npm-${{ runner.os }}-v1
@@ -90,7 +92,7 @@ jobs:
 
       - name: Cache Chromium
         id: chromium-cache
-        uses: actions/cache@v5
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: gc-playwright-chromium-${{ runner.os }}-1.56.1
@@ -197,6 +199,10 @@ jobs:
             exit 0
           fi
           git commit -m "fix(auto-repair): apply verified deterministic website repairs"
+          auth_header="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth_header}"
           git push origin HEAD:main
 
 
@@ -223,8 +229,16 @@ jobs:
       - name: Roll back commits after the last known-good deployment
         id: rollback
         if: github.event_name == 'workflow_dispatch' && steps.live-smoke.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
-        run: python scripts/rollback_to_last_good.py --root .
+        run: |
+          set -euo pipefail
+          auth_header="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth_header}"
+          python scripts/rollback_to_last_good.py --root .
 
       - name: Wait for the rollback deployment to reach Cloudflare Pages
         id: rollback-deploy
@@ -267,9 +281,15 @@ jobs:
 
       - name: Mark the verified production commit as last-known-good
         if: github.event_name == 'workflow_dispatch' && (steps.live-smoke.outcome == 'success' || steps.rollback-retest.outcome == 'success')
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
+          auth_header="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth_header}"
           git fetch origin main
           tested="$(git rev-parse HEAD)"
           remote="$(git rev-parse origin/main)"
@@ -308,7 +328,7 @@ jobs:
 
       - name: Upload guarded repair report
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: guarded-auto-repair-${{ github.run_number }}
           path: ${{ runner.temp }}/gc-repair/
