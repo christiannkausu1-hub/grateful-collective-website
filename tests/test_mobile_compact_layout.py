@@ -48,7 +48,7 @@ class MobileCompactLayoutTests(unittest.TestCase):
 
     def test_native_mobile_stylesheet_is_loaded_after_all_inline_styles(self):
         html = (ROOT / "index.html").read_text(encoding="utf-8")
-        marker = '<link href="gc-mobile-native.css?v=4" rel="stylesheet"/>'
+        marker = '<link href="gc-mobile-native.css?v=5" rel="stylesheet"/>'
         self.assertIn(marker, html)
         self.assertGreater(html.index(marker), html.rfind("<style"))
         self.assertGreater(html.index(marker), html.rfind("</script>"))
@@ -76,7 +76,7 @@ class MobileCompactLayoutTests(unittest.TestCase):
     def test_quick_actions_toolbar_is_removed_only_on_mobile(self):
         css = (ROOT / "gc-mobile-native.css").read_text(encoding="utf-8")
         html = (ROOT / "index.html").read_text(encoding="utf-8")
-        marker = '<link href="gc-mobile-native.css?v=4" rel="stylesheet"/>'
+        marker = '<link href="gc-mobile-native.css?v=5" rel="stylesheet"/>'
         self.assertIn(marker, html)
         self.assertIn("@media (max-width:760px), (pointer:coarse) and (max-device-width:1000px)", css)
         self.assertIn("#app #gcQuickToolbar {\n    display:none!important;", css)
@@ -87,7 +87,7 @@ class MobileCompactLayoutTests(unittest.TestCase):
     def test_detected_phone_mode_uses_readable_mobile_layout_across_pages(self):
         css = (ROOT / "gc-mobile-native.css").read_text(encoding="utf-8")
         html = (ROOT / "index.html").read_text(encoding="utf-8")
-        self.assertIn('gc-mobile-native.css?v=4', html)
+        self.assertIn('gc-mobile-native.css?v=5', html)
         self.assertIn('html[data-gc-device="mobile"] body #app .page:not(.hidden)', css)
         self.assertIn('grid-template-columns:repeat(2,minmax(0,1fr))!important', css)
         self.assertIn('font-size:20px!important', css)
@@ -95,6 +95,17 @@ class MobileCompactLayoutTests(unittest.TestCase):
         self.assertIn('min-height:44px!important', css)
         self.assertIn('grid-template-columns:minmax(0,1fr)!important', css)
         self.assertIn('html[data-gc-device="mobile"] body #app #gcQuickToolbar', css)
+
+
+    def test_pupils_mobile_spacing_is_compact_and_scoped(self):
+        css = (ROOT / "gc-mobile-native.css").read_text(encoding="utf-8")
+        self.assertIn("#app #page-pupils > .panel", css)
+        self.assertIn("margin:0 0 8px!important", css)
+        self.assertIn("#app #page-pupils #classPupilCounts", css)
+        self.assertIn("grid-template-columns:repeat(4,minmax(0,1fr))!important", css)
+        self.assertIn("#app #page-pupils .pupil-register-heading .bar", css)
+        self.assertIn("#app #page-pupils .gc-pupil-arrears-filters", css)
+        self.assertIn("html[data-gc-device=\"mobile\"] body #app #page-pupils", css)
 
 if __name__ == "__main__":
     unittest.main()

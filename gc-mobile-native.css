@@ -777,3 +777,310 @@ html[data-gc-device="mobile"] body #app #page-dashboard .gc-predictor-metric str
 html[data-gc-device="mobile"] body #app #gcQuickToolbar {
   display:none!important;
 }
+
+
+/* Pupils page: remove oversized panel gaps and compact repeated controls.
+   Scoped to the Pupils section; all desktop styles and other pages remain. */
+@media (max-width:760px), (pointer:coarse) and (max-device-width:1000px) {
+  #app #page-pupils > .school-brand {
+    display:flex!important;
+    align-items:center!important;
+    gap:9px!important;
+    min-height:0!important;
+    margin:0 0 8px!important;
+    padding:8px 10px!important;
+  }
+  #app #page-pupils > .school-brand img {
+    width:42px!important;
+    height:42px!important;
+    flex:0 0 42px!important;
+  }
+  #app #page-pupils .gc-pupils-topbar-title h2 {
+    font-size:16px!important;
+    line-height:1.25!important;
+  }
+
+  #app #page-pupils > .pupil-summary-grid {
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    gap:7px!important;
+    width:100%!important;
+    margin:0 0 8px!important;
+  }
+  #app #page-pupils > .pupil-summary-grid > .card {
+    display:block!important;
+    min-width:0!important;
+    min-height:0!important;
+    margin:0!important;
+    padding:9px 10px!important;
+  }
+  #app #page-pupils > .pupil-summary-grid > .card:nth-child(3) {
+    grid-column:1/-1!important;
+  }
+  #app #page-pupils > .pupil-summary-grid .statlabel {
+    font-size:11px!important;
+    line-height:1.3!important;
+  }
+  #app #page-pupils > .pupil-summary-grid .statvalue {
+    font-size:21px!important;
+    line-height:1.2!important;
+    margin:4px 0 0!important;
+  }
+  #app #page-pupils #classPupilCounts {
+    display:grid!important;
+    grid-template-columns:repeat(4,minmax(0,1fr))!important;
+    gap:5px!important;
+    width:100%!important;
+    margin:6px 0 0!important;
+  }
+  #app #page-pupils #classPupilCounts .class-count-box {
+    display:flex!important;
+    flex-direction:column!important;
+    justify-content:center!important;
+    align-items:center!important;
+    gap:4px!important;
+    min-width:0!important;
+    min-height:56px!important;
+    padding:6px 3px!important;
+    margin:0!important;
+    border-radius:8px!important;
+  }
+  #app #page-pupils #classPupilCounts .class-count-box strong {
+    font-size:11px!important;
+    line-height:1.2!important;
+    text-align:center!important;
+    overflow-wrap:anywhere!important;
+  }
+  #app #page-pupils #classPupilCounts .class-count-box span {
+    font-size:18px!important;
+    line-height:1.1!important;
+    margin:0!important;
+  }
+
+  /* All Pupils panels use one consistent short vertical rhythm. */
+  #app #page-pupils > .panel {
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    min-height:0!important;
+    height:auto!important;
+    margin:0 0 8px!important;
+    padding:11px!important;
+    border-radius:12px!important;
+    box-sizing:border-box!important;
+  }
+  #app #page-pupils > .panel > h3,
+  #app #page-pupils .pupil-form-heading h3,
+  #app #page-pupils .pupil-register-heading h3 {
+    margin:0!important;
+    font-size:14px!important;
+    line-height:1.3!important;
+  }
+  #app #page-pupils .pupil-form-heading {
+    align-items:center!important;
+    gap:7px!important;
+    min-height:0!important;
+    margin:0 0 8px!important;
+  }
+  #app #page-pupils .pupil-form-heading #pupilSaveBtn {
+    min-height:38px!important;
+    padding:7px 10px!important;
+    font-size:12px!important;
+  }
+  #app #page-pupils .formgrid {
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    gap:5px!important;
+    width:100%!important;
+    margin:0!important;
+  }
+  #app #page-pupils .formgrid > div,
+  #app #page-pupils .formgrid > .full {
+    min-width:0!important;
+    margin:0!important;
+  }
+  #app #page-pupils label {
+    display:block!important;
+    margin:6px 0 3px!important;
+    font-size:12px!important;
+    line-height:1.3!important;
+  }
+  #app #page-pupils input:not([type="checkbox"]),
+  #app #page-pupils select,
+  #app #page-pupils textarea {
+    width:100%!important;
+    min-width:0!important;
+    min-height:42px!important;
+    height:auto!important;
+    padding:8px 10px!important;
+    font-size:15px!important;
+    box-sizing:border-box!important;
+  }
+  #app #page-pupils .actions {
+    display:flex!important;
+    flex-wrap:wrap!important;
+    gap:6px!important;
+    margin:8px 0 0!important;
+  }
+  #app #page-pupils .actions > button {
+    min-height:40px!important;
+    padding:8px 10px!important;
+    font-size:12px!important;
+    margin:0!important;
+  }
+
+  /* Requirements form: make each item a compact, clearly separated unit. */
+  #app #page-pupils #newPupilRequirementsWrap {
+    margin-top:7px!important;
+  }
+  #app #page-pupils #newPupilRequirementsWrap h4,
+  #app #page-pupils #pupilForm h4 {
+    margin:7px 0 4px!important;
+    font-size:13px!important;
+    line-height:1.3!important;
+  }
+  #app #page-pupils .gc-requirement-help {
+    margin:3px 0 7px!important;
+    font-size:12px!important;
+    line-height:1.4!important;
+  }
+  #app #page-pupils .gc-requirement-option {
+    min-width:0!important;
+    padding:8px!important;
+    margin:0!important;
+    gap:5px!important;
+    border-radius:9px!important;
+  }
+  #app #page-pupils .gc-requirement-received {
+    display:flex!important;
+    align-items:center!important;
+    gap:7px!important;
+    margin:0!important;
+  }
+  #app #page-pupils .gc-requirement-received input[type="checkbox"] {
+    flex:0 0 20px!important;
+    width:20px!important;
+    min-width:20px!important;
+    min-height:20px!important;
+    height:20px!important;
+    margin:0!important;
+  }
+
+  /* Register search, sort and grade controls sit in a tight phone grid. */
+  #app #page-pupils .pupil-register-heading {
+    align-items:stretch!important;
+    gap:7px!important;
+    margin:0 0 8px!important;
+  }
+  #app #page-pupils .pupil-register-heading > h3 {
+    flex:1 1 100%!important;
+  }
+  #app #page-pupils .pupil-register-heading #classListImage {
+    width:100%!important;
+    min-height:40px!important;
+    margin:0!important;
+    font-size:12px!important;
+  }
+  #app #page-pupils .pupil-register-heading .bar {
+    display:grid!important;
+    grid-template-columns:48px minmax(0,1fr) 48px minmax(0,1fr)!important;
+    align-items:center!important;
+    gap:5px!important;
+    width:100%!important;
+    min-width:0!important;
+    margin:0!important;
+  }
+  #app #page-pupils .pupil-register-heading #pupilSearch {
+    grid-column:1/-1!important;
+    width:100%!important;
+    max-width:none!important;
+    min-width:0!important;
+  }
+  #app #page-pupils .pupil-register-heading .bar label {
+    min-width:0!important;
+    margin:0!important;
+    font-size:10px!important;
+  }
+  #app #page-pupils .pupil-register-heading #pupilSort,
+  #app #page-pupils .pupil-register-heading #classListGrade {
+    width:100%!important;
+    min-width:0!important;
+    max-width:none!important;
+    min-height:40px!important;
+    padding:7px 6px!important;
+    font-size:12px!important;
+  }
+  #app #page-pupils .pupil-register-panel {
+    margin:0 0 8px!important;
+  }
+  #app #page-pupils #pupilRows table tbody {
+    gap:6px!important;
+  }
+
+  /* Attendance, transfer and arrears blocks no longer add extra top margins. */
+  #app #page-pupils .gc-school-tools,
+  #app #page-pupils .transfer-panel,
+  #app #page-pupils .gc-pupil-arrears-panel {
+    margin:0 0 8px!important;
+    padding:11px!important;
+  }
+  #app #page-pupils .transfer-panel {
+    padding-top:11px!important;
+  }
+  #app #page-pupils #transferForm {
+    margin-top:6px!important;
+  }
+  #app #page-pupils #transferForm .actions {
+    margin-top:8px!important;
+  }
+  #app #page-pupils .gc-pupil-arrears-heading {
+    align-items:stretch!important;
+    gap:6px!important;
+    margin:0 0 7px!important;
+  }
+  #app #page-pupils .gc-pupil-arrears-heading > button {
+    width:100%!important;
+    min-height:42px!important;
+    font-size:12px!important;
+  }
+  #app #page-pupils .gc-pupil-arrears-caption {
+    font-size:11px!important;
+    margin-top:2px!important;
+  }
+  #app #page-pupils .gc-pupil-arrears-filters {
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+    gap:6px!important;
+    margin:7px 0!important;
+  }
+  #app #page-pupils .gc-pupil-arrears-filters > * {
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+  }
+  #app #page-pupils .gc-pupil-arrears-filters input {
+    grid-column:1/-1!important;
+  }
+  #app #page-pupils .gc-pupil-arrears-status {
+    margin:5px 0!important;
+    font-size:12px!important;
+  }
+}
+
+html[data-gc-device="mobile"] body #app #page-pupils > .school-brand,
+html[data-gc-device="mobile"] body #app #page-pupils > .pupil-summary-grid,
+html[data-gc-device="mobile"] body #app #page-pupils > .panel {
+  margin-bottom:8px!important;
+}
+html[data-gc-device="mobile"] body #app #page-pupils .transfer-panel,
+html[data-gc-device="mobile"] body #app #page-pupils .gc-pupil-arrears-panel {
+  margin-top:0!important;
+  padding-top:11px!important;
+}
+html[data-gc-device="mobile"] body #app #page-pupils #classPupilCounts {
+  grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  gap:5px!important;
+}
+html[data-gc-device="mobile"] body #app #page-pupils .pupil-register-heading .bar {
+  grid-template-columns:48px minmax(0,1fr) 48px minmax(0,1fr)!important;
+}
