@@ -481,3 +481,27 @@ class CorrectReferenceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RepairIdempotenceTests(unittest.TestCase):
+    def test_dry_run_matches_apply_and_second_apply_is_noop(self):
+        from scripts.auto_repair import run
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            (root / "assets").mkdir()
+            (root / "assets" / "Brand.PNG").write_bytes(b"image")
+            page = root / "index.html"
+            page.write_text('<img src="./assets/brand.png">', encoding="utf-8")
+            css = root / "main.css"
+            css.write_text('body{background:url("./assets/brand.png")}', encoding="utf-8")
+
+            preview = run(root, dry_run=True)
+            applied = run(root)
+
+            self.assertEqual(preview["fixed_count"], 2)
+            self.assertEqual(preview["fixes"], applied["fixes"])
+            self.assertEqual(applied["fixed_count"], 2)
+            self.assertEqual(run(root)["fixed_count"], 0)
+            self.assertEqual(page.read_text(encoding="utf-8"), '<img src="./assets/Brand.PNG">')
+            self.assertEqual(css.read_text(encoding="utf-8"), 'body{background:url("./assets/Brand.PNG")}')
