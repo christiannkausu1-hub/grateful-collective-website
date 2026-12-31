@@ -90,6 +90,13 @@ def _is_safe_regular_file(path: Path, root: Path) -> bool:
         return False
 
 
+
+def _require_safe_regular_file(path: Path, root: Path) -> None:
+    """Fail closed before any repair helper reads a target file."""
+    if not _is_safe_regular_file(path, root):
+        raise OSError(f"Refusing to access an unsafe or non-regular repair target: {path}")
+
+
 def _write_text_atomic(path: Path, text: str, root: Path) -> None:
     """Atomically replace an existing in-root regular file without following symlinks.
 
@@ -278,6 +285,7 @@ class _HTMLReferences(HTMLParser):
 
 
 def repair_html_file(path: Path, root: Path) -> list[dict[str, str]]:
+    _require_safe_regular_file(path, root)
     text = path.read_text(encoding="utf-8")
     parser = _HTMLReferences(text)
     parser.feed(text)
@@ -312,6 +320,7 @@ def repair_expense_escape_helper(
     Rules are tied to exact script IDs, helper names, call sites, and insertion
     anchors. They do not attempt to repair arbitrary JavaScript or infer logic.
     """
+    _require_safe_regular_file(path, root)
     text = path.read_text(encoding="utf-8")
     rules = (
         {
@@ -409,6 +418,7 @@ def repair_manifest_file(
     path: Path, root: Path, dry_run: bool = False
 ) -> list[dict[str, str]]:
     """Correct uniquely matched local asset paths in manifest src entries."""
+    _require_safe_regular_file(path, root)
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError):
@@ -445,6 +455,7 @@ def repair_service_worker_file(
     path: Path, root: Path, dry_run: bool = False
 ) -> list[dict[str, str]]:
     """Correct uniquely matched local paths inside the static GC_ASSETS list only."""
+    _require_safe_regular_file(path, root)
     source = path.read_text(encoding="utf-8")
     declaration = GC_ASSETS_RE.search(source)
     if not declaration:
@@ -534,6 +545,7 @@ def css_unmatched_open_braces(source: str) -> int | None:
 
 
 def repair_css_file(path: Path, root: Path) -> list[dict[str, str]]:
+    _require_safe_regular_file(path, root)
     text = path.read_text(encoding="utf-8")
     report: list[dict[str, str]] = []
 
