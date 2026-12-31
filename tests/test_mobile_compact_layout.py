@@ -83,5 +83,18 @@ class MobileCompactLayoutTests(unittest.TestCase):
         self.assertIn('html[data-gc-device="mobile"] #app #gcQuickToolbar {\n  display:none!important;', css)
         self.assertIn("#gcQuickToolbar", html)
 
+
+    def test_detected_phone_mode_uses_readable_mobile_layout_across_pages(self):
+        css = (ROOT / "gc-mobile-native.css").read_text(encoding="utf-8")
+        html = (ROOT / "index.html").read_text(encoding="utf-8")
+        self.assertIn('gc-mobile-native.css?v=4', html)
+        self.assertIn('html[data-gc-device="mobile"] body #app .page:not(.hidden)', css)
+        self.assertIn('grid-template-columns:repeat(2,minmax(0,1fr))!important', css)
+        self.assertIn('font-size:20px!important', css)
+        self.assertIn('font-size:13px!important', css)
+        self.assertIn('min-height:44px!important', css)
+        self.assertIn('grid-template-columns:minmax(0,1fr)!important', css)
+        self.assertIn('html[data-gc-device="mobile"] body #app #gcQuickToolbar', css)
+
 if __name__ == "__main__":
     unittest.main()
