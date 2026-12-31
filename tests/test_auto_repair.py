@@ -6,8 +6,8 @@ from unittest.mock import patch
 from pathlib import Path
 
 from scripts.auto_repair import (
-    _write_text_atomic, correct_reference, repair_css_file, repair_html_file,
-    repair_manifest_file, repair_service_worker_file,
+    _is_safe_regular_file, _write_text_atomic, correct_reference, repair_css_file,
+    repair_html_file, repair_manifest_file, repair_service_worker_file,
 )
 
 
@@ -56,6 +56,35 @@ class CorrectReferenceTests(unittest.TestCase):
 
         self.assertEqual(self.page.read_text(encoding="utf-8"), original)
         self.assertEqual(list(self.root.glob(".index.html.*.tmp")), [])
+
+    def test_safe_file_check_rejects_symlink_file(self):
+        with tempfile.TemporaryDirectory() as outside_dir:
+            target = Path(outside_dir) / "outside.html"
+            target.write_text("<html>outside</html>", encoding="utf-8")
+            link = self.root / "linked.html"
+            link.symlink_to(target)
+
+            self.assertFalse(_is_safe_regular_file(link, self.root))
+
+    def test_safe_file_check_rejects_symlink_parent_directory(self):
+        with tempfile.TemporaryDirectory() as outside_dir:
+            outside = Path(outside_dir)
+            (outside / "nested.html").write_text("<html>outside</html>", encoding="utf-8")
+            link_dir = self.root / "linked-dir"
+            link_dir.symlink_to(outside, target_is_directory=True)
+
+            self.assertFalse(_is_safe_regular_file(link_dir / "nested.html", self.root))
+
+    def test_source_iterator_skips_symlinked_html(self):
+        from scripts.auto_repair import iter_website_sources
+
+        with tempfile.TemporaryDirectory() as outside_dir:
+            target = Path(outside_dir) / "outside.html"
+            target.write_text("<html>outside</html>", encoding="utf-8")
+            link = self.root / "linked.html"
+            link.symlink_to(target)
+
+            self.assertEqual(list(iter_website_sources(self.root, ".html")), [self.page])
 
     def test_unique_case_mismatch_is_corrected(self):
         (self.root / "Logo.PNG").write_bytes(b"x")
