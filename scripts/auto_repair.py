@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Apply only deterministic repairs to known website defects and local asset references.
 
-No files are created or deleted. No application logic, database source, credentials,
-or business records are modified. Only existing asset URL spellings in HTML, CSS,
-the web manifest and the service-worker precache list may be corrected, and only
-when every path segment has one unambiguous match.
+No persistent website assets or files are created or deleted. Temporary staging files
+are used only during atomic replacement and are removed after success or failure.
+No application logic, database source, credentials or business records are modified.
+Only explicitly allow-listed deterministic repairs may change existing site files.
 """
 from __future__ import annotations
 
