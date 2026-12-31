@@ -358,6 +358,60 @@ def repair_service_worker_file(
     return report
 
 
+
+def css_unmatched_open_braces(source: str) -> int | None:
+    """Count safe trailing CSS block closures, ignoring strings and comments.
+
+    Return None when a closing brace is already unmatched or a string/comment is
+    unterminated. Only a positive depth is eligible for automatic correction.
+    """
+    depth = 0
+    quote: str | None = None
+    escaped = False
+    in_comment = False
+    index = 0
+
+    while index < len(source):
+        char = source[index]
+        following = source[index + 1] if index + 1 < len(source) else ""
+
+        if in_comment:
+            if char == "*" and following == "/":
+                in_comment = False
+                index += 2
+                continue
+            index += 1
+            continue
+
+        if quote is not None:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
+                quote = None
+            index += 1
+            continue
+
+        if char == "/" and following == "*":
+            in_comment = True
+            index += 2
+            continue
+        if char in ("'", '"'):
+            quote = char
+        elif char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth < 0:
+                return None
+        index += 1
+
+    if quote is not None or in_comment:
+        return None
+    return depth
+
+
 def repair_css_file(path: Path, root: Path) -> list[dict[str, str]]:
     text = path.read_text(encoding="utf-8")
     report: list[dict[str, str]] = []
@@ -392,6 +446,15 @@ def repair_css_file(path: Path, root: Path) -> list[dict[str, str]]:
         return "@import " + match.group("quote") + new_url + match.group("quote")
 
     updated = CSS_IMPORT_RE.sub(replace_import, updated)
+    missing_closures = css_unmatched_open_braces(updated)
+    if missing_closures and missing_closures > 0:
+        updated = updated.rstrip() + "\n" + ("}\n" * missing_closures)
+        report.append({
+            "file": path.relative_to(root).as_posix(),
+            "tag": "css-closing-braces",
+            "from": f"{missing_closures} unclosed CSS block(s)",
+            "to": f"{missing_closures} closing brace(s) appended",
+        })
     if updated != text:
         path.write_text(updated, encoding="utf-8", newline="")
     return report
@@ -464,6 +527,14 @@ def run(root: Path, dry_run: bool = False) -> dict[str, Any]:
                         "from": old_url,
                         "to": new_url,
                     })
+            missing_closures = css_unmatched_open_braces(original)
+            if missing_closures and missing_closures > 0:
+                fixes.append({
+                    "file": path.relative_to(root).as_posix(),
+                    "tag": "css-closing-braces",
+                    "from": f"{missing_closures} unclosed CSS block(s)",
+                    "to": f"{missing_closures} closing brace(s) would be appended",
+                })
         else:
             fixes.extend(repair_css_file(path, root))
 

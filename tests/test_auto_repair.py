@@ -266,5 +266,45 @@ class CorrectReferenceTests(unittest.TestCase):
         self.assertIn("../assets/brand.png", html.read_text(encoding="utf-8"))
 
 
+    def test_missing_css_closing_braces_are_repaired(self):
+        from scripts.auto_repair import repair_css_file
+
+        css = self.root / "main.css"
+        css.write_text(
+            '/* { ignored */\\n@media (max-width: 600px) { .card { content: "}";',
+            encoding="utf-8",
+        )
+
+        fixes = repair_css_file(css, self.root)
+
+        updated = css.read_text(encoding="utf-8")
+        self.assertTrue(updated.endswith('}\\n}\\n'))
+        self.assertEqual(fixes[-1]["tag"], "css-closing-braces")
+
+    def test_css_with_unmatched_closing_brace_is_not_modified(self):
+        from scripts.auto_repair import repair_css_file
+
+        css = self.root / "main.css"
+        original = ".card{color:red}}"
+        css.write_text(original, encoding="utf-8")
+
+        fixes = repair_css_file(css, self.root)
+
+        self.assertEqual(fixes, [])
+        self.assertEqual(css.read_text(encoding="utf-8"), original)
+
+    def test_css_with_unterminated_comment_is_not_modified(self):
+        from scripts.auto_repair import repair_css_file
+
+        css = self.root / "main.css"
+        original = ".card{color:red; /* unfinished"
+        css.write_text(original, encoding="utf-8")
+
+        fixes = repair_css_file(css, self.root)
+
+        self.assertEqual(fixes, [])
+        self.assertEqual(css.read_text(encoding="utf-8"), original)
+
+
 if __name__ == "__main__":
     unittest.main()
