@@ -89,6 +89,8 @@ class MobileCompactLayoutTests(unittest.TestCase):
         html = (ROOT / "index.html").read_text(encoding="utf-8")
         self.assertIn('gc-mobile-native.css?v=6', html)
         self.assertIn('html[data-gc-device="mobile"] body #app .page:not(.hidden)', css)
+        self.assertIn('html[data-gc-device="mobile"] body #app#app .page.page:not(.hidden) .cards.cards:has(> .card:nth-child(5))', css)
+        self.assertIn('> .card:last-child:nth-child(odd)', css)
         self.assertIn('grid-template-columns:repeat(2,minmax(0,1fr))!important', css)
         self.assertIn('font-size:20px!important', css)
         self.assertIn('font-size:13px!important', css)
