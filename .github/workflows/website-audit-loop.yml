@@ -114,16 +114,23 @@ jobs:
           failed=0
           while IFS= read -r -d '' file; do
             count=$((count + 1))
-            if node --check < "$file" >> audit/javascript.txt 2>&1; then
+            check_status=0
+            if [[ "$file" == *.mjs ]]; then
+              node --check "$file" >> audit/javascript.txt 2>&1 || check_status=$?
+            else
+              node --check < "$file" >> audit/javascript.txt 2>&1 || check_status=$?
+            fi
+            if [ "$check_status" -eq 0 ]; then
               echo "PASS: $file" >> audit/javascript.txt
             else
-              echo "FAIL: $file" >> audit/javascript.txt
+              echo "FAIL: $file (exit $check_status)" >> audit/javascript.txt
               failed=1
             fi
-          done < <(find . -maxdepth 3 -type f -name '*.js' ! -path './.git/*' -print0)
+          done < <(find . -maxdepth 3 -type f \( -name '*.js' -o -name '*.mjs' \) ! -path './.git/*' -print0)
 
           echo "JavaScript files and inline blocks checked: $count" >> audit/javascript.txt
           test "$count" -gt 0
+          if [ "$failed" -ne 0 ]; then cat audit/javascript.txt; fi
           test "$failed" -eq 0
 
       - name: Check HTML, assets and manifest

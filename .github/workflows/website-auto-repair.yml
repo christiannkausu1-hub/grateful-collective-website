@@ -139,6 +139,12 @@ jobs:
       - name: Run responsive and keyboard browser coverage
         run: node tests/browser-deep-smoke.mjs
 
+      - name: Measure local page performance
+        shell: bash
+        run: |
+          set -o pipefail
+          node scripts/performance-audit.mjs 2>&1 | tee "$RUNNER_TEMP/gc-repair/local-performance.json"
+
       - name: Remove temporary browser test dependencies
         if: always()
         run: rm -rf node_modules
@@ -208,6 +214,7 @@ jobs:
           set -o pipefail
           node tests/browser-smoke.mjs 2>&1 | tee "$RUNNER_TEMP/gc-repair/live-browser-smoke.txt"
           node tests/browser-deep-smoke.mjs 2>&1 | tee "$RUNNER_TEMP/gc-repair/live-browser-deep-smoke.txt"
+          node scripts/performance-audit.mjs 2>&1 | tee "$RUNNER_TEMP/gc-repair/live-performance.json"
 
       - name: Record production smoke-test result
         if: always() && github.event_name == 'workflow_dispatch'
