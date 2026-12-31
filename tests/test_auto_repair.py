@@ -292,6 +292,17 @@ class CorrectReferenceTests(unittest.TestCase):
         self.assertEqual(len(fixes), 1)
         self.assertEqual(worker.read_text(encoding="utf-8"), original)
 
+    def test_correct_reference_rejects_symlinked_asset_path(self):
+        with tempfile.TemporaryDirectory() as outside_dir:
+            outside = Path(outside_dir) / "Brand.PNG"
+            outside.write_bytes(b"x")
+            link = self.root / "linked-assets"
+            link.symlink_to(outside.parent, target_is_directory=True)
+
+            self.assertIsNone(
+                correct_reference("linked-assets/brand.png", self.page, self.root)
+            )
+
     def test_path_traversal_is_rejected(self):
         with tempfile.TemporaryDirectory() as outside_dir:
             outside = Path(outside_dir) / "outside.png"

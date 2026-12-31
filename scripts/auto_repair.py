@@ -52,6 +52,27 @@ def _inside_root(path: Path, root: Path) -> bool:
         return False
 
 
+
+def _path_has_symlink_component(path: Path, root: Path) -> bool:
+    """Return True if any existing component below root is a symlink."""
+    root = root.resolve()
+    candidate = path if path.is_absolute() else root / path
+    try:
+        relative = candidate.relative_to(root)
+        current = root
+        for part in relative.parts:
+            current = current / part
+            try:
+                metadata = current.lstat()
+            except FileNotFoundError:
+                return False
+            if stat.S_ISLNK(metadata.st_mode):
+                return True
+        return False
+    except (OSError, ValueError):
+        return True
+
+
 def _is_safe_regular_file(path: Path, root: Path) -> bool:
     """Return True only for regular files reached without traversing symlinks."""
     root = root.resolve()
