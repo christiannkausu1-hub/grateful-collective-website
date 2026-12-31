@@ -107,9 +107,6 @@ class MobileCompactLayoutTests(unittest.TestCase):
         self.assertIn("#app #page-pupils .gc-pupil-arrears-filters", css)
         self.assertIn("html[data-gc-device=\"mobile\"] body #app #page-pupils", css)
 
-if __name__ == "__main__":
-    unittest.main()
-
 
     def test_all_mobile_mini_card_grids_use_even_two_column_alignment(self):
         css = (ROOT / "gc-mobile-native.css").read_text(encoding="utf-8")
@@ -131,3 +128,6 @@ if __name__ == "__main__":
         css = (ROOT / "gc-mobile-native.css").read_text(encoding="utf-8")
         self.assertIn('#app #page-pupils #classPupilCounts', css)
         self.assertIn('grid-template-columns:repeat(2,minmax(0,1fr))!important', css)
+
+if __name__ == "__main__":
+    unittest.main()
