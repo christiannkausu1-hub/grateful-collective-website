@@ -41,7 +41,7 @@ try {
     const accessibleName = element => {
       const labelledBy = element.getAttribute("aria-labelledby");
       const labelled = labelledBy
-        ? labelledBy.split(/\\s+/).map(id => document.getElementById(id)?.textContent || "").join(" ")
+        ? labelledBy.split(/\s+/).map(id => document.getElementById(id)?.textContent || "").join(" ")
         : "";
       const label = element.labels ? [...element.labels].map(item => item.textContent || "").join(" ") : "";
       return (element.getAttribute("aria-label") || labelled || label ||
