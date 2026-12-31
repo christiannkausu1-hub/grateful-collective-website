@@ -1,0 +1,41 @@
+name: Independent public uptime monitor
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: grateful-collective-public-uptime
+  cancel-in-progress: true
+
+jobs:
+  check-public-site:
+    name: Verify public website availability
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check homepage and critical public assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://grateful-collective-website.pages.dev"
+          for path in "/" "/manifest.webmanifest" "/service-worker.js"; do
+            headers="$RUNNER_TEMP/uptime-headers.txt"
+            body="$RUNNER_TEMP/uptime-body.txt"
+            status="$(curl --silent --show-error --location --max-time 25 \
+              --output "$body" --dump-header "$headers" \
+              --write-out '%{http_code}' "$base$path")"
+            if [[ "$status" != "200" ]]; then
+              echo "::error::Public endpoint $path returned HTTP $status."
+              exit 1
+            fi
+            if [[ "$path" == "/" ]] && ! grep -qi "THE GRATEFUL COLLECTIVE" "$body"; then
+              echo "::error::Homepage response does not contain the expected site title."
+              exit 1
+            fi
+            echo "PASS $path HTTP $status"
+          done
