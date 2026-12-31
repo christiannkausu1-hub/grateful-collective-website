@@ -9,6 +9,35 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      automation_proof_version:
+        description: Signed Cloudflare proof version
+        required: true
+        type: string
+      automation_workflow_id:
+        description: Target GitHub workflow ID
+        required: true
+        type: string
+      automation_cron:
+        description: Cloudflare cron expression
+        required: true
+        type: string
+      automation_scheduled_at:
+        description: Scheduled invocation time
+        required: true
+        type: string
+      automation_issued_at:
+        description: Proof creation timestamp in milliseconds
+        required: true
+        type: string
+      automation_nonce:
+        description: Unique signed invocation identifier
+        required: true
+        type: string
+      automation_signature:
+        description: ECDSA signature from the Cloudflare Worker
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -31,6 +60,10 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 22
+
+      - name: Verify signed Cloudflare dispatch
+        if: github.event_name == 'workflow_dispatch'
+        run: node scripts/verify_cloudflare_dispatch.mjs 474056307 "*/5 * * * *"
 
       - name: Check JavaScript syntax
         id: js
