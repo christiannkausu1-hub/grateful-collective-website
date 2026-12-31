@@ -54,14 +54,23 @@ class MobileCompactLayoutTests(unittest.TestCase):
         self.assertGreater(html.index(marker), html.rfind("</script>"))
         self.assertLess(html.index(marker), html.lower().rindex("</body>"))
 
-    def test_native_mobile_dashboard_has_swipeable_term_cards_and_touch_grid(self):
+    def test_mobile_layout_does_not_force_every_page_into_flex(self):
         css = (ROOT / "gc-mobile-native.css").read_text(encoding="utf-8")
-        self.assertIn("grid-auto-columns:90%!important", css)
-        self.assertIn("scroll-snap-type:x mandatory!important", css)
-        self.assertIn("min-height:48px!important", css)
-        self.assertIn("font-size:23px!important", css)
-        self.assertIn("> :not(.gc-dashboard-extra):not(.gc-dashboard-financial-summary):not(.gc-dashboard-attention-panel)", css)
-        self.assertIn("grid-template-columns:repeat(2,minmax(0,1fr))!important", css)
+        self.assertIn("#app .page:not(.hidden) {", css)
+        self.assertIn("display:block!important", css)
+        self.assertNotIn("#app .page:not(.hidden) {\n    display:flex!important", css)
+
+    def test_mobile_dashboard_charts_stack_without_horizontal_clipping(self):
+        css = (ROOT / "gc-mobile-native.css").read_text(encoding="utf-8")
+        self.assertIn("#app #page-dashboard .gc-term-column-chart", css)
+        self.assertIn("grid-template-columns:minmax(0,1fr)!important", css)
+        self.assertIn("overflow:visible!important", css)
+        self.assertNotIn("grid-auto-columns:90%!important", css)
+
+    def test_real_mobile_bottom_navigation_is_styled(self):
+        css = (ROOT / "gc-mobile-native.css").read_text(encoding="utf-8")
+        self.assertIn("#app #gcBottomNav", css)
+        self.assertIn("#app #gcBottomNav[hidden]", css)
 
 if __name__ == "__main__":
     unittest.main()
