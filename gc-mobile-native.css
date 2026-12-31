@@ -1084,3 +1084,188 @@ html[data-gc-device="mobile"] body #app #page-pupils #classPupilCounts {
 html[data-gc-device="mobile"] body #app #page-pupils .pupil-register-heading .bar {
   grid-template-columns:48px minmax(0,1fr) 48px minmax(0,1fr)!important;
 }
+
+
+/* Site-wide mobile mini-card alignment (v6).
+   Keep KPI cards equal-width with a consistent gap on every section.
+   Odd final cards are centered at the same width rather than stretched. */
+@media (max-width:760px), (pointer:coarse) and (max-device-width:1000px) {
+  #app .page:not(.hidden) :is(
+    .cards,
+    .gc-dashboard-extra,
+    .gc-dashboard-financial-summary,
+    .money-channel-grid,
+    .gc-predictor-results,
+    .gc-exp-grid,
+    .gc-payables-primary-cards,
+    .gc-payables-secondary-cards,
+    .gc-receivable-summary,
+    .gc-term-history-kpis,
+    .napsa-grid,
+    .totals-grid,
+    .class-count-grid
+  ) {
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    grid-auto-flow:row!important;
+    grid-auto-rows:1fr!important;
+    align-items:stretch!important;
+    justify-items:stretch!important;
+    gap:8px!important;
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+    box-sizing:border-box!important;
+  }
+
+  #app .page:not(.hidden) :is(
+    .cards,
+    .gc-dashboard-extra,
+    .gc-dashboard-financial-summary,
+    .money-channel-grid,
+    .gc-predictor-results,
+    .gc-exp-grid,
+    .gc-payables-primary-cards,
+    .gc-payables-secondary-cards,
+    .gc-receivable-summary,
+    .gc-term-history-kpis,
+    .napsa-grid,
+    .totals-grid,
+    .class-count-grid
+  ) > * {
+    min-width:0!important;
+    max-width:100%!important;
+    min-height:82px!important;
+    height:100%!important;
+    margin:0!important;
+    box-sizing:border-box!important;
+    align-self:stretch!important;
+  }
+
+  #app .page:not(.hidden) :is(
+    .cards,
+    .gc-dashboard-extra,
+    .gc-dashboard-financial-summary,
+    .money-channel-grid,
+    .gc-predictor-results,
+    .gc-exp-grid,
+    .gc-payables-primary-cards,
+    .gc-payables-secondary-cards,
+    .gc-receivable-summary,
+    .gc-term-history-kpis,
+    .napsa-grid,
+    .totals-grid,
+    .class-count-grid
+  ) > :last-child:nth-child(odd) {
+    grid-column:1/-1!important;
+    justify-self:center!important;
+    width:calc(50% - 4px)!important;
+    max-width:calc(50% - 4px)!important;
+  }
+
+  #app .page:not(.hidden) :is(.cards,.gc-dashboard-extra,.gc-dashboard-financial-summary,.money-channel-grid,.gc-predictor-results,.gc-exp-grid,.gc-payables-primary-cards,.gc-payables-secondary-cards,.gc-receivable-summary,.gc-term-history-kpis,.napsa-grid,.totals-grid,.class-count-grid) :is(.card,.gc-exp-kpi,.gc-predictor-metric,.class-count-box,.total-area) {
+    min-width:0!important;
+    box-sizing:border-box!important;
+  }
+
+  /* The Pupils class-count panel is deliberately a full-width parent card;
+     its ten class mini-cards are balanced in two equal columns inside it. */
+  #app #page-pupils > .pupil-summary-grid > .card:nth-child(3) {
+    grid-column:1/-1!important;
+    width:100%!important;
+    max-width:100%!important;
+  }
+  #app #page-pupils #classPupilCounts {
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    grid-auto-rows:1fr!important;
+    gap:8px!important;
+  }
+}
+
+/* Android desktop-site mode must receive the same site-wide mini-card grid. */
+html[data-gc-device="mobile"] body #app .page:not(.hidden) :is(
+  .cards,
+  .gc-dashboard-extra,
+  .gc-dashboard-financial-summary,
+  .money-channel-grid,
+  .gc-predictor-results,
+  .gc-exp-grid,
+  .gc-payables-primary-cards,
+  .gc-payables-secondary-cards,
+  .gc-receivable-summary,
+  .gc-term-history-kpis,
+  .napsa-grid,
+  .totals-grid,
+  .class-count-grid
+) {
+  display:grid!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  grid-auto-flow:row!important;
+  grid-auto-rows:1fr!important;
+  align-items:stretch!important;
+  justify-items:stretch!important;
+  gap:8px!important;
+  width:100%!important;
+  max-width:100%!important;
+  min-width:0!important;
+  box-sizing:border-box!important;
+}
+html[data-gc-device="mobile"] body #app .page:not(.hidden) :is(
+  .cards,
+  .gc-dashboard-extra,
+  .gc-dashboard-financial-summary,
+  .money-channel-grid,
+  .gc-predictor-results,
+  .gc-exp-grid,
+  .gc-payables-primary-cards,
+  .gc-payables-secondary-cards,
+  .gc-receivable-summary,
+  .gc-term-history-kpis,
+  .napsa-grid,
+  .totals-grid,
+  .class-count-grid
+) > * {
+  min-width:0!important;
+  max-width:100%!important;
+  min-height:82px!important;
+  height:100%!important;
+  margin:0!important;
+  box-sizing:border-box!important;
+  align-self:stretch!important;
+}
+html[data-gc-device="mobile"] body #app .page:not(.hidden) :is(
+  .cards,
+  .gc-dashboard-extra,
+  .gc-dashboard-financial-summary,
+  .money-channel-grid,
+  .gc-predictor-results,
+  .gc-exp-grid,
+  .gc-payables-primary-cards,
+  .gc-payables-secondary-cards,
+  .gc-receivable-summary,
+  .gc-term-history-kpis,
+  .napsa-grid,
+  .totals-grid,
+  .class-count-grid
+) > :last-child:nth-child(odd) {
+  grid-column:1/-1!important;
+  justify-self:center!important;
+  width:calc(50% - 4px)!important;
+  max-width:calc(50% - 4px)!important;
+}
+html[data-gc-device="mobile"] body #app #page-pupils > .pupil-summary-grid > .card:nth-child(3) {
+  grid-column:1/-1!important;
+  width:100%!important;
+  max-width:100%!important;
+}
+html[data-gc-device="mobile"] body #app #page-pupils #classPupilCounts {
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  grid-auto-rows:1fr!important;
+  gap:8px!important;
+}
+
+/* Preserve the established compact dashboard metric card minimums. */
+html[data-gc-device="mobile"] body #app #page-dashboard > .gc-dashboard-extra > .card,
+html[data-gc-device="mobile"] body #app #page-dashboard > .gc-dashboard-financial-summary > .card {
+  min-height:88px!important;
+}
