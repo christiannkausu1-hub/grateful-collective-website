@@ -304,7 +304,7 @@
     grid-template-columns:none!important;
     grid-auto-flow:row!important;
   }
-  #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > * {
+  #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > :not(.gc-dashboard-extra):not(.gc-dashboard-financial-summary):not(.gc-dashboard-attention-panel) {
     display:block!important;
     grid-column:auto!important;
     grid-row:auto!important;
