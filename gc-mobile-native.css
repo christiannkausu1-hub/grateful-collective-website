@@ -1289,3 +1289,45 @@ html[data-gc-device="mobile"] body #app #page-dashboard > .gc-dashboard-financia
   width:calc(50% - 4px)!important;
   max-width:calc(50% - 4px)!important;
 }
+
+
+/* Override the older V78 three-card and five-card phone layouts. Those
+   selectors deliberately have high specificity, so the mobile override
+   mirrors that specificity and keeps every mini-card in a consistent grid. */
+@media screen and (max-width:900px) {
+  html[data-gc-device="mobile"] body #app#app .page.page:not(.hidden) .cards.cards {
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    grid-auto-flow:row!important;
+    grid-auto-rows:1fr!important;
+    gap:8px!important;
+  }
+
+  html[data-gc-device="mobile"] body #app#app .page.page:not(.hidden) .cards.cards:has(> .card:nth-child(3)):not(:has(> .card:nth-child(4))):not(.pupil-summary-grid),
+  html[data-gc-device="mobile"] body #app#app .page.page:not(.hidden) .cards.cards:has(> .card:nth-child(5)):not(:has(> .card:nth-child(6))) {
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    grid-auto-flow:row!important;
+    grid-auto-rows:1fr!important;
+    gap:8px!important;
+  }
+
+  html[data-gc-device="mobile"] body #app#app .page.page:not(.hidden) .cards.cards:has(> .card:nth-child(3)):not(:has(> .card:nth-child(4))):not(.pupil-summary-grid) > .card,
+  html[data-gc-device="mobile"] body #app#app .page.page:not(.hidden) .cards.cards:has(> .card:nth-child(5)):not(:has(> .card:nth-child(6))) > .card {
+    grid-column:auto!important;
+    grid-row:auto!important;
+    min-width:0!important;
+    width:100%!important;
+    max-width:100%!important;
+    min-height:82px!important;
+    margin:0!important;
+    box-sizing:border-box!important;
+    justify-self:stretch!important;
+  }
+
+  html[data-gc-device="mobile"] body #app#app .page.page:not(.hidden) .cards.cards:has(> .card:nth-child(3)):not(:has(> .card:nth-child(4))):not(.pupil-summary-grid) > .card:last-child:nth-child(odd),
+  html[data-gc-device="mobile"] body #app#app .page.page:not(.hidden) .cards.cards:has(> .card:nth-child(5)):not(:has(> .card:nth-child(6))) > .card:last-child:nth-child(odd) {
+    grid-column:1/-1!important;
+    justify-self:center!important;
+    width:calc(50% - 4px)!important;
+    max-width:calc(50% - 4px)!important;
+  }
+}
