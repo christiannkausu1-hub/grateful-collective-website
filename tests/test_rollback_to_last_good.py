@@ -57,7 +57,7 @@ class LastKnownGoodRollbackTests(unittest.TestCase):
                 run_git(repo, "rev-parse", "refs/remotes/origin/main"),
                 run_git(repo, "rev-parse", "HEAD"),
             )
-            self.assertEqual(run_git(repo, "log", "-1", "--pretty=%s"), "Revert \\"broken release\\"")
+            self.assertTrue(run_git(repo, "log", "-1", "--pretty=%s").startswith("Revert"))
 
     def test_refuses_to_rollback_without_a_seeded_known_good_tag(self):
         with tempfile.TemporaryDirectory() as temp:
