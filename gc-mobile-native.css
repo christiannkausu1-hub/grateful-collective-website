@@ -1269,3 +1269,23 @@ html[data-gc-device="mobile"] body #app #page-dashboard > .gc-dashboard-extra > 
 html[data-gc-device="mobile"] body #app #page-dashboard > .gc-dashboard-financial-summary > .card {
   min-height:88px!important;
 }
+
+
+/* Three-card dashboard groups keep the same mini-card width and center the
+   final item instead of letting the older full-row rule stretch it. */
+@media (max-width:760px), (pointer:coarse) and (max-device-width:1000px) {
+  #app #page-dashboard > .gc-dashboard-extra > .card:last-child:nth-child(odd),
+  #app #page-dashboard > .gc-dashboard-financial-summary > .card:last-child:nth-child(odd) {
+    grid-column:1/-1!important;
+    justify-self:center!important;
+    width:calc(50% - 4px)!important;
+    max-width:calc(50% - 4px)!important;
+  }
+}
+html[data-gc-device="mobile"] body #app #page-dashboard > .gc-dashboard-extra > .card:last-child:nth-child(odd),
+html[data-gc-device="mobile"] body #app #page-dashboard > .gc-dashboard-financial-summary > .card:last-child:nth-child(odd) {
+  grid-column:1/-1!important;
+  justify-self:center!important;
+  width:calc(50% - 4px)!important;
+  max-width:calc(50% - 4px)!important;
+}
