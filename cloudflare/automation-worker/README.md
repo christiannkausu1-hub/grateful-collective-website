@@ -47,6 +47,20 @@ add a variable of type Secret named GITHUB_TOKEN, and paste the token value.
 Save the secret. A Worker secret is encrypted and is available to the Worker
 as env.GITHUB_TOKEN.
 
+## Add the Cloudflare dispatch-signing secret
+
+Add a second variable of type Secret named
+`AUTOMATION_SIGNING_PRIVATE_KEY`. Paste the one-line PKCS#8 base64 private
+key supplied by the repository owner. Do not add this private key to GitHub,
+the repository, Worker variables, or logs.
+
+The matching public key is held in
+`scripts/verify_cloudflare_dispatch.mjs`. Each Worker dispatch includes a
+timestamp, unique nonce, target workflow ID, cron expression and ECDSA
+signature. The GitHub workflow verifies that signature before running its
+audit or repair steps. A missing key or invalid signature blocks a
+workflow_dispatch run.
+
 ## Activate the schedules after setup
 
 Only after the repository-connected Worker is deployed and GITHUB_TOKEN has
