@@ -271,14 +271,14 @@ class CorrectReferenceTests(unittest.TestCase):
 
         css = self.root / "main.css"
         css.write_text(
-            '/* { ignored */\\n@media (max-width: 600px) { .card { content: "}";',
+            '/* { ignored */\n@media (max-width: 600px) { .card { content: "}";',
             encoding="utf-8",
         )
 
         fixes = repair_css_file(css, self.root)
 
         updated = css.read_text(encoding="utf-8")
-        self.assertTrue(updated.endswith('}\\n}\\n'))
+        self.assertEqual(updated.splitlines()[-2:], ["}", "}"])
         self.assertEqual(fixes[-1]["tag"], "css-closing-braces")
 
     def test_css_with_unmatched_closing_brace_is_not_modified(self):
