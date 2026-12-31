@@ -206,19 +206,91 @@ jobs:
         continue-on-error: true
         env:
           GC_BASE_URL: https://grateful-collective-website.pages.dev/
+        shell: bash
         run: |
-          set -o pipefail
-          node tests/browser-smoke.mjs 2>&1 | tee "$RUNNER_TEMP/gc-repair/live-browser-smoke.txt"
-          node tests/browser-deep-smoke.mjs 2>&1 | tee "$RUNNER_TEMP/gc-repair/live-browser-deep-smoke.txt"
-          node scripts/performance-audit.mjs 2>&1 | tee "$RUNNER_TEMP/gc-repair/live-performance.json"
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            echo "Production verification attempt $attempt of 3"
+            if node tests/browser-smoke.mjs 2>&1 | tee -a "$RUNNER_TEMP/gc-repair/live-browser-smoke.txt" \
+              && node tests/browser-deep-smoke.mjs 2>&1 | tee -a "$RUNNER_TEMP/gc-repair/live-browser-deep-smoke.txt" \
+              && node scripts/performance-audit.mjs 2>&1 | tee -a "$RUNNER_TEMP/gc-repair/live-performance.json"; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then sleep 15; fi
+          done
+          exit 1
 
-      - name: Record production smoke-test result
+      - name: Roll back commits after the last known-good deployment
+        id: rollback
+        if: github.event_name == 'workflow_dispatch' && steps.live-smoke.outcome == 'failure'
+        shell: bash
+        run: python scripts/rollback_to_last_good.py --root .
+
+      - name: Wait for the rollback deployment to reach Cloudflare Pages
+        id: rollback-deploy
+        if: steps.rollback.outcome == 'success'
+        env:
+          GC_BASE_URL: https://grateful-collective-website.pages.dev/
+        shell: bash
+        run: |
+          set -euo pipefail
+          good="$(git rev-parse 'refs/tags/gc-last-known-good^{commit}')"
+          expected="$(git show "$good:index.html" | sha256sum | awk '{print $1}')"
+          target="$RUNNER_TEMP/gc-repair/rollback-live-index.html"
+          for attempt in $(seq 1 24); do
+            if curl --fail --silent --show-error --location \
+              --header "Cache-Control: no-cache" \
+              "${GC_BASE_URL}?gc-rollback-check=${GITHUB_RUN_ID}" -o "$target"; then
+              actual="$(sha256sum "$target" | awk '{print $1}')"
+              if [ "$actual" = "$expected" ]; then
+                echo "Cloudflare Pages is serving the last-known-good HTML."
+                exit 0
+              fi
+            fi
+            echo "Waiting for rollback deployment ($attempt/24)..."
+            sleep 15
+          done
+          echo "Cloudflare Pages did not serve the last-known-good HTML in time."
+          exit 1
+
+      - name: Re-test the rolled-back production website
+        id: rollback-retest
+        if: steps.rollback.outcome == 'success' && steps.rollback-deploy.outcome == 'success'
+        env:
+          GC_BASE_URL: https://grateful-collective-website.pages.dev/
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tests/browser-smoke.mjs
+          node tests/browser-deep-smoke.mjs
+          node scripts/performance-audit.mjs | tee "$RUNNER_TEMP/gc-repair/rollback-performance.json"
+
+      - name: Mark the verified production commit as last-known-good
+        if: github.event_name == 'workflow_dispatch' && (steps.live-smoke.outcome == 'success' || steps.rollback-retest.outcome == 'success')
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          tested="$(git rev-parse HEAD)"
+          remote="$(git rev-parse origin/main)"
+          if [ "$tested" != "$remote" ]; then
+            echo "Main moved during production verification; refusing to update the recovery tag."
+            exit 1
+          fi
+          git tag -f gc-last-known-good "$tested"
+          git push origin --force refs/tags/gc-last-known-good
+
+      - name: Record production smoke-test and rollback result
         if: always() && github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/gc-repair"
-          echo "Production browser smoke test: ${{ steps.live-smoke.outcome }}" \
-            > "$RUNNER_TEMP/gc-repair/live-browser-smoke-status.txt"
+          {
+            echo "Production browser smoke test: ${{ steps.live-smoke.outcome }}"
+            echo "Rollback action: ${{ steps.rollback.outcome }}"
+            echo "Rollback deployment: ${{ steps.rollback-deploy.outcome }}"
+            echo "Rollback browser retest: ${{ steps.rollback-retest.outcome }}"
+          } > "$RUNNER_TEMP/gc-repair/live-browser-smoke-status.txt"
 
       - name: Remove temporary browser test dependencies
         if: always()
