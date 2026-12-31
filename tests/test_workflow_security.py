@@ -57,8 +57,8 @@ jobs:
   monitor:
     if: >
       github.event.workflow_run.head_repository.full_name == github.repository &&
-      github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.event == 'workflow_dispatch'
+      (github.event.workflow_run.event == 'push' ||
+       github.event.workflow_run.event == 'workflow_dispatch')
     steps:
       - uses: actions/github-script@0123456789abcdef0123456789abcdef01234567
 """
