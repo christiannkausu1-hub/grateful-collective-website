@@ -37,6 +37,7 @@ class MobileCompactLayoutTests(unittest.TestCase):
         self.assertIn("#gcQuickToolbar:has(#exportPupils:not([hidden])) .gc-quick-toolbar-actions", css)
         self.assertIn("html[data-gc-device] body #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden)", css)
         self.assertIn("height:105px!important", css)
+        self.assertIn("> :not(.gc-dashboard-extra):not(.gc-dashboard-financial-summary)", css)
 
     def test_mobile_quick_actions_and_filters_wrap_instead_of_squeezing(self):
         css = (ROOT / "gc-mobile-compact.css").read_text(encoding="utf-8")
