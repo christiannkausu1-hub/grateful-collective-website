@@ -79,7 +79,7 @@ jobs:
             --env SUPABASE_DB_URL \
             --env BACKUP_FILE="$backup_file" \
             --volume "$backup_dir:/backup" \
-            postgres:17.12-bookworm \
+            postgres:17.12-bookworm@sha256:d37cf83f425854e3332fe14def56d7f1562ee512fe7b7888b9754e3b62d32a85 \
             sh -euc 'pg_dump --format=custom --no-owner --no-acl --compress=9 --dbname="$SUPABASE_DB_URL" --file="/backup/$BACKUP_FILE" && pg_restore --list "/backup/$BACKUP_FILE" > /backup/toc.list'
 
           test -s "$backup_dir/$backup_file"
@@ -135,10 +135,10 @@ jobs:
           manifest="$archive.json"
           remote="s3://\${CLOUDFLARE_R2_BUCKET}/\${prefix}/$BACKUP_FILE"
 
-          aws --endpoint-url "$endpoint" s3 cp "$archive" "$remote" --only-show-errors
-          aws --endpoint-url "$endpoint" s3 cp "$manifest" "$remote.json" --only-show-errors
+          aws s3 cp "$archive" "$remote" --endpoint-url "$endpoint" --only-show-errors
+          aws s3 cp "$manifest" "$remote.json" --endpoint-url "$endpoint" --only-show-errors
 
-          aws --endpoint-url "$endpoint" s3 cp "$remote" "$RUNNER_TEMP/verified-backup.dump" --only-show-errors
+          aws s3 cp "$remote" "$RUNNER_TEMP/verified-backup.dump" --endpoint-url "$endpoint" --only-show-errors
           local_hash="$(sha256sum "$archive" | awk '{print $1}')"
           remote_hash="$(sha256sum "$RUNNER_TEMP/verified-backup.dump" | awk '{print $1}')"
           if [[ "$local_hash" != "$remote_hash" ]]; then
@@ -148,7 +148,7 @@ jobs:
 
           docker run --rm \
             --volume "$RUNNER_TEMP:/verify" \
-            postgres:17.12-bookworm \
+            postgres:17.12-bookworm@sha256:d37cf83f425854e3332fe14def56d7f1562ee512fe7b7888b9754e3b62d32a85 \
             pg_restore --list /verify/verified-backup.dump > "$RUNNER_TEMP/verified-backup-toc.list"
           test -s "$RUNNER_TEMP/verified-backup-toc.list"
           echo "Verified private R2 upload, SHA-256 round trip, and PostgreSQL archive directory."
@@ -168,10 +168,11 @@ jobs:
           prefix="grateful-collective/database/"
           objects_file="$RUNNER_TEMP/r2-backup-objects.json"
 
-          aws --endpoint-url "$endpoint" s3api list-objects-v2 \
+          aws s3api list-objects-v2 \
             --bucket "$CLOUDFLARE_R2_BUCKET" \
             --prefix "$prefix" \
-            --output json > "$objects_file"
+            --output json \
+            --endpoint-url "$endpoint" > "$objects_file"
 
           cutoff_epoch="$(date -u -d '35 days ago' +%s)"
           python3 -c '
@@ -190,9 +191,10 @@ jobs:
 
           while IFS= read -r key; do
             [[ -n "$key" ]] || continue
-            aws --endpoint-url "$endpoint" s3api delete-object \
+            aws s3api delete-object \
               --bucket "$CLOUDFLARE_R2_BUCKET" \
-              --key "$key" >/dev/null
+              --key "$key" \
+              --endpoint-url "$endpoint" >/dev/null
           done < "$RUNNER_TEMP/expired-backups.txt"
 
           echo "Backup retention cleanup completed for the dedicated backup prefix."
