@@ -7,9 +7,9 @@ from pathlib import Path
 import re
 import sys
 
-ACTION_RE = re.compile(r"^\s*uses:\s*([^\s#]+)", re.MULTILINE)
+ACTION_RE = re.compile(r"^[ \t]*(?:-[ \t]*)?uses:[ \t]*([^\s#]+)", re.MULTILINE)
 SHA_RE = re.compile(r"^[0-9a-f]{40}$", re.IGNORECASE)
-CHECKOUT_RE = re.compile(r"^\s*uses:\s*actions/checkout@([^\s#]+)", re.MULTILINE)
+CHECKOUT_RE = re.compile(r"^[ \t]*(?:-[ \t]*)?uses:[ \t]*actions/checkout@([^\s#]+)", re.MULTILINE)
 
 
 def inspect_workflow_text(source: str, path: str = "<workflow>") -> list[str]:
@@ -29,7 +29,7 @@ def inspect_workflow_text(source: str, path: str = "<workflow>") -> list[str]:
 
     lines = source.splitlines()
     for index, line in enumerate(lines):
-        match = re.match(r"^\s*uses:\s*actions/checkout@", line)
+        match = re.match(r"^[ \t]*(?:-[ \t]*)?uses:[ \t]*actions/checkout@", line)
         if not match:
             continue
         end = next(
