@@ -46,5 +46,20 @@ class MobileCompactLayoutTests(unittest.TestCase):
         self.assertIn("grid-template-columns:repeat(2,minmax(0,1fr))!important", css)
 
 
+    def test_native_mobile_stylesheet_is_loaded_after_all_inline_styles(self):
+        html = (ROOT / "index.html").read_text(encoding="utf-8")
+        marker = '<link href="gc-mobile-native.css?v=1" rel="stylesheet"/>'
+        self.assertIn(marker, html)
+        self.assertGreater(html.index(marker), html.rfind("<style"))
+        self.assertLess(html.index(marker), html.lower().rindex("</body>"))
+
+    def test_native_mobile_dashboard_has_swipeable_term_cards_and_touch_grid(self):
+        css = (ROOT / "gc-mobile-native.css").read_text(encoding="utf-8")
+        self.assertIn("grid-auto-columns:90%!important", css)
+        self.assertIn("scroll-snap-type:x mandatory!important", css)
+        self.assertIn("min-height:48px!important", css)
+        self.assertIn("font-size:23px!important", css)
+        self.assertIn("grid-template-columns:repeat(2,minmax(0,1fr))!important", css)
+
 if __name__ == "__main__":
     unittest.main()
