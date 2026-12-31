@@ -63,7 +63,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes awscli
 
-      - name: Create database dump and verify archive
+      - name: Install pinned Supabase CLI
+        run: |
+          npm install --global supabase@3.6.0
+          supabase --version
+          docker info >/dev/null
+
+      - name: Create Supabase-filtered database dump and verify archive
         shell: bash
         env:
           SUPABASE_DB_URL: \${{ secrets.SUPABASE_DB_URL }}
@@ -71,35 +77,54 @@ jobs:
           set -euo pipefail
           backup_dir="$RUNNER_TEMP/grateful-collective-db-backup"
           mkdir -p "$backup_dir"
-          backup_file="grateful-collective-postgres-$(date -u +'%Y%m%dT%H%M%SZ').dump"
+          backup_file="grateful-collective-postgres-$(date -u +'%Y%m%dT%H%M%SZ').tar.gz"
           echo "BACKUP_DIR=$backup_dir" >> "$GITHUB_ENV"
           echo "BACKUP_FILE=$backup_file" >> "$GITHUB_ENV"
 
-          docker run --rm \
-            --env SUPABASE_DB_URL \
-            --env BACKUP_FILE="$backup_file" \
-            --volume "$backup_dir:/backup" \
-            postgres:17.12-bookworm@sha256:d37cf83f425854e3332fe14def56d7f1562ee512fe7b7888b9754e3b62d32a85 \
-            sh -euc 'pg_dump --format=custom --no-owner --no-acl --compress=9 --dbname="$SUPABASE_DB_URL" --file="/backup/$BACKUP_FILE" && pg_restore --list "/backup/$BACKUP_FILE" > /backup/toc.list'
+          cd "$backup_dir"
 
-          test -s "$backup_dir/$backup_file"
-          test -s "$backup_dir/toc.list"
-          toc_entries="$(grep -cE '^[0-9]+; ' "$backup_dir/toc.list" || true)"
-          if [[ "$toc_entries" -lt 1 ]]; then
-            echo "::error::The database archive contains no restorable objects."
+          # Use Supabase's supported dump wrapper. It filters platform-owned
+          # schemas/roles and separates roles, schema, and data for recovery.
+          supabase db dump --remote="$SUPABASE_DB_URL" -f roles.sql --role-only
+          supabase db dump --remote="$SUPABASE_DB_URL" -f schema.sql
+          supabase db dump --remote="$SUPABASE_DB_URL" -f data.sql \
+            --use-copy --data-only \
+            -x storage.buckets_vectors \
+            -x storage.vector_indexes \
+            -x storage.buckets_analytics
+
+          for file in roles.sql schema.sql data.sql; do
+            if [[ ! -s "$file" ]]; then
+              echo "::error::Supabase CLI did not create a non-empty $file."
+              exit 1
+            fi
+          done
+
+          if ! grep -Eq 'CREATE TABLE|CREATE VIEW|CREATE FUNCTION|CREATE POLICY' schema.sql; then
+            echo "::error::Schema dump does not contain expected database objects."
+            exit 1
+          fi
+          if ! grep -Eq '^(COPY |INSERT INTO )' data.sql; then
+            echo "::error::Data dump does not contain expected row data."
             exit 1
           fi
 
+          tar -czf "$backup_dir/$backup_file" roles.sql schema.sql data.sql
+          tar -tzf "$backup_dir/$backup_file" > "$backup_dir/archive-files.txt"
+          for file in roles.sql schema.sql data.sql; do
+            grep -Fxq "$file" "$backup_dir/archive-files.txt"
+          done
+
           sha256sum "$backup_dir/$backup_file" | awk '{print $1}' > "$backup_dir/$backup_file.sha256"
-          python3 - "$backup_dir" "$backup_file" "$toc_entries" <<'PY'
+          python3 - "$backup_dir" "$backup_file" <<'PY'
           import json
+          import subprocess
           import sys
           from datetime import datetime, timezone
           from pathlib import Path
 
           directory = Path(sys.argv[1])
           filename = sys.argv[2]
-          toc_entries = int(sys.argv[3])
           archive = directory / filename
           checksum = (directory / f"{filename}.sha256").read_text(encoding="utf-8").strip()
           manifest = {
@@ -109,9 +134,10 @@ jobs:
               "archive": filename,
               "archive_size_bytes": archive.stat().st_size,
               "sha256": checksum,
-              "pg_dump_major": "17",
-              "toc_entries": toc_entries,
-              "verification": "pg_restore --list passed before upload",
+              "postgres_major": "17",
+              "supabase_cli_version": "3.6.0",
+              "dump_components": ["roles.sql", "schema.sql", "data.sql"],
+              "verification": "Supabase CLI dumps created; tar archive opened and all components enumerated",
           }
           (directory / f"{filename}.json").write_text(
               json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
@@ -138,20 +164,19 @@ jobs:
           aws s3 cp "$archive" "$remote" --endpoint-url "$endpoint" --only-show-errors
           aws s3 cp "$manifest" "$remote.json" --endpoint-url "$endpoint" --only-show-errors
 
-          aws s3 cp "$remote" "$RUNNER_TEMP/verified-backup.dump" --endpoint-url "$endpoint" --only-show-errors
+          aws s3 cp "$remote" "$RUNNER_TEMP/verified-backup.tar.gz" --endpoint-url "$endpoint" --only-show-errors
           local_hash="$(sha256sum "$archive" | awk '{print $1}')"
-          remote_hash="$(sha256sum "$RUNNER_TEMP/verified-backup.dump" | awk '{print $1}')"
+          remote_hash="$(sha256sum "$RUNNER_TEMP/verified-backup.tar.gz" | awk '{print $1}')"
           if [[ "$local_hash" != "$remote_hash" ]]; then
             echo "::error::The downloaded R2 backup does not match the original SHA-256 checksum."
             exit 1
           fi
 
-          docker run --rm \
-            --volume "$RUNNER_TEMP:/verify" \
-            postgres:17.12-bookworm@sha256:d37cf83f425854e3332fe14def56d7f1562ee512fe7b7888b9754e3b62d32a85 \
-            pg_restore --list /verify/verified-backup.dump > "$RUNNER_TEMP/verified-backup-toc.list"
-          test -s "$RUNNER_TEMP/verified-backup-toc.list"
-          echo "Verified private R2 upload, SHA-256 round trip, and PostgreSQL archive directory."
+          tar -tzf "$RUNNER_TEMP/verified-backup.tar.gz" > "$RUNNER_TEMP/verified-backup-files.txt"
+          for file in roles.sql schema.sql data.sql; do
+            grep -Fxq "$file" "$RUNNER_TEMP/verified-backup-files.txt"
+          done
+          echo "Verified private R2 upload, SHA-256 round trip, and all Supabase dump components."
 
       - name: Remove backups older than 35 days
         shell: bash
