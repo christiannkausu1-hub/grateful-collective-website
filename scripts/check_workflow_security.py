@@ -44,7 +44,7 @@ def inspect_workflow_text(source: str, path: str = "<workflow>") -> list[str]:
         if not re.search(r"^\s*persist-credentials:\s*false\s*$", step, re.MULTILINE):
             errors.append(f"{path}: actions/checkout must set persist-credentials: false")
 
-    if re.search(r"^workflow_run:", source, re.MULTILINE):
+    if re.search(r"^[ \\t]*workflow_run:", source, re.MULTILINE):
         if CHECKOUT_RE.search(source):
             errors.append(f"{path}: privileged workflow_run workflow must not check out source code")
         required_guards = (
