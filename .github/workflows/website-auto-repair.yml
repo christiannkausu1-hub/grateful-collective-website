@@ -292,6 +292,16 @@ jobs:
             echo "Rollback browser retest: ${{ steps.rollback-retest.outcome }}"
           } > "$RUNNER_TEMP/gc-repair/live-browser-smoke-status.txt"
 
+      - name: Build probable-cause diagnostics
+        if: always()
+        shell: bash
+        run: |
+          python scripts/diagnose_website.py \
+            --reports-dir "$RUNNER_TEMP/gc-repair" \
+            --repair-report "$RUNNER_TEMP/gc-repair/auto-repair.json" \
+            --output "$RUNNER_TEMP/gc-repair/diagnostics.json" \
+            --markdown "$RUNNER_TEMP/gc-repair/diagnostics.txt"
+
       - name: Remove temporary browser test dependencies
         if: always()
         run: rm -rf node_modules
