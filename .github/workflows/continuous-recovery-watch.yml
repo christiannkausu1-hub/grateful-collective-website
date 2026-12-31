@@ -1,0 +1,97 @@
+name: Continuous recovery watch
+
+on:
+  workflow_run:
+    workflows:
+      - Grateful Collective Free Website Auditor
+      - Grateful Collective guarded automatic repair
+      - Security scanning
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+
+jobs:
+  monitor:
+    if: github.event.workflow_run.head_branch == 'main' && (github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Open, update, or close the recovery alert
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const run = context.payload.workflow_run;
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const labelName = 'automation-recovery';
+            const title = `Automated recovery needed: ${run.name}`;
+            const issues = await github.paginate(github.rest.issues.listForRepo, {
+              owner, repo, state: 'open', labels: labelName, per_page: 100
+            });
+            const existing = issues.find(issue => !issue.pull_request && issue.title === title);
+
+            if (run.conclusion === 'success') {
+              if (existing) {
+                await github.rest.issues.createComment({
+                  owner, repo, issue_number: existing.number,
+                  body: `Recovery confirmed by successful run [#${run.run_number}](${run.html_url}) on commit \`${run.head_sha}\`. The scheduled audit/repair cycle is healthy again; closing this alert.`
+                });
+                await github.rest.issues.update({
+                  owner, repo, issue_number: existing.number, state: 'closed'
+                });
+                core.info(`Closed recovery issue #${existing.number}.`);
+              } else {
+                core.info('Successful run; no open recovery issue to close.');
+              }
+              return;
+            }
+
+            const labels = await github.paginate(github.rest.issues.listLabelsForRepo, { owner, repo, per_page: 100 });
+            if (!labels.some(label => label.name === labelName)) {
+              await github.rest.issues.createLabel({
+                owner, repo, name: labelName, color: 'B60205',
+                description: 'Automated website recovery failures requiring attention'
+              });
+            }
+
+            const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+              owner, repo, run_id: run.id, per_page: 100
+            });
+            const failures = jobs.flatMap(job => (job.steps || [])
+              .filter(step => step.conclusion === 'failure')
+              .map(step => `- ${job.name} / ${step.name}`));
+            const failureText = failures.length ? failures.join('\n') : '- Workflow failed without a reported failed step.';
+            const body = [
+              '## Automated recovery needs attention',
+              '',
+              `**Workflow:** ${run.name}`,
+              `**Run:** [#${run.run_number}](${run.html_url})`,
+              `**Commit:** \`${run.head_sha}\``,
+              `**Event:** ${run.event}`,
+              `**Conclusion:** ${run.conclusion}`,
+              '',
+              '### Failed steps',
+              failureText,
+              '',
+              'The Cloudflare Worker continues its scheduled audit and guarded-repair dispatches. This alert is not an instruction to replay a signed dispatch; the next scheduled cycle is the safe retry path.',
+              '',
+              'If the next scheduled run succeeds, this issue will be closed automatically. If it remains open, inspect the linked run logs and perform only the specific manual recovery required.'
+            ].join('\n');
+
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner, repo, issue_number: existing.number,
+                body: `Another failure occurred in [run #${run.run_number}](${run.html_url}).\n\n${failureText}`
+              });
+              await github.rest.issues.update({
+                owner, repo, issue_number: existing.number, body
+              });
+              core.info(`Updated recovery issue #${existing.number}.`);
+            } else {
+              const created = await github.rest.issues.create({
+                owner, repo, title, body, labels: [labelName]
+              });
+              core.warning(`Opened recovery issue #${created.data.number}.`);
+            }
