@@ -599,7 +599,7 @@ def run(root: Path, dry_run: bool = False) -> dict[str, Any]:
             "unique case-only local asset reference corrections in HTML attributes, "
             "srcset image candidates, inline CSS, nested website CSS url() and quoted @import "
             "paths, manifest src assets and the static service-worker GC_ASSETS list, "
-            "plus restoration of the known missing expense HTML-escaping helper"
+            "plus restoration of known missing HTML-escaping helpers in the expenses, company-report, keyboard/print and bulk-record modules"
         ),
         "changed_files": sorted({item["file"] for item in fixes}),
     }
