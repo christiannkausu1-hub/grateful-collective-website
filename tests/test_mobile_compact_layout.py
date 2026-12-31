@@ -48,7 +48,7 @@ class MobileCompactLayoutTests(unittest.TestCase):
 
     def test_native_mobile_stylesheet_is_loaded_after_all_inline_styles(self):
         html = (ROOT / "index.html").read_text(encoding="utf-8")
-        marker = '<link href="gc-mobile-native.css?v=5" rel="stylesheet"/>'
+        marker = '<link href="gc-mobile-native.css?v=6" rel="stylesheet"/>'
         self.assertIn(marker, html)
         self.assertGreater(html.index(marker), html.rfind("<style"))
         self.assertGreater(html.index(marker), html.rfind("</script>"))
@@ -76,7 +76,7 @@ class MobileCompactLayoutTests(unittest.TestCase):
     def test_quick_actions_toolbar_is_removed_only_on_mobile(self):
         css = (ROOT / "gc-mobile-native.css").read_text(encoding="utf-8")
         html = (ROOT / "index.html").read_text(encoding="utf-8")
-        marker = '<link href="gc-mobile-native.css?v=5" rel="stylesheet"/>'
+        marker = '<link href="gc-mobile-native.css?v=6" rel="stylesheet"/>'
         self.assertIn(marker, html)
         self.assertIn("@media (max-width:760px), (pointer:coarse) and (max-device-width:1000px)", css)
         self.assertIn("#app #gcQuickToolbar {\n    display:none!important;", css)
@@ -87,8 +87,10 @@ class MobileCompactLayoutTests(unittest.TestCase):
     def test_detected_phone_mode_uses_readable_mobile_layout_across_pages(self):
         css = (ROOT / "gc-mobile-native.css").read_text(encoding="utf-8")
         html = (ROOT / "index.html").read_text(encoding="utf-8")
-        self.assertIn('gc-mobile-native.css?v=5', html)
+        self.assertIn('gc-mobile-native.css?v=6', html)
         self.assertIn('html[data-gc-device="mobile"] body #app .page:not(.hidden)', css)
+        self.assertIn('html[data-gc-device="mobile"] body #app#app .page.page:not(.hidden) .cards.cards:has(> .card:nth-child(5))', css)
+        self.assertIn('> .card:last-child:nth-child(odd)', css)
         self.assertIn('grid-template-columns:repeat(2,minmax(0,1fr))!important', css)
         self.assertIn('font-size:20px!important', css)
         self.assertIn('font-size:13px!important', css)
@@ -106,6 +108,28 @@ class MobileCompactLayoutTests(unittest.TestCase):
         self.assertIn("#app #page-pupils .pupil-register-heading .bar", css)
         self.assertIn("#app #page-pupils .gc-pupil-arrears-filters", css)
         self.assertIn("html[data-gc-device=\"mobile\"] body #app #page-pupils", css)
+
+
+    def test_all_mobile_mini_card_grids_use_even_two_column_alignment(self):
+        css = (ROOT / "gc-mobile-native.css").read_text(encoding="utf-8")
+        html = (ROOT / "index.html").read_text(encoding="utf-8")
+        self.assertIn('gc-mobile-native.css?v=6', html)
+        self.assertIn('.gc-payables-primary-cards', css)
+        self.assertIn('.gc-payables-secondary-cards', css)
+        self.assertIn('.gc-exp-grid', css)
+        self.assertIn('.gc-receivable-summary', css)
+        self.assertIn('.gc-term-history-kpis', css)
+        self.assertIn('.napsa-grid', css)
+        self.assertIn('.totals-grid', css)
+        self.assertIn('grid-template-columns:repeat(2,minmax(0,1fr))!important', css)
+        self.assertIn('grid-auto-rows:1fr!important', css)
+        self.assertIn('justify-self:center!important', css)
+        self.assertIn('html[data-gc-device="mobile"] body #app .page:not(.hidden)', css)
+
+    def test_pupils_class_count_cards_are_even_two_column_items(self):
+        css = (ROOT / "gc-mobile-native.css").read_text(encoding="utf-8")
+        self.assertIn('#app #page-pupils #classPupilCounts', css)
+        self.assertIn('grid-template-columns:repeat(2,minmax(0,1fr))!important', css)
 
 if __name__ == "__main__":
     unittest.main()
