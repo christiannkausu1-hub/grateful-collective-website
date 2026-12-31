@@ -644,13 +644,10 @@ html[data-gc-device="mobile"] #app #gcQuickToolbar {
 
 /* Readable, handset-first layout. This also applies when Android requests
    "Desktop site" and reports a wide CSS viewport but the device is a phone. */
-html[data-gc-device="mobile"] body #app,
-@media (max-width:760px) {
-  html body #app {
-    width:100%!important;
-    max-width:100%!important;
-    min-width:0!important;
-  }
+html[data-gc-device="mobile"] body #app {
+  width:100%!important;
+  max-width:100%!important;
+  min-width:0!important;
 }
 html[data-gc-device="mobile"] body #app .content {
   width:100%!important;
