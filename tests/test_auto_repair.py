@@ -516,7 +516,7 @@ class ReportOutputSafetyTests(unittest.TestCase):
             report.write_text("old", encoding="utf-8")
             report.chmod(0o640)
             _write_report(report, '{"ok": true}')
-            self.assertEqual(report.read_text(encoding="utf-8"), '{"ok": true}\\n')
+            self.assertEqual(report.read_text(encoding="utf-8"), '{"ok": true}\n')
             self.assertEqual(report.stat().st_mode & 0o777, 0o640)
             self.assertEqual(list(Path(directory).glob(".report.json.*.tmp")), [])
 
