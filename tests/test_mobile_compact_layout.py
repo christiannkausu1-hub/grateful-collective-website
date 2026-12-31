@@ -51,6 +51,7 @@ class MobileCompactLayoutTests(unittest.TestCase):
         marker = '<link href="gc-mobile-native.css?v=1" rel="stylesheet"/>'
         self.assertIn(marker, html)
         self.assertGreater(html.index(marker), html.rfind("<style"))
+        self.assertGreater(html.index(marker), html.rfind("</script>"))
         self.assertLess(html.index(marker), html.lower().rindex("</body>"))
 
     def test_native_mobile_dashboard_has_swipeable_term_cards_and_touch_grid(self):
