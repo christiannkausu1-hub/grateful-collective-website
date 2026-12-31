@@ -7,7 +7,7 @@ const silentLogger = {
   error() {},
 };
 
-test("five-minute cron dispatches the website audit on main", async () => {
+test("five-minute cron dispatches the website audit on main with a User-Agent", async () => {
   let request;
   const result = await dispatchForCron(
     {
@@ -27,13 +27,14 @@ test("five-minute cron dispatches the website audit on main", async () => {
   assert.match(request.url, /actions\/workflows\/474056307\/dispatches$/);
   assert.equal(request.init.method, "POST");
   assert.equal(request.init.headers.Authorization, "Bearer test-token");
+  assert.equal(request.init.headers["User-Agent"], "grateful-collective-automation");
   assert.deepEqual(JSON.parse(request.init.body), { ref: "main" });
   assert.equal(result.workflowId, "474056307");
   assert.equal(result.accepted, true);
 });
 
 test("fifteen-minute cron dispatches the guarded repair on main", async () => {
-  let requestUrl = "";
+  let request;
   const result = await dispatchForCron(
     {
       cron: "*/15 * * * *",
@@ -42,14 +43,15 @@ test("fifteen-minute cron dispatches the guarded repair on main", async () => {
     { GITHUB_TOKEN: "test-token" },
     {
       logger: silentLogger,
-      fetchImpl: async (url) => {
-        requestUrl = url;
+      fetchImpl: async (url, init) => {
+        request = { url, init };
         return new Response(null, { status: 204 });
       },
     },
   );
 
-  assert.match(requestUrl, /actions\/workflows\/474358009\/dispatches$/);
+  assert.match(request.url, /actions\/workflows\/474358009\/dispatches$/);
+  assert.equal(request.init.headers["User-Agent"], "grateful-collective-automation");
   assert.equal(result.workflowId, "474358009");
   assert.equal(result.accepted, true);
 });
