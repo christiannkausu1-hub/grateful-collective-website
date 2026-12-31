@@ -52,6 +52,23 @@ def _inside_root(path: Path, root: Path) -> bool:
         return False
 
 
+def _is_safe_regular_file(path: Path, root: Path) -> bool:
+    """Return True only for regular files reached without traversing symlinks."""
+    root = root.resolve()
+    candidate = path if path.is_absolute() else root / path
+    try:
+        relative = candidate.relative_to(root)
+        current = root
+        for part in relative.parts:
+            current = current / part
+            metadata = current.lstat()
+            if stat.S_ISLNK(metadata.st_mode):
+                return False
+        return stat.S_ISREG(current.lstat().st_mode)
+    except (OSError, ValueError):
+        return False
+
+
 def _write_text_atomic(path: Path, text: str, root: Path) -> None:
     """Atomically replace an existing in-root regular file without following symlinks.
 
@@ -555,7 +572,7 @@ EXCLUDED_SOURCE_DIRS = {
 def iter_website_sources(root: Path, suffix: str):
     """Yield tracked-site HTML/CSS candidates while excluding tooling and archives."""
     for path in sorted(root.rglob("*" + suffix)):
-        if not path.is_file():
+        if not _is_safe_regular_file(path, root):
             continue
         relative = path.relative_to(root)
         if any(part.lower() in EXCLUDED_SOURCE_DIRS for part in relative.parts[:-1]):
@@ -622,11 +639,11 @@ def run(root: Path, dry_run: bool = False) -> dict[str, Any]:
             fixes.extend(repair_css_file(path, root))
 
     manifest = root / "manifest.webmanifest"
-    if manifest.is_file():
+    if _is_safe_regular_file(manifest, root):
         fixes.extend(repair_manifest_file(manifest, root, dry_run=dry_run))
 
     service_worker = root / "service-worker.js"
-    if service_worker.is_file():
+    if _is_safe_regular_file(service_worker, root):
         fixes.extend(
             repair_service_worker_file(service_worker, root, dry_run=dry_run)
         )
