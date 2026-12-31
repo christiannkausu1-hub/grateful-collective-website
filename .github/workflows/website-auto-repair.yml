@@ -136,6 +136,9 @@ jobs:
       - name: Run unauthenticated browser smoke tests
         run: node tests/browser-smoke.mjs
 
+      - name: Run responsive and keyboard browser coverage
+        run: node tests/browser-deep-smoke.mjs
+
       - name: Remove temporary browser test dependencies
         if: always()
         run: rm -rf node_modules
@@ -204,6 +207,7 @@ jobs:
         run: |
           set -o pipefail
           node tests/browser-smoke.mjs 2>&1 | tee "$RUNNER_TEMP/gc-repair/live-browser-smoke.txt"
+          node tests/browser-deep-smoke.mjs 2>&1 | tee "$RUNNER_TEMP/gc-repair/live-browser-deep-smoke.txt"
 
       - name: Record production smoke-test result
         if: always() && github.event_name == 'workflow_dispatch'
