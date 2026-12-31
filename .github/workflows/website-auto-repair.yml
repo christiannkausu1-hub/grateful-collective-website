@@ -6,6 +6,8 @@ on:
     paths:
       - "index.html"
       - "*.css"
+      - "**/*.html"
+      - "**/*.css"
       - "*.js"
       - "manifest.webmanifest"
       - "service-worker.js"
@@ -174,26 +176,42 @@ jobs:
 
           while IFS= read -r path; do
             case "$path" in
-              index.html|*.css|manifest.webmanifest|service-worker.js) ;;
+              *.html|*.css|manifest.webmanifest|service-worker.js) ;;
               *)
                 echo "Blocked unexpected modified path: $path"
                 exit 1
                 ;;
             esac
+            git add -- "$path"
           done < <(git status --short --untracked-files=no | sed -E 's/^...//')
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- index.html manifest.webmanifest service-worker.js
-          for path in ./*.css; do
-            if [ -f "$path" ]; then git add -- "$path"; fi
-          done
           if git diff --cached --quiet; then
             echo "No eligible changes to commit."
             exit 0
           fi
-          git commit -m "fix(auto-repair): correct verified local asset paths"
+          git commit -m "fix(auto-repair): apply verified deterministic website repairs"
           git push origin HEAD:main
+
+
+      - name: Smoke test deployed public website
+        id: live-smoke
+        if: github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        env:
+          GC_BASE_URL: https://grateful-collective-website.pages.dev/
+        run: |
+          set -o pipefail
+          node tests/browser-smoke.mjs 2>&1 | tee "$RUNNER_TEMP/gc-repair/live-browser-smoke.txt"
+
+      - name: Record production smoke-test result
+        if: always() && github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/gc-repair"
+          echo "Production browser smoke test: \${{ steps.live-smoke.outcome }}" \
+            > "$RUNNER_TEMP/gc-repair/live-browser-smoke-status.txt"
 
       - name: Upload guarded repair report
         if: always()

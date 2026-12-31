@@ -376,6 +376,23 @@ jobs:
           mkdir -p audit
           python scripts/audit_local_assets.py --root . 2>&1 | tee audit/local-assets.txt
 
+      - name: Test guarded repair and live audit engines
+        id: repairtests
+        continue-on-error: true
+        shell: bash
+        run: python -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: Audit deployed production website and assets
+        id: live
+        if: github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          python scripts/live_site_audit.py \
+            --url https://grateful-collective-website.pages.dev/ \
+            --report audit/live-site.json 2>&1 | tee audit/live-site.txt
+
       - name: Build final audit report
         if: always()
         shell: bash
@@ -385,7 +402,7 @@ jobs:
             echo "Run: $GITHUB_RUN_NUMBER"
             echo "Commit: $GITHUB_SHA"
             echo
-            for f in audit/javascript.txt audit/css.txt audit/sql.txt audit/report.txt audit/local-assets.txt; do
+            for f in audit/javascript.txt audit/css.txt audit/sql.txt audit/report.txt audit/local-assets.txt audit/live-site.txt; do
               if [ -f "$f" ]; then
                 echo "================================"
                 cat "$f"
@@ -399,6 +416,8 @@ jobs:
             echo "CSS: ${{ steps.css.outcome }}"
             echo "SQL/RPC: ${{ steps.sql.outcome }}"
             echo "Local assets: ${{ steps.asset.outcome }}"
+            echo "Repair tests: ${{ steps.repairtests.outcome }}"
+            echo "Live production: ${{ steps.live.outcome }}"
           } > audit/complete-report.txt
 
       - name: Save audit report
@@ -495,3 +514,7 @@ jobs:
           test "${{ steps.css.outcome }}" = "success"
           test "${{ steps.sql.outcome }}" = "success"
           test "${{ steps.asset.outcome }}" = "success"
+          test "${{ steps.repairtests.outcome }}" = "success"
+          if [ "${{ steps.live.outcome }}" != "skipped" ]; then
+            test "${{ steps.live.outcome }}" = "success"
+          fi
