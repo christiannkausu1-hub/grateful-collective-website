@@ -48,7 +48,7 @@ class MobileCompactLayoutTests(unittest.TestCase):
 
     def test_native_mobile_stylesheet_is_loaded_after_all_inline_styles(self):
         html = (ROOT / "index.html").read_text(encoding="utf-8")
-        marker = '<link href="gc-mobile-native.css?v=1" rel="stylesheet"/>'
+        marker = '<link href="gc-mobile-native.css?v=2" rel="stylesheet"/>'
         self.assertIn(marker, html)
         self.assertGreater(html.index(marker), html.rfind("<style"))
         self.assertGreater(html.index(marker), html.rfind("</script>"))
