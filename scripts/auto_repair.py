@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply only deterministic, case-only corrections to local asset references.
+"""Apply only deterministic repairs to known website defects and local asset references.
 
 No files are created or deleted. No application logic, database source, credentials,
 or business records are modified. Only existing asset URL spellings in HTML, CSS,
@@ -397,11 +397,31 @@ def repair_css_file(path: Path, root: Path) -> list[dict[str, str]]:
     return report
 
 
+
+EXCLUDED_SOURCE_DIRS = {
+    ".git", ".github", "node_modules", "vendor", "dist", "build",
+    "coverage", "tests", "scripts", "supabase", "cloudflare",
+    "backups", "backup", "archives", "archive", "audit",
+    "repair-package", "repair-sql-package",
+}
+
+
+def iter_website_sources(root: Path, suffix: str):
+    """Yield tracked-site HTML/CSS candidates while excluding tooling and archives."""
+    for path in sorted(root.rglob("*" + suffix)):
+        if not path.is_file():
+            continue
+        relative = path.relative_to(root)
+        if any(part.lower() in EXCLUDED_SOURCE_DIRS for part in relative.parts[:-1]):
+            continue
+        yield path
+
+
 def run(root: Path, dry_run: bool = False) -> dict[str, Any]:
     root = root.resolve()
     fixes: list[dict[str, str]] = []
 
-    for path in sorted(root.glob("*.html")):
+    for path in iter_website_sources(root, ".html"):
         if dry_run:
             original = path.read_text(encoding="utf-8")
             parser = _HTMLReferences(original)
@@ -421,7 +441,7 @@ def run(root: Path, dry_run: bool = False) -> dict[str, Any]:
 
         fixes.extend(repair_expense_escape_helper(path, root, dry_run=dry_run))
 
-    for path in sorted(root.glob("*.css")):
+    for path in iter_website_sources(root, ".css"):
         if dry_run:
             original = path.read_text(encoding="utf-8")
             for match in CSS_URL_RE.finditer(original):
@@ -463,7 +483,7 @@ def run(root: Path, dry_run: bool = False) -> dict[str, Any]:
         "fixes": fixes,
         "scope": (
             "unique case-only local asset reference corrections in HTML attributes, "
-            "srcset image candidates, inline CSS, root CSS url() and quoted @import "
+            "srcset image candidates, inline CSS, nested website CSS url() and quoted @import "
             "paths, manifest src assets and the static service-worker GC_ASSETS list, "
             "plus restoration of the known missing expense HTML-escaping helper"
         ),

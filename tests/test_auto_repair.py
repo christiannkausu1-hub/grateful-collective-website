@@ -232,5 +232,39 @@ class CorrectReferenceTests(unittest.TestCase):
             self.assertIsNone(correct_reference("../outside.png", self.page, self.root))
 
 
+    def test_nested_html_and_css_references_are_repaired(self):
+        from scripts.auto_repair import run
+
+        (self.root / "assets").mkdir()
+        (self.root / "pages" / "about").mkdir(parents=True)
+        (self.root / "assets" / "Brand.PNG").write_bytes(b"x")
+        page = self.root / "pages" / "about" / "index.html"
+        page.write_text('<img src="../../assets/brand.png">', encoding="utf-8")
+        css = self.root / "assets" / "theme.css"
+        css.write_text('body{background:url("brand.png")}', encoding="utf-8")
+
+        report = run(self.root)
+
+        self.assertEqual(report["fixed_count"], 2)
+        self.assertIn("../../assets/Brand.PNG", page.read_text(encoding="utf-8"))
+        self.assertIn('url("Brand.PNG")', css.read_text(encoding="utf-8"))
+
+    def test_nested_ambiguous_asset_is_not_modified(self):
+        from scripts.auto_repair import run
+
+        (self.root / "assets").mkdir()
+        (self.root / "assets" / "Brand.PNG").write_bytes(b"x")
+        (self.root / "assets" / "BRAND.PNG").write_bytes(b"y")
+        page = self.root / "pages"
+        page.mkdir()
+        html = page / "about.html"
+        html.write_text('<img src="../assets/brand.png">', encoding="utf-8")
+
+        report = run(self.root)
+
+        self.assertEqual(report["fixed_count"], 0)
+        self.assertIn("../assets/brand.png", html.read_text(encoding="utf-8"))
+
+
 if __name__ == "__main__":
     unittest.main()
