@@ -76,7 +76,7 @@ class CorrectReferenceTests(unittest.TestCase):
     def test_quoted_css_import_path_case_is_corrected(self):
         (self.root / "Theme.CSS").write_text("body{}", encoding="utf-8")
         css = self.root / "main.css"
-        css.write_text('@import "theme.css";\\nbody{color:black}', encoding="utf-8")
+        css.write_text('@import "theme.css";\nbody{color:black}', encoding="utf-8")
 
         fixes = repair_css_file(css, self.root)
 
@@ -304,6 +304,79 @@ class CorrectReferenceTests(unittest.TestCase):
 
         self.assertEqual(fixes, [])
         self.assertEqual(css.read_text(encoding="utf-8"), original)
+
+
+    def test_known_company_report_escaping_helper_is_restored(self):
+        from scripts.auto_repair import repair_expense_escape_helper
+
+        page = self.root / "index.html"
+        page.write_text(
+            '<script id="gc-company-report-enhancements-script">\n'
+            '(()=>{\n const $=id=>document.getElementById(id);\n'
+            ' const safe=escv("<report>");\n})();\n</script>',
+            encoding="utf-8",
+        )
+
+        fixes = repair_expense_escape_helper(page, self.root)
+        updated = page.read_text(encoding="utf-8")
+
+        self.assertEqual(len(fixes), 1)
+        self.assertIn("const escv=v=>String(v??'')", updated)
+        self.assertEqual(repair_expense_escape_helper(page, self.root), [])
+
+    def test_known_keyboard_module_escape_html_helper_is_restored(self):
+        from scripts.auto_repair import repair_expense_escape_helper
+
+        page = self.root / "index.html"
+        page.write_text(
+            '<script id="gc-phase4-keyboard-print-usability-js">\n'
+            "(function(){\n 'use strict';\n"
+            " const safe=escapeHTML('<table>');\n})();\n</script>",
+            encoding="utf-8",
+        )
+
+        fixes = repair_expense_escape_helper(page, self.root)
+        updated = page.read_text(encoding="utf-8")
+
+        self.assertEqual(len(fixes), 1)
+        self.assertIn("function escapeHTML(value)", updated)
+        self.assertEqual(repair_expense_escape_helper(page, self.root), [])
+
+    def test_known_bulk_module_escape_html_helper_is_restored(self):
+        from scripts.auto_repair import repair_expense_escape_helper
+
+        page = self.root / "index.html"
+        page.write_text(
+            '<script id="gc-phase6-bulk-record-management-js">\n'
+            "(function(){\n 'use strict';\n"
+            " window.gcPhase6BulkRecordManagementInstalled=true;\n"
+            " const safe=escapeHTML('<record>');\n})();\n</script>",
+            encoding="utf-8",
+        )
+
+        fixes = repair_expense_escape_helper(page, self.root)
+        updated = page.read_text(encoding="utf-8")
+
+        self.assertEqual(len(fixes), 1)
+        self.assertIn("const escapeHTML=value=>String(value??'')", updated)
+        self.assertEqual(repair_expense_escape_helper(page, self.root), [])
+
+    def test_known_js_helper_dry_run_does_not_write(self):
+        from scripts.auto_repair import repair_expense_escape_helper
+
+        page = self.root / "index.html"
+        original = (
+            '<script id="gc-phase4-keyboard-print-usability-js">'
+            "(function(){'use strict';const safe=escapeHTML('x')})();"
+            "</script>"
+        )
+        page.write_text(original, encoding="utf-8")
+
+        fixes = repair_expense_escape_helper(page, self.root, dry_run=True)
+
+        self.assertEqual(len(fixes), 1)
+        self.assertEqual(page.read_text(encoding="utf-8"), original)
+
 
 
 if __name__ == "__main__":
