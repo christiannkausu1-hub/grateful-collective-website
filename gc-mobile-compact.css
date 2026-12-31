@@ -623,3 +623,555 @@ html[data-gc-device="mobile"] body #app .page:not(.hidden) .actions > button {
     animation:none!important;
   }
 }
+
+
+/* V2: readable, handset-first presentation. This overrides legacy desktop
+   grids and older mini-card sizing on narrow phones and coarse-pointer
+   handsets, including Android browser "Desktop site" mode. */
+@media (max-width:760px), (pointer:coarse) and (max-device-width:1000px) {
+  html body #app,
+  html body #app .main {
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    overflow-x:clip!important;
+  }
+  html body #app .content {
+    width:100%!important;
+    max-width:none!important;
+    margin:0!important;
+    padding:12px 10px calc(88px + env(safe-area-inset-bottom))!important;
+  }
+  html body #app .top {
+    display:flex!important;
+    flex-wrap:wrap!important;
+    align-items:center!important;
+    gap:8px 10px!important;
+    min-height:0!important;
+    padding:9px 10px!important;
+  }
+  html body #app .top .gc-top-left {
+    flex:1 1 100%!important;
+    width:100%!important;
+    min-width:0!important;
+  }
+  html body #app .top .gc-top-title h1 {
+    font-size:17px!important;
+    line-height:1.25!important;
+  }
+  html body #app .top .gc-top-right {
+    display:flex!important;
+    flex:1 1 100%!important;
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+    gap:8px!important;
+  }
+  html body #app .top #gcGlobalSearchInput {
+    min-height:42px!important;
+    height:42px!important;
+    font-size:16px!important;
+  }
+  html body #app .top .gc-notification-trigger,
+  html body #app .top .gc-shortcut-help-trigger {
+    width:42px!important;
+    min-width:42px!important;
+    height:42px!important;
+    min-height:42px!important;
+    flex:0 0 42px!important;
+  }
+
+  /* Six quick actions become a touch-friendly two-column phone menu. */
+  html body #app #gcQuickToolbar {
+    position:relative!important;
+    inset:auto!important;
+    top:auto!important;
+    display:block!important;
+    width:100%!important;
+    max-width:100%!important;
+    margin:0!important;
+    padding:10px!important;
+    box-shadow:none!important;
+    border-radius:0!important;
+  }
+  html body #app #gcQuickToolbar .gc-quick-toolbar-label {
+    display:flex!important;
+    flex-direction:row!important;
+    align-items:center!important;
+    gap:8px!important;
+    min-width:0!important;
+    margin:0 0 8px!important;
+  }
+  html body #app #gcQuickToolbar .gc-quick-toolbar-label strong {
+    font-size:11px!important;
+    letter-spacing:.06em!important;
+  }
+  html body #app #gcQuickToolbar:has(#exportPupils:not([hidden])) .gc-quick-toolbar-actions,
+  html body #app #gcQuickToolbar .gc-quick-toolbar-actions {
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    grid-auto-flow:row!important;
+    align-items:stretch!important;
+    gap:7px!important;
+    width:100%!important;
+    max-width:100%!important;
+  }
+  html body #app #gcQuickToolbar .gc-quick-tool-button,
+  html body #app #gcQuickToolbar #exportPupils {
+    display:flex!important;
+    align-items:center!important;
+    justify-content:center!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    min-height:44px!important;
+    height:auto!important;
+    padding:8px 9px!important;
+    font-size:12px!important;
+    line-height:1.25!important;
+    white-space:normal!important;
+    text-align:center!important;
+    overflow-wrap:anywhere!important;
+  }
+
+  /* Larger, calmer typography and consistent card spacing throughout pages. */
+  html body #app .page:not(.hidden) {
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+    gap:10px!important;
+  }
+  html body #app .page:not(.hidden) .panel {
+    min-width:0!important;
+    max-width:100%!important;
+    padding:12px!important;
+    border-radius:11px!important;
+  }
+  html body #app .page:not(.hidden) .panel > h3,
+  html body #app .page:not(.hidden) .panel h3 {
+    font-size:16px!important;
+    line-height:1.3!important;
+    letter-spacing:0!important;
+  }
+  html body #app .page:not(.hidden) .statlabel {
+    font-size:12px!important;
+    line-height:1.3!important;
+    letter-spacing:.01em!important;
+    overflow-wrap:anywhere!important;
+  }
+  html body #app .page:not(.hidden) .statvalue {
+    font-size:22px!important;
+    line-height:1.25!important;
+    margin:5px 0 2px!important;
+    font-variant-numeric:tabular-nums!important;
+    overflow-wrap:anywhere!important;
+  }
+  html body #app .page:not(.hidden) .small,
+  html body #app .page:not(.hidden) .muted {
+    font-size:12px!important;
+    line-height:1.4!important;
+  }
+  html body #app .page:not(.hidden) button {
+    min-height:42px!important;
+    font-size:13px!important;
+    line-height:1.25!important;
+  }
+
+  /* Mini-cards keep a clear two-up layout without shrinking their contents. */
+  html body #app .page:not(.hidden) .cards:not(.pupil-summary-grid) {
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    grid-auto-flow:row!important;
+    align-items:stretch!important;
+    gap:8px!important;
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+    margin:0 0 9px!important;
+  }
+  html body #app .page:not(.hidden) .cards:not(.pupil-summary-grid) > .card {
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    min-height:86px!important;
+    padding:11px!important;
+    margin:0!important;
+    box-sizing:border-box!important;
+  }
+  html body #app .page:not(.hidden) .cards:not(.pupil-summary-grid):has(> .card:nth-child(3)):not(:has(> .card:nth-child(4))) > .card:nth-child(3) {
+    grid-column:1/-1!important;
+  }
+
+  /* Dashboard is a single-column phone workspace, never the laptop grid. */
+  html[data-gc-device] body #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) {
+    display:flex!important;
+    flex-direction:column!important;
+    align-items:stretch!important;
+    align-content:start!important;
+    grid-template-columns:none!important;
+    grid-auto-flow:row!important;
+    gap:10px!important;
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+  }
+  html[data-gc-device] body #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > * {
+    display:block!important;
+    grid-column:auto!important;
+    grid-row:auto!important;
+    order:initial!important;
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+    min-height:0!important;
+    height:auto!important;
+    margin:0!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-dashboard-tools {
+    padding:10px!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-dash-filter {
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    gap:8px!important;
+    align-items:end!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-dash-filter > div {
+    min-width:0!important;
+    width:100%!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-dash-filter > div:first-child,
+  html[data-gc-device] body #app #page-dashboard .gc-dash-filter > button {
+    grid-column:1/-1!important;
+    width:100%!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-dash-filter label {
+    margin:0 0 5px!important;
+    font-size:12px!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-dash-filter input,
+  html[data-gc-device] body #app #page-dashboard .gc-dash-filter select,
+  html[data-gc-device] body #app #page-dashboard .gc-dash-filter button {
+    width:100%!important;
+    min-width:0!important;
+    min-height:43px!important;
+    height:auto!important;
+    padding:9px 10px!important;
+    font-size:15px!important;
+  }
+  html[data-gc-device] body #app #page-dashboard > .gc-dashboard-extra,
+  html[data-gc-device] body #app #page-dashboard > .gc-dashboard-financial-summary {
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    grid-auto-flow:row!important;
+    gap:8px!important;
+    width:100%!important;
+    margin:0!important;
+  }
+  html[data-gc-device] body #app #page-dashboard > .gc-dashboard-extra > .card,
+  html[data-gc-device] body #app #page-dashboard > .gc-dashboard-financial-summary > .card {
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    min-height:88px!important;
+    height:auto!important;
+    padding:11px!important;
+    margin:0!important;
+  }
+  html[data-gc-device] body #app #page-dashboard > .gc-dashboard-extra > .card:nth-child(3),
+  html[data-gc-device] body #app #page-dashboard > .gc-dashboard-financial-summary > .card:nth-child(3) {
+    grid-column:1/-1!important;
+  }
+  html[data-gc-device] body #app #page-dashboard > .gc-dashboard-extra .statlabel,
+  html[data-gc-device] body #app #page-dashboard > .gc-dashboard-financial-summary .statlabel {
+    font-size:12px!important;
+  }
+  html[data-gc-device] body #app #page-dashboard > .gc-dashboard-extra .statvalue,
+  html[data-gc-device] body #app #page-dashboard > .gc-dashboard-financial-summary .statvalue {
+    font-size:22px!important;
+    line-height:1.25!important;
+  }
+
+  /* Full-width readable financial charts with real room for the bars. */
+  html[data-gc-device] body #app #page-dashboard .gc-dashboard-chart-panel,
+  html[data-gc-device] body #app #page-dashboard .gc-dashboard-attention-panel {
+    display:block!important;
+    height:auto!important;
+    min-height:0!important;
+    max-height:none!important;
+    padding:12px!important;
+    margin:0!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-term-performance-head {
+    display:flex!important;
+    flex-direction:column!important;
+    align-items:stretch!important;
+    gap:8px!important;
+    margin-bottom:10px!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-term-performance-head h3 {
+    font-size:16px!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-term-year-select {
+    display:flex!important;
+    align-items:center!important;
+    justify-content:space-between!important;
+    gap:8px!important;
+    width:100%!important;
+    margin:0!important;
+    font-size:12px!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-term-year-select select {
+    flex:0 0 120px!important;
+    width:120px!important;
+    min-width:0!important;
+    min-height:40px!important;
+    padding:7px 9px!important;
+    font-size:15px!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-term-chart-heading,
+  html[data-gc-device] body #app #page-dashboard .gc-term-net-heading {
+    display:flex!important;
+    align-items:center!important;
+    justify-content:space-between!important;
+    flex-wrap:wrap!important;
+    gap:7px!important;
+    margin:9px 0!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-term-chart-heading h4,
+  html[data-gc-device] body #app #page-dashboard .gc-term-net-heading h4 {
+    font-size:12px!important;
+    line-height:1.3!important;
+    margin:0!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-chart-legend {
+    gap:10px!important;
+    font-size:11px!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-term-column-chart {
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    gap:9px!important;
+    width:100%!important;
+    min-width:0!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-term-chart-group {
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    gap:6px!important;
+    min-width:0!important;
+    padding:11px!important;
+    border-radius:10px!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-term-chart-title {
+    grid-column:1!important;
+    font-size:14px!important;
+    line-height:1.3!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-term-chart-period {
+    grid-column:1!important;
+    font-size:11px!important;
+    line-height:1.3!important;
+    min-height:0!important;
+    margin:0!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-term-chart-plot {
+    grid-column:1!important;
+    grid-row:auto!important;
+    width:100%!important;
+    height:105px!important;
+    min-height:105px!important;
+    margin:4px 0!important;
+    padding:0 10px!important;
+    gap:20px!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-term-chart-series-values {
+    grid-column:1!important;
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    gap:8px!important;
+    margin:4px 0 0!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-term-chart-series-values > div {
+    display:flex!important;
+    align-items:center!important;
+    justify-content:space-between!important;
+    gap:6px!important;
+    min-width:0!important;
+    font-size:11px!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-term-chart-series-values span {
+    gap:5px!important;
+    font-size:11px!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-term-chart-series-values strong {
+    min-width:0!important;
+    font-size:12px!important;
+    overflow-wrap:anywhere!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-term-chart-net {
+    grid-column:1!important;
+    display:flex!important;
+    align-items:center!important;
+    justify-content:space-between!important;
+    gap:8px!important;
+    margin-top:7px!important;
+    padding-top:8px!important;
+    font-size:12px!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-term-chart-net strong {
+    font-size:14px!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-term-chart-count {
+    grid-column:1!important;
+    font-size:11px!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-term-net-chart {
+    display:grid!important;
+    gap:9px!important;
+    padding:10px!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-term-net-row {
+    display:grid!important;
+    grid-template-columns:70px minmax(0,1fr) minmax(108px,auto)!important;
+    gap:7px!important;
+    align-items:center!important;
+    min-width:0!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-term-net-label strong {
+    font-size:12px!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-term-net-label span {
+    font-size:10px!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-term-net-track {
+    height:16px!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-term-net-value {
+    font-size:12px!important;
+  }
+
+  /* Do not show an oversized empty attention card. */
+  html[data-gc-device] body #app #page-dashboard .gc-dashboard-attention-panel h3 {
+    margin:0!important;
+    font-size:14px!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-dashboard-attention-panel .gc-attention-list:empty::before {
+    content:"Nothing needs attention right now.";
+    display:block;
+    padding:7px 0 1px;
+    color:#64748B;
+    font-size:12px;
+    line-height:1.4;
+  }
+
+  html[data-gc-device] body #app #page-dashboard .gc-dashboard-predictor,
+  html[data-gc-device] body #app #page-dashboard .gc-dashboard-money-panel,
+  html[data-gc-device] body #app #page-dashboard .gc-dashboard-reconcile-panel,
+  html[data-gc-device] body #app #page-dashboard .gc-dashboard-transfer-panel,
+  html[data-gc-device] body #app #page-dashboard .gc-dashboard-arrears-panel,
+  html[data-gc-device] body #app #page-dashboard .gc-dashboard-totals-panel,
+  html[data-gc-device] body #app #page-dashboard .gc-dashboard-audit-panel,
+  html[data-gc-device] body #app #page-dashboard .gc-dashboard-recent-panel {
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    height:auto!important;
+    min-height:0!important;
+    margin:0!important;
+    padding:12px!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-dashboard-predictor h3,
+  html[data-gc-device] body #app #page-dashboard .gc-dashboard-money-panel > h3 {
+    font-size:16px!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-predictor-controls {
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr) auto!important;
+    align-items:end!important;
+    gap:8px!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-predictor-controls label {
+    grid-column:1/-1!important;
+    margin:0!important;
+    font-size:12px!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-predictor-controls input {
+    min-width:0!important;
+    min-height:43px!important;
+    font-size:15px!important;
+    padding:8px!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-predictor-controls button {
+    min-width:0!important;
+    min-height:43px!important;
+    padding:8px 10px!important;
+    font-size:12px!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-predictor-results {
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    gap:8px!important;
+    margin-top:10px!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-predictor-metric {
+    min-width:0!important;
+    padding:10px!important;
+    border-radius:9px!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-predictor-metric .statlabel {
+    font-size:11px!important;
+    line-height:1.3!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-predictor-metric strong {
+    display:block!important;
+    margin-top:5px!important;
+    font-size:18px!important;
+    line-height:1.25!important;
+    overflow-wrap:anywhere!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-dashboard-money-panel > .money-channel-grid {
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    gap:8px!important;
+    margin:0!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-dashboard-money-panel > .money-channel-grid > .card {
+    min-width:0!important;
+    padding:10px!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-dashboard-money-panel > .money-channel-grid .statlabel {
+    font-size:11px!important;
+  }
+  html[data-gc-device] body #app #page-dashboard .gc-dashboard-money-panel > .money-channel-grid .statvalue {
+    font-size:18px!important;
+  }
+
+  html body #app .page:not(.hidden) .tablewrap {
+    max-width:100%!important;
+    min-width:0!important;
+    overflow-x:auto!important;
+    -webkit-overflow-scrolling:touch!important;
+  }
+  html body #app .page:not(.hidden) .formgrid {
+    grid-template-columns:minmax(0,1fr)!important;
+    gap:0!important;
+  }
+  html body #app .page:not(.hidden) .bar {
+    display:flex!important;
+    flex-wrap:wrap!important;
+    gap:7px!important;
+    min-width:0!important;
+  }
+}
+
+/* Desktop-site mode can report a wide CSS viewport. Keep the device-class
+   branch readable even when the width media query itself does not match. */
+html[data-gc-device="mobile"] body #app .statlabel {font-size:12px!important;line-height:1.3!important}
+html[data-gc-device="mobile"] body #app .statvalue {font-size:22px!important;line-height:1.25!important}
+html[data-gc-device="mobile"] body #app .small,
+html[data-gc-device="mobile"] body #app .muted {font-size:12px!important}
+html[data-gc-device="mobile"] body #app #gcQuickToolbar:has(#exportPupils:not([hidden])) .gc-quick-toolbar-actions,
+html[data-gc-device="mobile"] body #app #gcQuickToolbar .gc-quick-toolbar-actions {grid-template-columns:repeat(2,minmax(0,1fr))!important}
