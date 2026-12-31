@@ -10,6 +10,7 @@ const WORKFLOWS_BY_CRON = Object.freeze({
 });
 
 const API_VERSION = "2022-11-28";
+const USER_AGENT = "grateful-collective-automation";
 const REPOSITORY = "christiannkausu1-hub/grateful-collective-website";
 
 function scheduledTimestamp(value) {
@@ -56,6 +57,7 @@ export async function dispatchForCron(controller, env, options = {}) {
       headers: {
         Accept: "application/vnd.github+json",
         Authorization: "Bearer " + env.GITHUB_TOKEN,
+        "User-Agent": USER_AGENT,
         "X-GitHub-Api-Version": API_VERSION,
         "Content-Type": "application/json",
       },
