@@ -816,7 +816,7 @@ html[data-gc-device="mobile"] body #app .page:not(.hidden) .actions > button {
     max-width:100%!important;
     min-width:0!important;
   }
-  html[data-gc-device] body #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > * {
+  html[data-gc-device] body #app #page-dashboard.gc-dashboard-desktop-layout:not(.hidden) > :not(.gc-dashboard-extra):not(.gc-dashboard-financial-summary) {
     display:block!important;
     grid-column:auto!important;
     grid-row:auto!important;
