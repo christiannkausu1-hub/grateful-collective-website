@@ -725,7 +725,7 @@ def _write_report(path: Path, rendered: str) -> None:
     temporary = Path(temporary_name)
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8", newline="") as stream:
-            stream.write(rendered + "\\n")
+            stream.write(rendered + "\n")
             stream.flush()
             os.fsync(stream.fileno())
         os.chmod(temporary, mode)
