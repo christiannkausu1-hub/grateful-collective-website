@@ -76,7 +76,7 @@ class CorrectReferenceTests(unittest.TestCase):
     def test_quoted_css_import_path_case_is_corrected(self):
         (self.root / "Theme.CSS").write_text("body{}", encoding="utf-8")
         css = self.root / "main.css"
-        css.write_text('@import "theme.css";\\nbody{color:black}', encoding="utf-8")
+        css.write_text('@import "theme.css";\nbody{color:black}', encoding="utf-8")
 
         fixes = repair_css_file(css, self.root)
 
@@ -311,9 +311,9 @@ class CorrectReferenceTests(unittest.TestCase):
 
         page = self.root / "index.html"
         page.write_text(
-            '<script id="gc-company-report-enhancements-script">\\n'
-            '(()=>{\\n const $=id=>document.getElementById(id);\\n'
-            ' const safe=escv("<report>");\\n})();\\n</script>',
+            '<script id="gc-company-report-enhancements-script">\n'
+            '(()=>{\n const $=id=>document.getElementById(id);\n'
+            ' const safe=escv("<report>");\n})();\n</script>',
             encoding="utf-8",
         )
 
@@ -329,9 +329,9 @@ class CorrectReferenceTests(unittest.TestCase):
 
         page = self.root / "index.html"
         page.write_text(
-            '<script id="gc-phase4-keyboard-print-usability-js">\\n'
-            "(function(){\\n 'use strict';\\n"
-            " const safe=escapeHTML('<table>');\\n})();\\n</script>",
+            '<script id="gc-phase4-keyboard-print-usability-js">\n'
+            "(function(){\n 'use strict';\n"
+            " const safe=escapeHTML('<table>');\n})();\n</script>",
             encoding="utf-8",
         )
 
@@ -347,10 +347,10 @@ class CorrectReferenceTests(unittest.TestCase):
 
         page = self.root / "index.html"
         page.write_text(
-            '<script id="gc-phase6-bulk-record-management-js">\\n'
-            "(function(){\\n 'use strict';\\n"
-            " window.gcPhase6BulkRecordManagementInstalled=true;\\n"
-            " const safe=escapeHTML('<record>');\\n})();\\n</script>",
+            '<script id="gc-phase6-bulk-record-management-js">\n'
+            "(function(){\n 'use strict';\n"
+            " window.gcPhase6BulkRecordManagementInstalled=true;\n"
+            " const safe=escapeHTML('<record>');\n})();\n</script>",
             encoding="utf-8",
         )
 
