@@ -640,3 +640,140 @@ html[data-gc-device="mobile"] #app #gcBottomNav {
 html[data-gc-device="mobile"] #app #gcQuickToolbar {
   display:none!important;
 }
+
+
+/* Readable, handset-first layout. This also applies when Android requests
+   "Desktop site" and reports a wide CSS viewport but the device is a phone. */
+html[data-gc-device="mobile"] body #app {
+  width:100%!important;
+  max-width:100%!important;
+  min-width:0!important;
+}
+html[data-gc-device="mobile"] body #app .content {
+  width:100%!important;
+  max-width:100%!important;
+  min-width:0!important;
+  margin:0!important;
+  padding:12px 12px calc(88px + env(safe-area-inset-bottom))!important;
+  box-sizing:border-box!important;
+}
+html[data-gc-device="mobile"] body #app .page:not(.hidden) {
+  width:100%!important;
+  max-width:100%!important;
+  min-width:0!important;
+  margin:0!important;
+  padding:0!important;
+  box-sizing:border-box!important;
+}
+html[data-gc-device="mobile"] body #app .page:not(.hidden) .head {
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:flex-start!important;
+  gap:7px!important;
+  margin:0 0 12px!important;
+}
+html[data-gc-device="mobile"] body #app .page:not(.hidden) .head h2 {
+  font-size:20px!important;
+  line-height:1.25!important;
+}
+html[data-gc-device="mobile"] body #app .page:not(.hidden) h2,
+html[data-gc-device="mobile"] body #app .page:not(.hidden) h3 {
+  line-height:1.3!important;
+  overflow-wrap:anywhere!important;
+}
+html[data-gc-device="mobile"] body #app .page:not(.hidden) .cards {
+  display:grid!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:9px!important;
+  width:100%!important;
+  margin:0 0 12px!important;
+}
+html[data-gc-device="mobile"] body #app .page:not(.hidden) .grid2,
+html[data-gc-device="mobile"] body #app .page:not(.hidden) .formgrid {
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  gap:10px!important;
+  width:100%!important;
+}
+html[data-gc-device="mobile"] body #app .page:not(.hidden) .card,
+html[data-gc-device="mobile"] body #app .page:not(.hidden) .panel {
+  min-width:0!important;
+  max-width:100%!important;
+  min-height:0!important;
+  height:auto!important;
+  padding:12px!important;
+  border-radius:12px!important;
+  box-sizing:border-box!important;
+}
+html[data-gc-device="mobile"] body #app .page:not(.hidden) .statlabel {
+  font-size:12px!important;
+  line-height:1.35!important;
+}
+html[data-gc-device="mobile"] body #app .page:not(.hidden) .statvalue {
+  font-size:20px!important;
+  line-height:1.25!important;
+  overflow-wrap:anywhere!important;
+}
+html[data-gc-device="mobile"] body #app .page:not(.hidden) .small,
+html[data-gc-device="mobile"] body #app .page:not(.hidden) .hint,
+html[data-gc-device="mobile"] body #app .page:not(.hidden) label {
+  font-size:13px!important;
+  line-height:1.4!important;
+}
+html[data-gc-device="mobile"] body #app .page:not(.hidden) input,
+html[data-gc-device="mobile"] body #app .page:not(.hidden) select,
+html[data-gc-device="mobile"] body #app .page:not(.hidden) textarea,
+html[data-gc-device="mobile"] body #app .page:not(.hidden) button {
+  min-height:44px!important;
+  font-size:15px!important;
+}
+html[data-gc-device="mobile"] body #app .page:not(.hidden) .tablewrap {
+  width:100%!important;
+  max-width:100%!important;
+  overflow-x:auto!important;
+  -webkit-overflow-scrolling:touch!important;
+}
+html[data-gc-device="mobile"] body #app .page:not(.hidden) table {
+  font-size:13px!important;
+}
+html[data-gc-device="mobile"] body #app .page:not(.hidden) th,
+html[data-gc-device="mobile"] body #app .page:not(.hidden) td {
+  padding:10px 9px!important;
+}
+html[data-gc-device="mobile"] body #app #page-dashboard .gc-term-performance-subtitle,
+html[data-gc-device="mobile"] body #app #page-dashboard .gc-term-chart-period,
+html[data-gc-device="mobile"] body #app #page-dashboard .gc-term-chart-count,
+html[data-gc-device="mobile"] body #app #page-dashboard .gc-term-net-label span,
+html[data-gc-device="mobile"] body #app #page-dashboard .gc-chart-legend {
+  font-size:12px!important;
+  line-height:1.35!important;
+}
+html[data-gc-device="mobile"] body #app #page-dashboard .gc-term-chart-heading h4,
+html[data-gc-device="mobile"] body #app #page-dashboard .gc-term-net-heading h4,
+html[data-gc-device="mobile"] body #app #page-dashboard .gc-term-net-label strong,
+html[data-gc-device="mobile"] body #app #page-dashboard .gc-term-chart-series-values>div,
+html[data-gc-device="mobile"] body #app #page-dashboard .gc-term-chart-series-values span {
+  font-size:12px!important;
+  line-height:1.35!important;
+}
+html[data-gc-device="mobile"] body #app #page-dashboard .gc-term-chart-series-values strong,
+html[data-gc-device="mobile"] body #app #page-dashboard .gc-term-chart-net strong {
+  font-size:15px!important;
+  line-height:1.3!important;
+}
+html[data-gc-device="mobile"] body #app #page-dashboard .gc-term-net-row {
+  grid-template-columns:58px minmax(0,1fr) minmax(76px,auto)!important;
+  gap:5px!important;
+}
+html[data-gc-device="mobile"] body #app #page-dashboard .gc-term-net-value {
+  font-size:12px!important;
+}
+html[data-gc-device="mobile"] body #app #page-dashboard .gc-predictor-metric .statlabel {
+  font-size:12px!important;
+}
+html[data-gc-device="mobile"] body #app #page-dashboard .gc-predictor-metric strong {
+  font-size:18px!important;
+}
+html[data-gc-device="mobile"] body #app #gcQuickToolbar {
+  display:none!important;
+}
