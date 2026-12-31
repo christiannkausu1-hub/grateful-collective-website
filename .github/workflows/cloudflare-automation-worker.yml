@@ -8,9 +8,6 @@ on:
       - ".github/workflows/cloudflare-automation-worker.yml"
   pull_request:
     branches: [main]
-    paths:
-      - "cloudflare/automation-worker/**"
-      - ".github/workflows/cloudflare-automation-worker.yml"
   workflow_dispatch:
 
 permissions:
