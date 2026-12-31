@@ -227,51 +227,42 @@ def repair_expense_escape_helper(
 ) -> list[dict[str, str]]:
     """Restore only known, local HTML-escaping helpers in their owning scripts.
 
-    These rules are deliberately tied to exact script IDs, exact helper names,
-    observed call sites, and stable insertion anchors. They do not attempt to
-    repair arbitrary JavaScript or infer missing application logic.
+    Rules are tied to exact script IDs, helper names, call sites, and insertion
+    anchors. They do not attempt to repair arbitrary JavaScript or infer logic.
     """
     text = path.read_text(encoding="utf-8")
     rules = (
         {
             "script_id": "gc-expenses-upgrade",
             "helper_name": "escv",
-            "anchor": re.compile(r"const \\$=id=>document\\.getElementById\\(id\\);"),
-            "helper": (
-                "\\n const escv=v=>String(v??'').replace(/[&<>\\\"']/g,c=>"
-                "({'&':'&amp;','<':'&lt;','>':'&gt;','\\\"':'&quot;',"
-                "\\"'\\":'&#39;'}[c]));"
-            ),
+            "anchor": re.compile(r"const \$=id=>document\.getElementById\(id\);"),
+            "helper": "\n const escv=v=>String(v??'').replace(/[&<>\"']/g,c=>"
+                "({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"
+                "\"'\":'&#39;'}[c]));",
         },
         {
             "script_id": "gc-company-report-enhancements-script",
             "helper_name": "escv",
-            "anchor": re.compile(r"const \\$=id=>document\\.getElementById\\(id\\);"),
-            "helper": (
-                "\\n const escv=v=>String(v??'').replace(/[&<>\\\"']/g,c=>"
-                "({'&':'&amp;','<':'&lt;','>':'&gt;','\\\"':'&quot;',"
-                "\\"'\\":'&#39;'}[c]));"
-            ),
+            "anchor": re.compile(r"const \$=id=>document\.getElementById\(id\);"),
+            "helper": "\n const escv=v=>String(v??'').replace(/[&<>\"']/g,c=>"
+                "({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"
+                "\"'\":'&#39;'}[c]));",
         },
         {
             "script_id": "gc-phase4-keyboard-print-usability-js",
             "helper_name": "escapeHTML",
-            "anchor": re.compile(r"['\\\"]use strict['\\\"];"),
-            "helper": (
-                "\\n function escapeHTML(value){return String(value??'').replace(/[&<>\\\"']/g,ch=>"
-                "({'&':'&amp;','<':'&lt;','>':'&gt;','\\\"':'&quot;',"
-                "\\"'\\":'&#39;'}[ch]))}"
-            ),
+            "anchor": re.compile(r"['\"]use strict['\"];"),
+            "helper": "\n function escapeHTML(value){return String(value??'').replace(/[&<>\"']/g,ch=>"
+                "({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"
+                "\"'\":'&#39;'}[ch]))}",
         },
         {
             "script_id": "gc-phase6-bulk-record-management-js",
             "helper_name": "escapeHTML",
-            "anchor": re.compile(r"window\\.gcPhase6BulkRecordManagementInstalled=true;"),
-            "helper": (
-                "\\n const escapeHTML=value=>String(value??'').replace(/[&<>\\\"']/g,ch=>"
-                "({'&':'&amp;','<':'&lt;','>':'&gt;','\\\"':'&quot;',"
-                "\\"'\\":'&#39;'}[ch]));"
-            ),
+            "anchor": re.compile(r"window\.gcPhase6BulkRecordManagementInstalled=true;"),
+            "helper": "\n const escapeHTML=value=>String(value??'').replace(/[&<>\"']/g,ch=>"
+                "({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"
+                "\"'\":'&#39;'}[ch]));",
         },
     )
 
@@ -279,10 +270,9 @@ def repair_expense_escape_helper(
     for rule in rules:
         script_id = rule["script_id"]
         pattern = re.compile(
-            r'(?P<open><script\\b(?=[^>]*\\bid=["\\\']'
+            r'<script\b(?=[^>]*\bid=["\']'
             + re.escape(script_id)
-            + r'["\\\'])[^>]*>)'
-            r'(?P<body>[\\s\\S]*?)(?P<close></script\\s*>)',
+            + r'["\'])[^>]*>(?P<body>[\s\S]*?)</script\s*>',
             re.IGNORECASE,
         )
         match = pattern.search(text)
@@ -291,11 +281,11 @@ def repair_expense_escape_helper(
 
         body = match.group("body")
         helper_name = rule["helper_name"]
-        if not re.search(r"\\b" + re.escape(helper_name) + r"\\s*\\(", body):
+        if not re.search(r"\b" + re.escape(helper_name) + r"\s*\(", body):
             continue
         if re.search(
-            r"\\b(?:const|let|var)\\s+" + re.escape(helper_name)
-            + r"\\b|\\bfunction\\s+" + re.escape(helper_name) + r"\\s*\\(",
+            r"\b(?:const|let|var)\s+" + re.escape(helper_name)
+            + r"\b|\bfunction\s+" + re.escape(helper_name) + r"\s*\(",
             body,
         ):
             continue
@@ -304,9 +294,8 @@ def repair_expense_escape_helper(
         if not anchor:
             continue
 
-        helper = rule["helper"]
         if not dry_run:
-            repaired_body = body[:anchor.end()] + helper + body[anchor.end():]
+            repaired_body = body[:anchor.end()] + rule["helper"] + body[anchor.end():]
             text = (
                 text[:match.start("body")]
                 + repaired_body
