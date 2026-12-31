@@ -96,5 +96,16 @@ class MobileCompactLayoutTests(unittest.TestCase):
         self.assertIn('grid-template-columns:minmax(0,1fr)!important', css)
         self.assertIn('html[data-gc-device="mobile"] body #app #gcQuickToolbar', css)
 
+
+    def test_pupils_mobile_spacing_is_compact_and_scoped(self):
+        css = (ROOT / "gc-mobile-native.css").read_text(encoding="utf-8")
+        self.assertIn("#app #page-pupils > .panel", css)
+        self.assertIn("margin:0 0 8px!important", css)
+        self.assertIn("#app #page-pupils #classPupilCounts", css)
+        self.assertIn("grid-template-columns:repeat(4,minmax(0,1fr))!important", css)
+        self.assertIn("#app #page-pupils .pupil-register-heading .bar", css)
+        self.assertIn("#app #page-pupils .gc-pupil-arrears-filters", css)
+        self.assertIn("html[data-gc-device=\"mobile\"] body #app #page-pupils", css)
+
 if __name__ == "__main__":
     unittest.main()
