@@ -1,10 +1,12 @@
 import json
+import stat
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from scripts.auto_repair import (
-    correct_reference, repair_css_file, repair_html_file,
+    _write_text_atomic, correct_reference, repair_css_file, repair_html_file,
     repair_manifest_file, repair_service_worker_file,
 )
 
@@ -18,6 +20,42 @@ class CorrectReferenceTests(unittest.TestCase):
 
     def tearDown(self):
         self.temp.cleanup()
+
+    def test_atomic_writer_preserves_permissions_and_replaces_contents(self):
+        self.page.chmod(0o640)
+
+        _write_text_atomic(self.page, "<html>repaired</html>", self.root)
+
+        self.assertEqual(
+            self.page.read_text(encoding="utf-8"),
+            "<html>repaired</html>",
+        )
+        self.assertEqual(stat.S_IMODE(self.page.stat().st_mode), 0o640)
+        self.assertEqual(list(self.root.glob(".index.html.*.tmp")), [])
+
+    def test_atomic_writer_rejects_symlink_without_touching_target(self):
+        with tempfile.TemporaryDirectory() as outside_dir:
+            target = Path(outside_dir) / "outside.html"
+            target.write_text("<html>original</html>", encoding="utf-8")
+            link = self.root / "linked.html"
+            link.symlink_to(target)
+
+            with self.assertRaises(OSError):
+                _write_text_atomic(link, "<html>changed</html>", self.root)
+
+            self.assertEqual(
+                target.read_text(encoding="utf-8"),
+                "<html>original</html>",
+            )
+
+    def test_atomic_writer_keeps_original_when_replace_fails(self):
+        original = self.page.read_text(encoding="utf-8")
+        with patch("scripts.auto_repair.os.replace", side_effect=OSError("simulated replace failure")):
+            with self.assertRaises(OSError):
+                _write_text_atomic(self.page, "<html>changed</html>", self.root)
+
+        self.assertEqual(self.page.read_text(encoding="utf-8"), original)
+        self.assertEqual(list(self.root.glob(".index.html.*.tmp")), [])
 
     def test_unique_case_mismatch_is_corrected(self):
         (self.root / "Logo.PNG").write_bytes(b"x")

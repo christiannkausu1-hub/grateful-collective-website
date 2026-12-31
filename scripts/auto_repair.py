@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 """Apply only deterministic repairs to known website defects and local asset references.
 
-No files are created or deleted. No application logic, database source, credentials,
-or business records are modified. Only existing asset URL spellings in HTML, CSS,
-the web manifest and the service-worker precache list may be corrected, and only
-when every path segment has one unambiguous match.
+No persistent website assets or files are created or deleted. Temporary staging files
+are used only during atomic replacement and are removed after success or failure.
+No application logic, database source, credentials or business records are modified.
+Only explicitly allow-listed deterministic repairs may change existing site files.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import posixpath
 import re
+import stat
+import tempfile
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
@@ -47,6 +50,47 @@ def _inside_root(path: Path, root: Path) -> bool:
         return True
     except ValueError:
         return False
+
+
+def _write_text_atomic(path: Path, text: str, root: Path) -> None:
+    """Atomically replace an existing in-root regular file without following symlinks.
+
+    A temporary file is created beside the target so os.replace stays atomic on
+    the same filesystem. Existing permission bits are preserved, and failed
+    writes leave the original file untouched.
+    """
+    root = root.resolve()
+    if path.is_symlink():
+        raise OSError(f"Refusing to rewrite symlink: {path}")
+
+    try:
+        resolved = path.resolve(strict=True)
+        resolved.relative_to(root)
+    except (OSError, ValueError) as exc:
+        raise OSError(f"Refusing to rewrite a file outside the repair root: {path}") from exc
+
+    if not resolved.is_file():
+        raise OSError(f"Refusing to rewrite a non-regular file: {path}")
+
+    mode = stat.S_IMODE(resolved.stat().st_mode)
+    descriptor, temporary_name = tempfile.mkstemp(
+        prefix=f".{path.name}.",
+        suffix=".tmp",
+        dir=str(path.parent),
+    )
+    temporary = Path(temporary_name)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8", newline="") as stream:
+            stream.write(text)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(temporary, mode)
+        os.replace(temporary, path)
+    finally:
+        try:
+            temporary.unlink()
+        except FileNotFoundError:
+            pass
 
 
 def correct_reference(raw_url: str, source_file: Path, root: Path) -> str | None:
@@ -218,7 +262,7 @@ def repair_html_file(path: Path, root: Path) -> list[dict[str, str]]:
         text = text[:start] + new_url + text[end:]
 
     if replacements:
-        path.write_text(text, encoding="utf-8", newline="")
+        _write_text_atomic(path, text, root)
     return report
 
 
@@ -310,7 +354,7 @@ def repair_expense_escape_helper(
         })
 
     if fixes and not dry_run:
-        path.write_text(text, encoding="utf-8", newline="")
+        _write_text_atomic(path, text, root)
     return fixes
 
 
@@ -355,11 +399,7 @@ def repair_manifest_file(
 
     visit(data)
     if report and not dry_run:
-        path.write_text(
-            json.dumps(data, indent=2, ensure_ascii=False) + "\n",
-            encoding="utf-8",
-            newline="",
-        )
+        _write_text_atomic(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n", root)
     return report
 
 
@@ -397,7 +437,7 @@ def repair_service_worker_file(
             + updated_body
             + source[declaration.end("body"):]
         )
-        path.write_text(updated, encoding="utf-8", newline="")
+        _write_text_atomic(path, updated, root)
     return report
 
 
@@ -499,7 +539,7 @@ def repair_css_file(path: Path, root: Path) -> list[dict[str, str]]:
             "to": f"{missing_closures} closing brace(s) appended",
         })
     if updated != text:
-        path.write_text(updated, encoding="utf-8", newline="")
+        _write_text_atomic(path, updated, root)
     return report
 
 
