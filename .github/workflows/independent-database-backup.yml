@@ -22,11 +22,11 @@ jobs:
       - name: Validate backup configuration
         shell: bash
         env:
-          SUPABASE_DB_URL: \${{ secrets.SUPABASE_DB_URL }}
-          CLOUDFLARE_R2_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_R2_ACCOUNT_ID }}
-          CLOUDFLARE_R2_BUCKET: \${{ secrets.CLOUDFLARE_R2_BUCKET }}
-          CLOUDFLARE_R2_ACCESS_KEY_ID: \${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
-          CLOUDFLARE_R2_SECRET_ACCESS_KEY: \${{ secrets.CLOUDFLARE_R2_SECRET_ACCESS_KEY }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          CLOUDFLARE_R2_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_R2_ACCOUNT_ID }}
+          CLOUDFLARE_R2_BUCKET: ${{ secrets.CLOUDFLARE_R2_BUCKET }}
+          CLOUDFLARE_R2_ACCESS_KEY_ID: ${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
+          CLOUDFLARE_R2_SECRET_ACCESS_KEY: ${{ secrets.CLOUDFLARE_R2_SECRET_ACCESS_KEY }}
         run: |
           set -euo pipefail
           missing=0
@@ -37,8 +37,8 @@ jobs:
             CLOUDFLARE_R2_ACCESS_KEY_ID \
             CLOUDFLARE_R2_SECRET_ACCESS_KEY
           do
-            if [[ -z "\${!name:-}" ]]; then
-              echo "::error::Required repository secret is not configured: \${name}"
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Required repository secret is not configured: ${name}"
               missing=1
             fi
           done
@@ -65,14 +65,16 @@ jobs:
 
       - name: Install pinned Supabase CLI
         run: |
-          npm install --global supabase@3.6.0
-          supabase --version
+          npm install --prefix "$RUNNER_TEMP/supabase-cli" supabase@3.6.0
+          supabase_cli="$RUNNER_TEMP/supabase-cli/node_modules/.bin/supabase"
+          "$supabase_cli" --version
+          echo "SUPABASE_CLI=$supabase_cli" >> "$GITHUB_ENV"
           docker info >/dev/null
 
       - name: Create Supabase-filtered database dump and verify archive
         shell: bash
         env:
-          SUPABASE_DB_URL: \${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
           set -euo pipefail
           backup_dir="$RUNNER_TEMP/grateful-collective-db-backup"
@@ -85,9 +87,9 @@ jobs:
 
           # Use Supabase's supported dump wrapper. It filters platform-owned
           # schemas/roles and separates roles, schema, and data for recovery.
-          supabase db dump --remote="$SUPABASE_DB_URL" -f roles.sql --role-only
-          supabase db dump --remote="$SUPABASE_DB_URL" -f schema.sql
-          supabase db dump --remote="$SUPABASE_DB_URL" -f data.sql \
+          "$SUPABASE_CLI" db dump --remote="$SUPABASE_DB_URL" -f roles.sql --role-only
+          "$SUPABASE_CLI" db dump --remote="$SUPABASE_DB_URL" -f schema.sql
+          "$SUPABASE_CLI" db dump --remote="$SUPABASE_DB_URL" -f data.sql \
             --use-copy --data-only \
             -x storage.buckets_vectors \
             -x storage.vector_indexes \
@@ -147,19 +149,19 @@ jobs:
       - name: Upload to private Cloudflare R2 and verify round trip
         shell: bash
         env:
-          CLOUDFLARE_R2_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_R2_ACCOUNT_ID }}
-          CLOUDFLARE_R2_BUCKET: \${{ secrets.CLOUDFLARE_R2_BUCKET }}
-          AWS_ACCESS_KEY_ID: \${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: \${{ secrets.CLOUDFLARE_R2_SECRET_ACCESS_KEY }}
+          CLOUDFLARE_R2_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_R2_ACCOUNT_ID }}
+          CLOUDFLARE_R2_BUCKET: ${{ secrets.CLOUDFLARE_R2_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.CLOUDFLARE_R2_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: auto
           AWS_EC2_METADATA_DISABLED: "true"
         run: |
           set -euo pipefail
-          endpoint="https://\${CLOUDFLARE_R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          endpoint="https://${CLOUDFLARE_R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
           prefix="grateful-collective/database"
           archive="$BACKUP_DIR/$BACKUP_FILE"
           manifest="$archive.json"
-          remote="s3://\${CLOUDFLARE_R2_BUCKET}/\${prefix}/$BACKUP_FILE"
+          remote="s3://${CLOUDFLARE_R2_BUCKET}/${prefix}/$BACKUP_FILE"
 
           aws s3 cp "$archive" "$remote" --endpoint-url "$endpoint" --only-show-errors
           aws s3 cp "$manifest" "$remote.json" --endpoint-url "$endpoint" --only-show-errors
@@ -181,15 +183,15 @@ jobs:
       - name: Remove backups older than 35 days
         shell: bash
         env:
-          CLOUDFLARE_R2_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_R2_ACCOUNT_ID }}
-          CLOUDFLARE_R2_BUCKET: \${{ secrets.CLOUDFLARE_R2_BUCKET }}
-          AWS_ACCESS_KEY_ID: \${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: \${{ secrets.CLOUDFLARE_R2_SECRET_ACCESS_KEY }}
+          CLOUDFLARE_R2_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_R2_ACCOUNT_ID }}
+          CLOUDFLARE_R2_BUCKET: ${{ secrets.CLOUDFLARE_R2_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.CLOUDFLARE_R2_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: auto
           AWS_EC2_METADATA_DISABLED: "true"
         run: |
           set -euo pipefail
-          endpoint="https://\${CLOUDFLARE_R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          endpoint="https://${CLOUDFLARE_R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
           prefix="grateful-collective/database/"
           objects_file="$RUNNER_TEMP/r2-backup-objects.json"
 
