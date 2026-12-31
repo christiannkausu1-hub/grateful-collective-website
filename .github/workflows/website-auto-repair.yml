@@ -145,10 +145,6 @@ jobs:
           set -o pipefail
           node scripts/performance-audit.mjs 2>&1 | tee "$RUNNER_TEMP/gc-repair/local-performance.json"
 
-      - name: Remove temporary browser test dependencies
-        if: always()
-        run: rm -rf node_modules
-
       - name: Record repair and verification report
         if: always()
         shell: bash
@@ -221,8 +217,12 @@ jobs:
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/gc-repair"
-          echo "Production browser smoke test: \${{ steps.live-smoke.outcome }}" \
+          echo "Production browser smoke test: ${{ steps.live-smoke.outcome }}" \
             > "$RUNNER_TEMP/gc-repair/live-browser-smoke-status.txt"
+
+      - name: Remove temporary browser test dependencies
+        if: always()
+        run: rm -rf node_modules
 
       - name: Upload guarded repair report
         if: always()
