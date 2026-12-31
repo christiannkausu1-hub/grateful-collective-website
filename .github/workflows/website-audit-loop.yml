@@ -400,6 +400,15 @@ jobs:
             --url https://grateful-collective-website.pages.dev/ \
             --report audit/live-site.json 2>&1 | tee audit/live-site.txt
 
+      - name: Build probable-cause diagnostics
+        if: always()
+        shell: bash
+        run: |
+          python scripts/diagnose_website.py \
+            --reports-dir audit \
+            --output audit/diagnostics.json \
+            --markdown audit/diagnostics.txt
+
       - name: Build final audit report
         if: always()
         shell: bash
@@ -409,7 +418,7 @@ jobs:
             echo "Run: $GITHUB_RUN_NUMBER"
             echo "Commit: $GITHUB_SHA"
             echo
-            for f in audit/javascript.txt audit/css.txt audit/sql.txt audit/report.txt audit/local-assets.txt audit/live-site.txt; do
+            for f in audit/javascript.txt audit/css.txt audit/sql.txt audit/report.txt audit/local-assets.txt audit/live-site.txt audit/diagnostics.txt; do
               if [ -f "$f" ]; then
                 echo "================================"
                 cat "$f"
