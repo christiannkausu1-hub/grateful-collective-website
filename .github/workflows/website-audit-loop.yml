@@ -2,8 +2,6 @@
 name: Grateful Collective Free Website Auditor
 
 on:
-  schedule:
-    - cron: "2-57/5 * * * *"
   push:
     branches: [main]
   pull_request:
