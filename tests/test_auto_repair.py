@@ -86,6 +86,28 @@ class CorrectReferenceTests(unittest.TestCase):
 
             self.assertEqual(list(iter_website_sources(self.root, ".html")), [self.page])
 
+    def test_direct_repair_helpers_reject_symlink_targets_before_reading(self):
+        from scripts.auto_repair import repair_expense_escape_helper
+
+        with tempfile.TemporaryDirectory() as outside_dir:
+            target = Path(outside_dir) / "outside.html"
+            target.write_text('<img src="logo.png">', encoding="utf-8")
+            link = self.root / "linked.html"
+            link.symlink_to(target)
+
+            repairers = (
+                lambda: repair_html_file(link, self.root),
+                lambda: repair_expense_escape_helper(link, self.root),
+                lambda: repair_css_file(link, self.root),
+                lambda: repair_manifest_file(link, self.root),
+                lambda: repair_service_worker_file(link, self.root),
+            )
+            for repair in repairers:
+                with self.subTest(repair=repair), self.assertRaises(OSError):
+                    repair()
+
+            self.assertEqual(target.read_text(encoding="utf-8"), '<img src="logo.png">')
+
     def test_unique_case_mismatch_is_corrected(self):
         (self.root / "Logo.PNG").write_bytes(b"x")
         self.assertEqual(correct_reference("logo.png", self.page, self.root), "Logo.PNG")
