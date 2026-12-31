@@ -18,6 +18,59 @@ function scheduledTimestamp(value) {
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
+function base64ToBytes(value) {
+  const binary = atob(value);
+  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+}
+
+function bytesToBase64Url(value) {
+  let binary = "";
+  for (const byte of new Uint8Array(value)) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+}
+
+async function createSignedInputs(workflow, controller, scheduledAt, env) {
+  if (
+    typeof env.AUTOMATION_SIGNING_PRIVATE_KEY !== "string" ||
+    env.AUTOMATION_SIGNING_PRIVATE_KEY.trim() === ""
+  ) {
+    throw new Error("Missing Cloudflare secret AUTOMATION_SIGNING_PRIVATE_KEY.");
+  }
+
+  const privateKey = await crypto.subtle.importKey(
+    "pkcs8",
+    base64ToBytes(env.AUTOMATION_SIGNING_PRIVATE_KEY),
+    { name: "ECDSA", namedCurve: "P-256" },
+    false,
+    ["sign"],
+  );
+
+  const values = {
+    automation_proof_version: "v1",
+    automation_workflow_id: workflow.id,
+    automation_cron: controller.cron,
+    automation_scheduled_at: scheduledAt,
+    automation_issued_at: Date.now().toString(),
+    automation_nonce: crypto.randomUUID(),
+  };
+  const canonical = [
+    values.automation_proof_version,
+    values.automation_workflow_id,
+    values.automation_cron,
+    values.automation_scheduled_at,
+    values.automation_issued_at,
+    values.automation_nonce,
+  ].join("\\n");
+
+  const signature = await crypto.subtle.sign(
+    { name: "ECDSA", hash: "SHA-256" },
+    privateKey,
+    new TextEncoder().encode(canonical),
+  );
+
+  return { ...values, automation_signature: bytesToBase64Url(signature) };
+}
+
 export async function dispatchForCron(controller, env, options = {}) {
   const logger = options.logger || console;
   const fetchImpl = options.fetchImpl || fetch;
@@ -39,6 +92,7 @@ export async function dispatchForCron(controller, env, options = {}) {
     "/dispatches";
 
   const scheduledAt = scheduledTimestamp(controller.scheduledTime);
+  const inputs = await createSignedInputs(workflow, controller, scheduledAt, env);
   const startedAt = new Date().toISOString();
 
   logger.info(JSON.stringify({
@@ -61,7 +115,7 @@ export async function dispatchForCron(controller, env, options = {}) {
         "X-GitHub-Api-Version": API_VERSION,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ ref: "main" }),
+      body: JSON.stringify({ ref: "main", inputs }),
       signal: AbortSignal.timeout(15000),
     });
   } catch (error) {
