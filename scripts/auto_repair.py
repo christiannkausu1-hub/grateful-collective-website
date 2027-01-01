@@ -661,6 +661,79 @@ def repair_known_liability_module_markup(
     return fixes
 
 
+LOGIN_AUTH_FORM_RE = re.compile(
+    r'<form\b(?=[^>]*\bid=["\']authForm["\'])[^>]*>(?P<body>[\s\S]*?)</form\s*>',
+    re.IGNORECASE,
+)
+LOGIN_FIELD_LABEL_RULES = (
+    ("Email address", "email"),
+    ("Password", "password"),
+)
+LOGIN_FIELD_INPUT_RE = re.compile(
+    r'<input\b(?=[^>]*\bid=["\'](?P<ident>email|password)["\'])[^>]*>',
+    re.IGNORECASE,
+)
+
+
+def repair_login_form_label_associations(
+    path: Path, root: Path, dry_run: bool = False
+) -> list[dict[str, str]]:
+    """Link only the exact Email address and Password labels in the auth form."""
+    _require_safe_regular_file(path, root)
+    source = path.read_text(encoding="utf-8")
+    forms = list(LOGIN_AUTH_FORM_RE.finditer(source))
+    if len(forms) != 1:
+        return []
+
+    form = forms[0]
+    body = form.group("body")
+    fixes: list[dict[str, str]] = []
+    updated_body = body
+
+    for label_text, control_id in LOGIN_FIELD_LABEL_RULES:
+        inputs = [
+            match for match in LOGIN_FIELD_INPUT_RE.finditer(updated_body)
+            if match.group("ident").lower() == control_id
+        ]
+        label_pattern = re.compile(
+            r'<label(?P<attrs>[^>]*)>(?P<content>\s*'
+            + re.escape(label_text)
+            + r'\s*)</label\s*>',
+            re.IGNORECASE,
+        )
+        labels = list(label_pattern.finditer(updated_body))
+        if len(inputs) != 1 or len(labels) != 1:
+            continue
+
+        label = labels[0]
+        existing_for = re.search(r'\bfor\s*=\s*(["\'])(.*?)\1', label.group("attrs"), re.IGNORECASE)
+        if existing_for:
+            if existing_for.group(2) == control_id:
+                continue
+            continue
+
+        new_label = (
+            "<label" + label.group("attrs") + f' for="{control_id}">'
+            + label.group("content") + "</label>"
+        )
+        updated_body = updated_body[:label.start()] + new_label + updated_body[label.end():]
+        fixes.append({
+            "file": path.relative_to(root).as_posix(),
+            "tag": "login-form-label-association",
+            "from": f"{label_text}: label not associated with #{control_id}",
+            "to": f"{label_text}: label for={control_id}",
+        })
+
+    if fixes and not dry_run:
+        updated = (
+            source[:form.start("body")]
+            + updated_body
+            + source[form.end("body"):]
+        )
+        _write_text_atomic(path, updated, root)
+    return fixes
+
+
 LOGIN_TOGGLE_LABEL_RE = re.compile(r"<label\b(?P<attrs>[^>]*)>(?P<body>.*?)</label\s*>", re.IGNORECASE | re.DOTALL)
 LOGIN_TOGGLE_INPUT_RE = re.compile(
     r'<input\b(?=[^>]*\bid=["\']showLoginPassword["\'])(?=[^>]*\btype=["\']checkbox["\'])[^>]*>',
@@ -763,6 +836,7 @@ def run(root: Path, dry_run: bool = False) -> dict[str, Any]:
         fixes.extend(repair_expense_escape_helper(path, root, dry_run=dry_run))
         fixes.extend(repair_known_liability_module_markup(path, root, dry_run=dry_run))
         fixes.extend(repair_login_password_toggle_hit_area(path, root, dry_run=dry_run))
+        fixes.extend(repair_login_form_label_associations(path, root, dry_run=dry_run))
 
     for path in iter_website_sources(root, ".css"):
         if dry_run:
@@ -818,7 +892,8 @@ def run(root: Path, dry_run: bool = False) -> dict[str, Any]:
             "paths, manifest src assets and the static service-worker GC_ASSETS list, "
             "plus restoration of known missing HTML-escaping helpers in the expenses, company-report, keyboard/print and bulk-record modules, "
             "and explicit HTML closure plus icon restoration in the known liabilities module, "
-            "and a 32px tap height for the exact SHOW PASSWORD label"
+            "and a 32px tap height for the exact SHOW PASSWORD label, "
+            "plus explicit label associations for the login Email and Password fields"
         ),
         "changed_files": sorted({item["file"] for item in fixes}),
     }
