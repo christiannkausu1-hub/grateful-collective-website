@@ -213,6 +213,24 @@ class WebsiteDiagnosticsTests(unittest.TestCase):
             self.assertIn("32px", finding["evidence"])
 
 
+    def test_classifies_missing_navigation_page_target(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "report.txt").write_text(
+                "FAIL: Navigation target has no matching page section: unknown-page\n",
+                encoding="utf-8",
+            )
+
+            report = diagnose(root)
+            finding = next(
+                item for item in report["findings"]
+                if item["category"] == "navigation-target-missing"
+            )
+
+            self.assertEqual(finding["severity"], "high")
+            self.assertIn("unknown-page", finding["evidence"])
+
+
 
 if __name__ == "__main__":
     unittest.main()
