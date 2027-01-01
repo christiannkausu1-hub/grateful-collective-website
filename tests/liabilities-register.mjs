@@ -98,6 +98,10 @@ assert.ok(movements.every(row => row.area === 'Working Capital · Other Liabilit
   'New liability movement rows carry a dedicated reporting area');
 assert.ok(liabilities.includes("gc_record_liability_payment_v1"),
   'Payment entry uses the atomic database function');
+assert.ok(liabilities.includes('Payments must be entered in date order'),
+  'Payment dates preserve the chronological balance calculation');
+assert.ok(liabilities.includes('cannot be changed after payments are recorded'),
+  'Principal and interest terms are protected after payment history exists');
 assert.ok(liabilities.includes("p_payment_date:paymentDate,p_amount:round2(paidAmount),p_method:method"),
   'Payment entry sends the validated date, amount and method to the database');
 assert.ok(liabilities.includes("gcRefreshDashboardFinancials"),
