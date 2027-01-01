@@ -121,4 +121,20 @@ const noInterest = window.gcLiabilityCalculateOutstandingV1({
 }], '2027-01-01');
 assert.equal(noInterest.balance, 250, 'Zero-interest liabilities reconcile principal less payments');
 
+const globalSearch = scripts.map(match => match[1]).find(code => code.includes('function buildSearchIndex()'));
+const helpScript = scripts.map(match => match[1]).find(code => code.includes('const fillInGroups=') && code.includes('gcLiabilityTotal'));
+assert.ok(globalSearch, 'Global search index is present');
+assert.ok(globalSearch.includes("LIABILITIES','liabilities'"), 'The liabilities register is discoverable before records exist');
+assert.ok(globalSearch.includes("LIABILITY PAYMENT','liabilities'"), 'Liability repayments are included in global search');
+assert.ok(globalSearch.includes('window.gcLiabilityCalculateOutstandingV1'), 'Global search shows the calculated liability balance');
+assert.ok(globalSearch.includes('paymentId:String(payment.id)'), 'Payment search results retain their payment identity');
+assert.ok(html.includes('data-gc-liability-record='), 'Liability cards expose a stable search target');
+assert.ok(html.includes('data-gc-liability-payment='), 'Liability payment history rows expose stable search targets');
+assert.ok(helpScript, 'The searchable help guide includes the liability field definitions');
+assert.ok(helpScript.includes('LIABILITIES, LOANS & REPAYMENTS'), 'The help guide has a dedicated liabilities section');
+assert.ok(helpScript.includes("gcLiabilityTotal:{group:'Liabilities'"), 'The help guide explains total company liabilities');
+assert.ok(helpScript.includes("gcLiabilityDue30:{group:'Liabilities'"), 'The help guide explains the due-in-30-days calculation');
+assert.ok(helpScript.includes('Connection to company negatives'), 'The help guide explains the company-negatives connection');
+assert.ok(html.includes('gcLiabilityTotal:{group:'), 'Liability summary cards are wired to calculation help');
+
 console.log('Liabilities register and working-capital integration tests passed.');
