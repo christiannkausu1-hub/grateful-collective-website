@@ -137,8 +137,7 @@ class LiabilityEmbeddedMarkupTests(unittest.TestCase):
         const form = '<textarea id="gcLiabilityTerms"></textarea>'
           + '<textarea id="gcLiabilityNotes"></textarea>'
           + '<textarea id="gcLiabilityPaymentNotes"></textarea>';
-        nav.innerHTML='<span class="gc-side-icon">⚖</span>'
-          + '<span class="gc-side-label">Liabilities</span>';
+        nav.innerHTML='<span class="gc-side-icon">⚖</span><span class="gc-side-label">Liabilities</span>';
         </script>"""
         self.assertEqual(liability_module_markup_issues(html), [])
 
