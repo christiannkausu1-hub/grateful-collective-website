@@ -4,6 +4,7 @@ from scripts.verify_website import (
     CSS_IMPORT_RE,
     PageParser,
     find_unresolved_dom_references,
+    find_missing_navigation_targets,
     liability_module_markup_issues,
     login_password_toggle_markup_issues,
     local_file_reference,
@@ -202,4 +203,39 @@ class LoginPasswordToggleMarkupTests(unittest.TestCase):
             login_password_toggle_markup_issues(duplicated),
             ["Login SHOW PASSWORD checkbox must appear in exactly one label."],
         )
+
+
+
+
+class NavigationTargetIntegrityTests(unittest.TestCase):
+    def test_accepts_static_navigation_page_sections(self):
+        html = (
+            '<button data-page="dashboard"></button>'
+            '<button data-page="pupils"></button>'
+            '<section id="page-dashboard"></section>'
+            '<section id="page-pupils"></section>'
+        )
+        self.assertEqual(find_missing_navigation_targets(html), [])
+
+    def test_accepts_literal_dynamically_created_page_sections(self):
+        html = (
+            '<button data-page="liabilities"></button>'
+            '<script>const section=document.createElement("section");'
+            'section.id="page-liabilities";</script>'
+        )
+        self.assertEqual(find_missing_navigation_targets(html), [])
+
+    def test_reports_navigation_target_without_a_matching_page(self):
+        html = (
+            '<button data-page="dashboard"></button>'
+            '<button data-page="unknown-page"></button>'
+            '<section id="page-dashboard"></section>'
+        )
+        self.assertEqual(find_missing_navigation_targets(html), ["unknown-page"])
+
+    def test_page_parser_collects_page_targets(self):
+        parser = PageParser()
+        parser.feed('<button data-page="dashboard"></button><button data-page="liabilities"></button>')
+        parser.close()
+        self.assertEqual(parser.page_targets, ["dashboard", "liabilities"])
 
