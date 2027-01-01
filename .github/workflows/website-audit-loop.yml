@@ -412,7 +412,7 @@ jobs:
 
           html = Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace")
           title = re.search(r"<title[^>]*>(.*?)</title>", html, re.I | re.S)
-          print("PRODUCTION_HTML_TITLE:", re.sub(r"\\s+", " ", title.group(1)).strip() if title else "(missing)")
+          print("PRODUCTION_HTML_TITLE:", re.sub(r"\s+", " ", title.group(1)).strip() if title else "(missing)")
           upper = html.upper()
           print("PRODUCTION_HAS_MY_FINANCES:", "MY FINANCES" in upper)
           print("PRODUCTION_HAS_GRATEFUL_COLLECTIVE:", "THE GRATEFUL COLLECTIVE" in upper)
