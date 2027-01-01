@@ -1,0 +1,14 @@
+/
+  Cache-Control: no-store, no-cache, must-revalidate
+  Pragma: no-cache
+
+/index.html
+  Cache-Control: no-store, no-cache, must-revalidate
+  Pragma: no-cache
+
+/service-worker.js
+  Cache-Control: no-store, no-cache, must-revalidate
+  Pragma: no-cache
+
+/manifest.webmanifest
+  Cache-Control: no-cache, must-revalidate
