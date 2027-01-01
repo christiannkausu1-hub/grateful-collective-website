@@ -628,7 +628,7 @@ def repair_known_liability_module_markup(
 
     def close_textarea(match: re.Match[str]) -> str:
         tag = match.group(0)
-        ident = re.search(r"""\\bid=["']([^"']+)["']""", tag, re.IGNORECASE)
+        ident = re.search(r"""\bid=["']([^"']+)["']""", tag, re.IGNORECASE)
         field = ident.group(1) if ident else "known liability field"
         fixes.append({
             "file": path.relative_to(root).as_posix(),
