@@ -125,6 +125,8 @@ const globalSearch = scripts.map(match => match[1]).find(code => code.includes('
 const helpScript = scripts.map(match => match[1]).find(code => code.includes('const fillInGroups=') && code.includes('gcLiabilityTotal'));
 assert.ok(globalSearch, 'Global search index is present');
 assert.ok(globalSearch.includes("LIABILITIES','liabilities'"), 'The liabilities register is discoverable before records exist');
+assert.ok(globalSearch.includes('{navigationEntry:true}'), 'The static liabilities page shortcut is marked as a navigation-only search result');
+assert.ok(globalSearch.includes('(!x.navigationEntry||q.length>=2)'), 'The static liabilities shortcut does not pollute one-character record searches');
 assert.ok(globalSearch.includes("LIABILITY PAYMENT','liabilities'"), 'Liability repayments are included in global search');
 assert.ok(globalSearch.includes('window.gcLiabilityCalculateOutstandingV1'), 'Global search shows the calculated liability balance');
 assert.ok(globalSearch.includes('paymentId:String(payment.id)'), 'Payment search results retain their payment identity');
