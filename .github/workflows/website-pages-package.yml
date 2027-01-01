@@ -7,6 +7,7 @@ on:
       - "index.html"
       - "manifest.webmanifest"
       - "service-worker.js"
+      - "_headers"
       - "search-bar-repair.js"
       - "gc-192.png"
       - "gc-512.png"
@@ -38,11 +39,12 @@ jobs:
           set -euo pipefail
           rm -rf deploy
           mkdir -p deploy
-          cp index.html manifest.webmanifest service-worker.js search-bar-repair.js deploy/
+          cp index.html manifest.webmanifest service-worker.js search-bar-repair.js _headers deploy/
           cp gc-192.png gc-512.png gc-business-logo.png school-logo.jpg deploy/
           test -s deploy/index.html
           test -s deploy/manifest.webmanifest
           test -s deploy/service-worker.js
+          test -s deploy/_headers
           test -s deploy/search-bar-repair.js
           test -s deploy/gc-192.png
           test -s deploy/gc-512.png
