@@ -95,6 +95,10 @@ def diagnose(reports_dir: Path, repair_report: Path | None = None) -> dict:
                 add("high", "liability-form-markup", line,
                     "The liabilities page contains invalid embedded form markup or is missing a required form field.",
                     "Inspect the liabilities module template; only use the exact deterministic textarea repair when the field identity is unambiguous, then rerun source and browser checks.")
+            elif "SHOW PASSWORD label tap area is below 32px" in line:
+                add("low", "login-password-toggle-hit-area", line,
+                    "The password visibility checkbox has a label hit area shorter than the mobile tap-height threshold.",
+                    "Increase only the SHOW PASSWORD label's minimum height to 32px; preserve the checkbox size and login behavior.")
             elif re.search(r"liabilit.*(?:navigation|icon|label)", line, re.I):
                 add("medium", "liability-navigation-integrity", line,
                     "The dynamically-created liabilities navigation item may have lost its section icon or accessible label.",

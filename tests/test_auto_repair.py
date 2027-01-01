@@ -651,3 +651,80 @@ class LiabilityMarkupRepairTests(unittest.TestCase):
         self.assertEqual(run(self.root)["fixed_count"], 0)
 
 
+
+
+
+class LoginPasswordToggleRepairTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name).resolve()
+        self.page = self.root / "index.html"
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def fixture(self, label_style="display:flex;align-items:center;gap:8px;margin:8px 0"):
+        return (
+            '<form id="authForm"><label style="' + label_style + '">'
+            '<input id="showLoginPassword" style="width:auto;min-height:0" type="checkbox"/> '
+            'SHOW PASSWORD</label></form>'
+        )
+
+    def test_repairs_only_the_show_password_label_hit_area(self):
+        from scripts.auto_repair import repair_login_password_toggle_hit_area
+
+        self.page.write_text(self.fixture(), encoding="utf-8")
+        fixes = repair_login_password_toggle_hit_area(self.page, self.root)
+        updated = self.page.read_text(encoding="utf-8")
+
+        self.assertEqual(len(fixes), 1)
+        self.assertEqual(fixes[0]["tag"], "login-password-toggle-hit-area")
+        self.assertIn('margin:8px 0;min-height:32px', updated)
+        self.assertIn('id="showLoginPassword" style="width:auto;min-height:0"', updated)
+        self.assertEqual(repair_login_password_toggle_hit_area(self.page, self.root), [])
+
+    def test_dry_run_reports_without_writing(self):
+        from scripts.auto_repair import repair_login_password_toggle_hit_area
+
+        original = self.fixture()
+        self.page.write_text(original, encoding="utf-8")
+        fixes = repair_login_password_toggle_hit_area(self.page, self.root, dry_run=True)
+
+        self.assertEqual(len(fixes), 1)
+        self.assertEqual(self.page.read_text(encoding="utf-8"), original)
+
+    def test_skips_unrelated_or_ambiguous_password_controls(self):
+        from scripts.auto_repair import repair_login_password_toggle_hit_area
+
+        unrelated = (
+            '<label style="min-height:18px"><input id="other" type="checkbox"/> Other</label>'
+        )
+        self.page.write_text(unrelated, encoding="utf-8")
+        self.assertEqual(repair_login_password_toggle_hit_area(self.page, self.root), [])
+
+        duplicate = self.fixture() + self.fixture()
+        self.page.write_text(duplicate, encoding="utf-8")
+        self.assertEqual(repair_login_password_toggle_hit_area(self.page, self.root), [])
+        self.assertEqual(self.page.read_text(encoding="utf-8"), duplicate)
+
+    def test_existing_32px_hit_area_is_left_unchanged(self):
+        from scripts.auto_repair import repair_login_password_toggle_hit_area
+
+        original = self.fixture("display:flex;min-height:36px")
+        self.page.write_text(original, encoding="utf-8")
+        self.assertEqual(repair_login_password_toggle_hit_area(self.page, self.root), [])
+        self.assertEqual(self.page.read_text(encoding="utf-8"), original)
+
+    def test_integrates_with_root_repair_run_and_is_idempotent(self):
+        from scripts.auto_repair import run
+
+        self.page.write_text(self.fixture(), encoding="utf-8")
+        preview = run(self.root, dry_run=True)
+        applied = run(self.root)
+
+        self.assertEqual(preview["fixed_count"], 1)
+        self.assertEqual(preview["fixes"], applied["fixes"])
+        self.assertEqual(applied["fixed_count"], 1)
+        self.assertEqual(run(self.root)["fixed_count"], 0)
+
+
