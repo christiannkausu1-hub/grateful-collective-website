@@ -13,6 +13,7 @@ const localFailures = [];
 const httpErrors = [];
 const visualWarnings = [];
 let activeViewport = { width: 0, height: 0 };
+let loginInteractionEvidence = { status: "not-run" };
 
 function safeUrl(raw) {
   try {
@@ -37,6 +38,7 @@ async function writeBrowserEvidence(status, error = null) {
     failedRequests: localFailures,
     httpErrors,
     visualWarnings,
+    loginInteraction: loginInteractionEvidence,
     failure: error ? { name: error.name || "Error", message: String(error.message || error) } : null,
     authenticatedTesting: false
   };
@@ -150,6 +152,46 @@ try {
   assert.equal(structure.searchAppScope.results, "the-grateful-collective", "Search results must belong to THE GRATEFUL COLLECTIVE.");
   assert.deepEqual(structure.crossAppMarkers, [], "Finance app branding or assets must never enter the Grateful Collective page.");
 
+  // A fresh Playwright context is unauthenticated. Exercise only the local login
+  // visibility control; never submit credentials or start an authenticated journey.
+  const loginForm = page.locator("#authForm");
+  assert(await loginForm.isVisible(), "A new unauthenticated browser context must show the login form.");
+  const emailLabel = page.locator('label[for="email"]');
+  const passwordLabel = page.locator('label[for="password"]');
+  const revealLabel = page.locator('label:has(#showLoginPassword)');
+  const password = page.locator("#password");
+  const reveal = page.locator("#showLoginPassword");
+  assert.equal(await emailLabel.count(), 1, "Email input needs exactly one explicit label.");
+  assert.equal(await passwordLabel.count(), 1, "Password input needs exactly one explicit label.");
+  assert.equal(await revealLabel.count(), 1, "Show-password checkbox needs one associated label.");
+  assert.equal(await password.getAttribute("type"), "password", "Password must start hidden.");
+  assert.equal(await reveal.isChecked(), false, "Password visibility checkbox must start unchecked.");
+
+  await revealLabel.click();
+  assert.equal(await reveal.isChecked(), true, "Clicking the full Show Password label must check its checkbox.");
+  assert.equal(await password.getAttribute("type"), "text", "Clicking Show Password must reveal the password field.");
+  await revealLabel.click();
+  assert.equal(await reveal.isChecked(), false, "Clicking the label again must uncheck its checkbox.");
+  assert.equal(await password.getAttribute("type"), "password", "Clicking Show Password again must hide the password.");
+
+  await reveal.focus();
+  await page.keyboard.press("Space");
+  assert.equal(await reveal.isChecked(), true, "Space must activate the Show Password checkbox.");
+  assert.equal(await password.getAttribute("type"), "text", "Keyboard activation must reveal the password.");
+  await page.keyboard.press("Space");
+  assert.equal(await reveal.isChecked(), false, "A second Space must deactivate the Show Password checkbox.");
+  assert.equal(await password.getAttribute("type"), "password", "A second Space must hide the password again.");
+  loginInteractionEvidence = {
+    status: "passed",
+    emailLabel: "associated",
+    passwordLabel: "associated",
+    pointerLabelToggle: "passed",
+    keyboardSpaceToggle: "passed",
+    passwordHiddenAfterTest: await password.getAttribute("type") === "password",
+    credentialsSubmitted: false,
+    authenticatedFlowEntered: false
+  };
+
   const responsiveChecks = [];
   for (const width of [320, 360, 375, 390, 430, 768, 1024, 1280, 1440]) {
     activeViewport = { width, height: 900 };
@@ -249,6 +291,7 @@ try {
     structure,
     responsiveChecks,
     visualWarnings,
+    loginInteraction: loginInteractionEvidence,
     keyboard,
     consoleErrors,
     pageErrors,
