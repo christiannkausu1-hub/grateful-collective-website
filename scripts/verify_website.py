@@ -210,6 +210,35 @@ def liability_module_markup_issues(html: str) -> list[str]:
 
 
 
+LOGIN_TOGGLE_LABEL_PATTERN = re.compile(
+    r"<label\b(?P<attrs>[^>]*)>(?P<body>.*?)</label\s*>",
+    re.IGNORECASE | re.DOTALL,
+)
+LOGIN_TOGGLE_INPUT_PATTERN = re.compile(
+    r'<input\b(?=[^>]*\bid=["\']showLoginPassword["\'])(?=[^>]*\btype=["\']checkbox["\'])[^>]*>',
+    re.IGNORECASE,
+)
+LOGIN_TOGGLE_STYLE_PATTERN = re.compile(r'\bstyle\s*=\s*(["\'])(?P<style>.*?)\1', re.IGNORECASE | re.DOTALL)
+LOGIN_TOGGLE_MIN_HEIGHT_PATTERN = re.compile(r'(?<![\w-])min-height\s*:\s*([0-9]+(?:\.[0-9]+)?)px', re.IGNORECASE)
+
+
+def login_password_toggle_markup_issues(html: str) -> list[str]:
+    """Require a usable 32px label hit area for the password visibility checkbox."""
+    labels = [
+        match for match in LOGIN_TOGGLE_LABEL_PATTERN.finditer(html)
+        if len(LOGIN_TOGGLE_INPUT_PATTERN.findall(match.group("body"))) == 1
+    ]
+    if len(labels) != 1:
+        return ["Login SHOW PASSWORD checkbox must appear in exactly one label."]
+
+    style = LOGIN_TOGGLE_STYLE_PATTERN.search(labels[0].group("attrs"))
+    min_height = LOGIN_TOGGLE_MIN_HEIGHT_PATTERN.search(style.group("style")) if style else None
+    if not min_height or float(min_height.group(1)) < 32:
+        return ["Login SHOW PASSWORD label tap area is below 32px."]
+    return []
+
+
+
 def inside(path: Path, root: Path) -> bool:
     try:
         path.resolve(strict=False).relative_to(root.resolve())
@@ -289,6 +318,9 @@ def main() -> int:
             parser.close()
         except Exception as exc:
             errors.append(f"HTML parser failed: {exc}")
+
+        for issue in login_password_toggle_markup_issues(html):
+            errors.append(issue)
 
         for issue in liability_module_markup_issues(html):
             errors.append(issue)
