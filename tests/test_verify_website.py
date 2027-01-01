@@ -4,6 +4,7 @@ from scripts.verify_website import (
     CSS_IMPORT_RE,
     PageParser,
     find_unresolved_dom_references,
+    liability_module_markup_issues,
     local_file_reference,
     manifest_asset_references,
     service_worker_asset_references,
@@ -127,3 +128,41 @@ class PageParserDetectionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+class LiabilityEmbeddedMarkupTests(unittest.TestCase):
+    def test_accepts_closed_form_fields_and_dedicated_navigation_icon(self):
+        html = """<script id="gc-liabilities-module-v1">
+        const form = '<textarea id="gcLiabilityTerms"></textarea>'
+          + '<textarea id="gcLiabilityNotes"></textarea>'
+          + '<textarea id="gcLiabilityPaymentNotes"></textarea>';
+        nav.innerHTML='<span class="gc-side-icon">⚖</span>'
+          + '<span class="gc-side-label">Liabilities</span>';
+        </script>"""
+        self.assertEqual(liability_module_markup_issues(html), [])
+
+    def test_detects_self_closing_repayment_terms_and_missing_icon(self):
+        html = """<script id="gc-liabilities-module-v1">
+        const form = '<textarea id="gcLiabilityTerms"/>'
+          + '<textarea id="gcLiabilityNotes"></textarea>'
+          + '<textarea id="gcLiabilityPaymentNotes"></textarea>';
+        nav.textContent='Liabilities';
+        </script>"""
+        issues = liability_module_markup_issues(html)
+        self.assertIn("Invalid self-closing textarea in liabilities module: gcLiabilityTerms", issues)
+        self.assertIn("Liabilities navigation is missing its dedicated section icon or label.", issues)
+        self.assertIn("Liabilities navigation uses textContent and would erase its section icon.", issues)
+
+    def test_detects_missing_required_form_control_and_module(self):
+        self.assertIn(
+            "Liabilities module script is missing or duplicated.",
+            liability_module_markup_issues('<script id="other"></script>'),
+        )
+        issues = liability_module_markup_issues(
+            '<script id="gc-liabilities-module-v1"><textarea id="gcLiabilityTerms"></textarea></script>'
+        )
+        self.assertIn("Required liability form field is missing: gcLiabilityNotes", issues)
+        self.assertIn("Required liability form field is missing: gcLiabilityPaymentNotes", issues)
+
+
