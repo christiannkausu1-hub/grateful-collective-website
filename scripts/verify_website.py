@@ -265,6 +265,21 @@ def find_missing_navigation_targets(html: str) -> list[str]:
 
 
 
+LOGIN_FORM_FIELD_IDS = ("email", "password")
+
+
+def login_form_label_issues(parser: PageParser) -> list[str]:
+    """Require explicit label-for associations for the two login credential fields."""
+    issues: list[str] = []
+    for ident in LOGIN_FORM_FIELD_IDS:
+        if ident not in parser.ids:
+            issues.append(f"Login form field is missing: {ident}")
+        elif ident not in parser.label_references:
+            issues.append(f"Login form field is missing an associated label: {ident}")
+    return issues
+
+
+
 def inside(path: Path, root: Path) -> bool:
     try:
         path.resolve(strict=False).relative_to(root.resolve())
@@ -344,6 +359,9 @@ def main() -> int:
             parser.close()
         except Exception as exc:
             errors.append(f"HTML parser failed: {exc}")
+
+        for issue in login_form_label_issues(parser):
+            errors.append(issue)
 
         for issue in login_password_toggle_markup_issues(html):
             errors.append(issue)
