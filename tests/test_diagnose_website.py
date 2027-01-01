@@ -161,5 +161,40 @@ class WebsiteDiagnosticsTests(unittest.TestCase):
             self.assertNotIn("access_token", evidence)
 
 
+
+    def test_aggregates_the_same_touch_target_across_viewports(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            sample = {
+                "tag": "input",
+                "id": "showLoginPassword",
+                "label": "SHOW PASSWORD",
+                "measuredAs": "associated-label",
+                "width": 140,
+                "height": 18,
+            }
+            (root / "browser-diagnostics.json").write_text(
+                json.dumps({
+                    "status": "passed",
+                    "visualWarnings": [
+                        {"category": "small-touch-targets", "viewport": width, "count": 1, "samples": [sample]}
+                        for width in (320, 360, 390)
+                    ]
+                }),
+                encoding="utf-8",
+            )
+
+            report = diagnose(root)
+            findings = [
+                item for item in report["findings"]
+                if item["category"] == "small-mobile-touch-targets"
+            ]
+
+            self.assertEqual(len(findings), 1)
+            self.assertIn("1 distinct visible controls", findings[0]["evidence"])
+            self.assertIn("320, 360, 390", findings[0]["evidence"])
+            self.assertIn("associated-label", findings[0]["evidence"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -177,26 +177,41 @@ def diagnose(reports_dir: Path, repair_report: Path | None = None) -> dict:
                     str(status) + " " + str(item.get("url") or ""),
                     "The browser received an HTTP error for a page or resource.",
                     "Check the response status and the deployed resource owner; do not automatically retry or alter authenticated data writes.")
+        visual_groups: dict[str, dict[str, Any]] = {}
         for item in browser_report.get("visualWarnings", []):
             if not isinstance(item, dict):
                 continue
             category = str(item.get("category") or "visual-layout-warning")
-            count = int(item.get("count") or 0)
-            width = item.get("viewport", "unknown")
-            samples = item.get("samples") or []
+            group = visual_groups.setdefault(category, {"viewports": set(), "counts": [], "samples": {}})
+            group["viewports"].add(item.get("viewport", "unknown"))
+            group["counts"].append(int(item.get("count") or 0))
+            for sample in item.get("samples") or []:
+                if not isinstance(sample, dict):
+                    continue
+                sample_key = str(
+                    sample.get("id") or sample.get("text") or
+                    sample.get("className") or repr(sample)
+                )
+                group["samples"][sample_key] = sample
+
+        for category, group in visual_groups.items():
+            viewports = sorted(group["viewports"], key=lambda value: (isinstance(value, str), value))
+            viewport_text = ", ".join(str(value) for value in viewports)
+            samples = list(group["samples"].values())[:8]
+            count = len(group["samples"]) or max(group["counts"], default=0)
             if category == "small-touch-targets":
                 add("low", "small-mobile-touch-targets",
-                    f"{count} visible controls below 32px at {width}px viewport: {samples[:5]}",
+                    f"{count} distinct visible controls below 32px across viewport widths {viewport_text}: {samples}",
                     "Some visible buttons or controls may be harder to tap accurately on mobile.",
-                    "Review the affected controls in the screenshot and use consistent mobile hit areas; do not resize every icon without checking its surrounding layout.")
+                    "Review the effective clickable area, including associated labels for checkbox/radio controls; enlarge only the affected control when the surrounding layout permits.")
             elif category == "very-small-text":
                 add("medium", "very-small-mobile-text",
-                    f"{count} visible text elements below 10px at {width}px viewport: {samples[:5]}",
+                    f"{count} distinct visible text elements below 10px across viewport widths {viewport_text}: {samples}",
                     "Some text may be too small to read comfortably on a phone.",
                     "Inspect the sample elements and increase only genuinely important labels or helper text while preserving compact decorative metadata.")
             elif category == "cards-outside-viewport":
                 add("high", "cards-outside-viewport",
-                    f"{count} card elements extend past the {width}px viewport: {samples[:5]}",
+                    f"{count} distinct card elements extend past viewport widths {viewport_text}: {samples}",
                     "A card or mini-card may be clipped or positioned beyond the visible screen.",
                     "Inspect the failing viewport screenshot and repair the specific grid/container sizing rather than applying a global scale or width override.")
 

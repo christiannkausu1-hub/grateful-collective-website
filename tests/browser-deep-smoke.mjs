@@ -151,11 +151,19 @@ try {
       };
       const controls = [...document.querySelectorAll("button, input:not([type=hidden]), select, textarea, [role=button]")].filter(visible);
       const touchTargets = controls.map(element => {
-        const rect = element.getBoundingClientRect();
+        const nativeToggle = ["checkbox", "radio"].includes(String(element.type || "").toLowerCase());
+        const associatedLabel = nativeToggle && element.labels
+          ? [...element.labels].find(visible)
+          : null;
+        const hitArea = associatedLabel || element;
+        const rect = hitArea.getBoundingClientRect();
         return {
           tag: element.tagName.toLowerCase(),
           id: element.id || "",
-          label: (element.getAttribute("aria-label") || element.textContent || element.getAttribute("placeholder") || "").trim().slice(0, 70),
+          label: (element.getAttribute("aria-label") ||
+            associatedLabel?.textContent || element.textContent ||
+            element.getAttribute("placeholder") || "").trim().slice(0, 70),
+          measuredAs: associatedLabel ? "associated-label" : "control",
           width: Math.round(rect.width),
           height: Math.round(rect.height)
         };
