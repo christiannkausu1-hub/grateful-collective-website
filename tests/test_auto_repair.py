@@ -550,3 +550,104 @@ class ReportOutputSafetyTests(unittest.TestCase):
             with self.assertRaises(OSError):
                 _write_report(report, "{}")
             self.assertFalse(report.parent.exists())
+
+
+
+class LiabilityMarkupRepairTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name).resolve()
+        self.page = self.root / "index.html"
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def fixture(self, nav):
+        return (
+            '<script id="gc-liabilities-module-v1">'
+            '<textarea id="gcLiabilityTerms" rows="2"/>'
+            '<textarea id="gcLiabilityNotes" rows="2"/>'
+            '<textarea id="gcLiabilityPaymentNotes" rows="2"/>'
+            + nav
+            + '</script>'
+        )
+
+    def test_repairs_only_known_liability_textareas_and_legacy_navigation(self):
+        from scripts.auto_repair import repair_known_liability_module_markup
+
+        self.page.write_text(
+            self.fixture("const nav=clone.cloneNode(true);nav.textContent='Liabilities';nav.removeAttribute('id');"),
+            encoding="utf-8",
+        )
+        fixes = repair_known_liability_module_markup(self.page, self.root)
+        updated = self.page.read_text(encoding="utf-8")
+
+        self.assertEqual(
+            [item["tag"] for item in fixes],
+            ["liability-textarea-html"] * 3 + ["liability-navigation-icon"],
+        )
+        self.assertEqual(updated.count("</textarea>"), 3)
+        self.assertIn("gc-side-icon", updated)
+        self.assertIn("gc-side-label", updated)
+        self.assertEqual(repair_known_liability_module_markup(self.page, self.root), [])
+
+    def test_dry_run_reports_repairs_without_writing(self):
+        from scripts.auto_repair import repair_known_liability_module_markup
+
+        original = self.fixture("nav.textContent='Liabilities';nav.removeAttribute('id');")
+        self.page.write_text(original, encoding="utf-8")
+
+        fixes = repair_known_liability_module_markup(self.page, self.root, dry_run=True)
+
+        self.assertEqual(len(fixes), 4)
+        self.assertEqual(self.page.read_text(encoding="utf-8"), original)
+
+    def test_does_not_touch_other_modules_or_unapproved_fields(self):
+        from scripts.auto_repair import repair_known_liability_module_markup
+
+        original = (
+            '<script id="other-module"><textarea id="other" /></script>'
+            '<script id="gc-liabilities-module-v1">'
+            '<textarea id="customOther" />'
+            "nav.textContent='Payments';"
+            '</script>'
+        )
+        self.page.write_text(original, encoding="utf-8")
+
+        fixes = repair_known_liability_module_markup(self.page, self.root)
+
+        self.assertEqual(fixes, [])
+        self.assertEqual(self.page.read_text(encoding="utf-8"), original)
+
+    def test_skips_missing_or_duplicate_liability_module_scripts(self):
+        from scripts.auto_repair import repair_known_liability_module_markup
+
+        for source in (
+            '<script id="other"></script>',
+            '<script id="gc-liabilities-module-v1"></script>'
+            '<script id="gc-liabilities-module-v1"></script>',
+        ):
+            with self.subTest(source=source):
+                self.page.write_text(source, encoding="utf-8")
+                self.assertEqual(
+                    repair_known_liability_module_markup(self.page, self.root),
+                    [],
+                )
+
+    def test_integrates_with_root_repair_run_and_is_idempotent(self):
+        from scripts.auto_repair import run
+
+        self.page.write_text(
+            self.fixture("nav.textContent='Liabilities';nav.removeAttribute('id');"),
+            encoding="utf-8",
+        )
+
+        preview = run(self.root, dry_run=True)
+        applied = run(self.root)
+
+        self.assertEqual(preview["fixed_count"], 4)
+        self.assertEqual(preview["fixes"], applied["fixes"])
+        self.assertEqual(applied["fixed_count"], 4)
+        self.assertEqual(run(self.root)["fixed_count"], 0)
+
+
