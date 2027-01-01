@@ -113,6 +113,18 @@ try {
       unnamedControls: controls.filter(element => !accessibleName(element)).map(element =>
         element.outerHTML.slice(0, 180)
       ),
+      formControlsMissingExplicitLabels: controls.filter(element => {
+        if (!["INPUT", "SELECT", "TEXTAREA"].includes(element.tagName)) return false;
+        if (element.tagName === "INPUT" && ["hidden", "submit", "button", "reset", "image"].includes(String(element.type || "").toLowerCase())) return false;
+        return !(element.labels && element.labels.length) &&
+          !element.getAttribute("aria-label") &&
+          !element.getAttribute("aria-labelledby") &&
+          !element.getAttribute("title");
+      }).map(element => ({
+        tag: element.tagName.toLowerCase(),
+        id: element.id || "",
+        placeholder: element.getAttribute("placeholder") || ""
+      })),
       visibleImages: images.length,
       imagesMissingAlt: images.filter(image => !image.hasAttribute("alt")).map(image => image.src),
       sameOriginLinks: [...document.querySelectorAll("a[href]")].filter(anchor => {
@@ -132,6 +144,7 @@ try {
   assert.equal(structure.landmarks.main, 1, "The page should expose exactly one main landmark.");
   assert.equal(structure.landmarks.navigation, 1, "The page should expose exactly one navigation landmark.");
   assert.deepEqual(structure.unnamedControls, [], "Visible interactive controls must have accessible names.");
+  assert.deepEqual(structure.formControlsMissingExplicitLabels, [], "Visible form controls must have an associated label or explicit accessible name.");
   assert.deepEqual(structure.imagesMissingAlt, [], "Visible images must declare alternative text.");
   assert.equal(structure.searchAppScope.input, "the-grateful-collective", "The global search input must belong to THE GRATEFUL COLLECTIVE.");
   assert.equal(structure.searchAppScope.results, "the-grateful-collective", "Search results must belong to THE GRATEFUL COLLECTIVE.");
