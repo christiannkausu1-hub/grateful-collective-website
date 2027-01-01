@@ -158,6 +158,58 @@ class PageParser(HTMLParser):
             self._style_data = []
 
 
+LIABILITY_MODULE_PATTERN = re.compile(
+    r'<script\b(?=[^>]*\bid=["\']gc-liabilities-module-v1["\'])[^>]*>(?P<body>[\s\S]*?)</script\s*>',
+    re.IGNORECASE,
+)
+LIABILITY_FORM_TEXTAREA_IDS = (
+    "gcLiabilityTerms", "gcLiabilityNotes", "gcLiabilityPaymentNotes",
+)
+LIABILITY_LEGACY_NAV_RE_FOR_VERIFY = re.compile(
+    r"nav\.textContent\s*=\s*(['\"])Liabilities\1\s*;",
+    re.IGNORECASE,
+)
+
+
+def liability_module_markup_issues(html: str) -> list[str]:
+    """Inspect the JS-embedded liabilities HTML template for form and nav integrity."""
+    modules = list(LIABILITY_MODULE_PATTERN.finditer(html))
+    if len(modules) != 1:
+        return ["Liabilities module script is missing or duplicated."]
+
+    body = modules[0].group("body")
+    issues: list[str] = []
+    for ident in LIABILITY_FORM_TEXTAREA_IDS:
+        field = re.search(
+            r'<textarea\b(?=[^>]*\bid=["\']' + re.escape(ident)
+            + r'["\'])[^>]*?/\s*>',
+            body,
+            re.IGNORECASE,
+        )
+        if field:
+            issues.append(f"Invalid self-closing textarea in liabilities module: {ident}")
+        if not re.search(r'\bid=["\']' + re.escape(ident) + r'["\']', body, re.IGNORECASE):
+            issues.append(f"Required liability form field is missing: {ident}")
+
+    nav_html = re.search(
+        r"""nav\.innerHTML\s*=\s*(['"])(?P<markup>.*?)\1""",
+        body,
+        re.DOTALL,
+    )
+    markup = nav_html.group("markup") if nav_html else ""
+    if (
+        not nav_html
+        or "gc-side-icon" not in markup
+        or "gc-side-label" not in markup
+        or "⚖" not in markup
+    ):
+        issues.append("Liabilities navigation is missing its dedicated section icon or label.")
+    if LIABILITY_LEGACY_NAV_RE_FOR_VERIFY.search(body):
+        issues.append("Liabilities navigation uses textContent and would erase its section icon.")
+    return issues
+
+
+
 def inside(path: Path, root: Path) -> bool:
     try:
         path.resolve(strict=False).relative_to(root.resolve())
@@ -237,6 +289,9 @@ def main() -> int:
             parser.close()
         except Exception as exc:
             errors.append(f"HTML parser failed: {exc}")
+
+        for issue in liability_module_markup_issues(html):
+            errors.append(issue)
 
         for ident in sorted(parser.duplicates):
             errors.append(f"Duplicate HTML id: {ident}")

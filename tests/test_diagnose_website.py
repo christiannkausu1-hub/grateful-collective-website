@@ -83,5 +83,23 @@ class WebsiteDiagnosticsTests(unittest.TestCase):
             self.assertEqual(report["findings"][0]["severity"], "info")
 
 
+    def test_classifies_liability_form_and_navigation_integrity_errors(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "report.txt").write_text(
+                "FAIL: Invalid self-closing textarea in liabilities module: gcLiabilityTerms\n"
+                "FAIL: Liabilities navigation is missing its dedicated section icon or label.\n",
+                encoding="utf-8",
+            )
+
+            report = diagnose(root)
+            by_category = {item["category"]: item for item in report["findings"]}
+
+            self.assertEqual(report["status"], "findings")
+            self.assertIn("liability-form-markup", by_category)
+            self.assertIn("liability-navigation-integrity", by_category)
+
+
+
 if __name__ == "__main__":
     unittest.main()

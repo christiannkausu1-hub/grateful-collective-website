@@ -91,6 +91,14 @@ def diagnose(reports_dir: Path, repair_report: Path | None = None) -> dict:
                 add("high", "local-asset-reference", line,
                     "A local asset reference does not resolve to a file in the repository.",
                     "Check the exact relative path and filename case; use the deterministic asset repair only when the match is unique.")
+            elif re.search(r"liabilit.*(?:textarea|form field|module)", line, re.I):
+                add("high", "liability-form-markup", line,
+                    "The liabilities page contains invalid embedded form markup or is missing a required form field.",
+                    "Inspect the liabilities module template; only use the exact deterministic textarea repair when the field identity is unambiguous, then rerun source and browser checks.")
+            elif re.search(r"liabilit.*(?:navigation|icon|label)", line, re.I):
+                add("medium", "liability-navigation-integrity", line,
+                    "The dynamically-created liabilities navigation item may have lost its section icon or accessible label.",
+                    "Restore the dedicated icon and label in the liabilities module and verify the generated navigation item.")
             else:
                 add("medium", "static-site-validation", line,
                     "A static HTML, manifest, or local-resource invariant failed.",

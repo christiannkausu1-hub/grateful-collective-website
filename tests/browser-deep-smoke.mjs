@@ -62,12 +62,25 @@ try {
       imagesMissingAlt: images.filter(image => !image.hasAttribute("alt")).map(image => image.src),
       sameOriginLinks: [...document.querySelectorAll("a[href]")].filter(anchor => {
         try { return new URL(anchor.href).origin === location.origin; } catch { return false; }
-      }).length
+      }).length,
+      searchAppScope: {
+        input: document.querySelector("#gcGlobalSearchInput")?.dataset.gcAppScope || null,
+        results: document.querySelector("#gcGlobalSearchResults")?.dataset.gcAppScope || null
+      },
+      crossAppMarkers: ["MY FINANCES", "my-finances", "my_finances", "rc-192.png", "rc-512.png"]
+        .filter(marker => document.documentElement.innerHTML.toLowerCase().includes(marker.toLowerCase()))
     };
   });
 
   assert(structure.title.includes("THE GRATEFUL COLLECTIVE"), "Unexpected website title.");
   assert(structure.visibleControls > 0, "No visible interactive controls were found.");
+  assert.equal(structure.landmarks.main, 1, "The page should expose exactly one main landmark.");
+  assert.equal(structure.landmarks.navigation, 1, "The page should expose exactly one navigation landmark.");
+  assert.deepEqual(structure.unnamedControls, [], "Visible interactive controls must have accessible names.");
+  assert.deepEqual(structure.imagesMissingAlt, [], "Visible images must declare alternative text.");
+  assert.equal(structure.searchAppScope.input, "the-grateful-collective", "The global search input must belong to THE GRATEFUL COLLECTIVE.");
+  assert.equal(structure.searchAppScope.results, "the-grateful-collective", "Search results must belong to THE GRATEFUL COLLECTIVE.");
+  assert.deepEqual(structure.crossAppMarkers, [], "Finance app branding or assets must never enter the Grateful Collective page.");
 
   const responsiveChecks = [];
   for (const width of [320, 360, 375, 390, 430, 768, 1024, 1280, 1440]) {
