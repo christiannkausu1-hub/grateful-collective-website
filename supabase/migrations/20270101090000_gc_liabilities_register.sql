@@ -196,8 +196,8 @@ begin
     -- Accrue daily interest, then apply payments dated on that day to interest first.
     if v_last >= v_start then
       for v_day in
-        select g::date
-        from pg_catalog.generate_series(v_start::timestamp, v_last::timestamp, interval '1 day') as g
+        select gs.day_value::date
+        from pg_catalog.generate_series(v_start::timestamp, v_last::timestamp, interval '1 day') as gs(day_value)
       loop
         v_base := case
           when v_liability.interest_method = 'compound' then v_principal + v_interest
