@@ -16622,6 +16622,13 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
    else if(due&&due<=plusDays(todayDate(),30))due30+=balance;
    if(due&&due>plusDays(todayDate(),365))tradeLong+=balance;else tradeCurrent+=balance;
   });
+  arr(typeof payrollRecords!=='undefined'?payrollRecords:[]).forEach(row=>{
+   if(String(row.payment_status||'').trim().toLowerCase()!=='approved')return;
+   const balance=amount(row.net_pay),due=dateOf(row.pay_period);
+   if(balance<=0||!due)return;
+   if(due<todayDate())overdue+=balance;
+   else if(due<=plusDays(todayDate(),30))due30+=balance;
+  });
   const items=liabilityRows().map(record=>{
    const payments=paymentRows().filter(p=>String(p.liability_id)===String(record.id));
    const calc=calculateLiability(record,payments,todayDate());
