@@ -16488,5 +16488,580 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
  setTimeout(()=>{try{window.gcBuildWorkingCapitalMovements();renderDetails()}catch(_){ }},0);
 })();
 </script>
-<link href="gc-mobile-native.css?v=6" rel="stylesheet"/></body>
+<link href="gc-mobile-native.css?v=6" rel="stylesheet"/><script id="gc-liabilities-module-v1">
+(function(){
+ 'use strict';
+ const $=id=>document.getElementById(id);
+ const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+ const arr=value=>Array.isArray(value)?value:[];
+ const validDate=value=>/^\d{4}-\d{2}-\d{2}$/.test(String(value||'').slice(0,10));
+ const dateOf=value=>{const d=String(value||'').slice(0,10);return validDate(d)?d:''};
+ const round2=value=>Math.round((Number(value||0)+Number.EPSILON)*100)/100;
+ const todayDate=()=>typeof today==='string'&&validDate(today)?today:new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+ const plusDays=(date,count)=>{const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+count);return d.toISOString().slice(0,10)};
+ const amount=value=>Number.isFinite(Number(value))?Number(value):0;
+ const fmt=value=>typeof money==='function'?money(value):'K'+round2(value).toFixed(2);
+ const liabilityRows=()=>arr(window.gcLiabilityRows);
+ const paymentRows=()=>arr(window.gcLiabilityPaymentRows);
+ window.gcLiabilitiesLoaded=window.gcLiabilitiesLoaded===true;
+ window.gcLiabilityRows=arr(window.gcLiabilityRows);
+ window.gcLiabilityPaymentRows=arr(window.gcLiabilityPaymentRows);
+
+ function calculateLiability(record,payments,asOf){
+  const issue=dateOf(record?.recognition_date);
+  const through=dateOf(asOf)||todayDate();
+  const original=round2(record?.original_amount);
+  const rows=arr(payments).filter(p=>validDate(p.payment_date)&&dateOf(p.payment_date)<=through&&amount(p.amount)>0)
+    .slice().sort((a,b)=>dateOf(a.payment_date).localeCompare(dateOf(b.payment_date))||String(a.created_at||'').localeCompare(String(b.created_at||''))||String(a.id||'').localeCompare(String(b.id||'')));
+  if(!issue||issue>through||original<=0)return{balance:0,principal:0,interest:0,paid:0,events:[]};
+  const events=[];
+  const add=(date,delta,description)=>{
+   const d=dateOf(date),value=round2(delta);
+   if(!d||d>through||Math.abs(value)<0.005)return;
+   events.push({date:d,type:value>0?'Expense':'Income',amount:Math.abs(value),area:'Working Capital · Other Liabilities',description:description,workingCapitalAdjustment:true,workingCapitalBucket:'liability',workingCapitalDelta:value,liabilityId:String(record.id||'')});
+  };
+  const before=rows.filter(p=>dateOf(p.payment_date)<issue).reduce((sum,p)=>sum+amount(p.amount),0);
+  let principal=Math.max(0,round2(original-before)),interest=0,cursor=rows.findIndex(p=>dateOf(p.payment_date)>=issue);
+  if(cursor<0)cursor=rows.length;
+  if(principal>0)add(issue,principal,'Liability recognised · '+(record.title||record.creditor_name||'Company liability'));
+  const annualRate=Math.max(0,Number(record.annual_interest_rate_percent||0));
+  const days=Math.max(0,Math.min(3650,Math.floor(Number(record.interest_days||0))));
+  const rawStart=dateOf(record.interest_start_date);
+  const interestStart=annualRate>0&&days>0&&rawStart?(rawStart<issue?issue:rawStart):'';
+  const current=()=>round2(principal+interest);
+  const applyPayment=payment=>{
+   const old=current();let left=amount(payment.amount);
+   const toInterest=Math.min(interest,left);interest=Math.max(0,interest-toInterest);left=Math.max(0,left-toInterest);
+   const toPrincipal=Math.min(principal,left);principal=Math.max(0,principal-toPrincipal);
+   const next=current();if(next<old)add(payment.payment_date,next-old,'Liability repayment reduced the obligation · '+(record.title||'Liability'));
+  };
+  if(interestStart){
+   while(cursor<rows.length&&dateOf(rows[cursor].payment_date)<interestStart){applyPayment(rows[cursor]);cursor++}
+   const finalDay=plusDays(interestStart,days-1);
+   for(let day=interestStart;day<=finalDay&&day<=through;day=plusDays(day,1)){
+    const old=current(),base=record.interest_method==='compound'?principal+interest:principal;
+    interest+=Math.max(0,base*(annualRate/365)/100);
+    const next=current();if(next>old)add(day,next-old,'Interest accrued · '+(record.title||'Liability'));
+    while(cursor<rows.length&&dateOf(rows[cursor].payment_date)<=day){applyPayment(rows[cursor]);cursor++}
+   }
+  }
+  while(cursor<rows.length){applyPayment(rows[cursor]);cursor++}
+  return{balance:current(),principal:round2(principal),interest:round2(interest),paid:round2(rows.reduce((sum,p)=>sum+amount(p.amount),0)),events:events,issueDate:issue};
+ }
+ window.gcLiabilityCalculateOutstandingV1=calculateLiability;
+ window.gcLiabilityBuildWorkingCapitalMovementsV1=function(){
+  if(!window.gcLiabilitiesLoaded)return{events:[],total:0,rows:[]};
+  let events=[],total=0;
+  liabilityRows().forEach(record=>{
+   const p=paymentRows().filter(payment=>String(payment.liability_id)===String(record.id));
+   const calc=calculateLiability(record,p,todayDate());
+   total+=calc.balance;events.push(...calc.events);
+  });
+  return{events:events,total:round2(total),rows:liabilityRows()};
+ };
+
+ const previousBuild=window.gcBuildWorkingCapitalMovements;
+ if(typeof previousBuild==='function'&&!previousBuild.__gcLiabilitiesWrapped){
+  const wrapped=function(){
+   const base=arr(previousBuild.apply(this,arguments));
+   const extra=window.gcLiabilityBuildWorkingCapitalMovementsV1();
+   if(window.gcWorkingCapitalCurrent&&window.gcWorkingCapitalCurrent.liabilities){
+    window.gcWorkingCapitalCurrent.liabilities['Other Liabilities']=extra.total;
+    window.gcWorkingCapitalCurrent.liabilitiesTotal=round2(
+      amount(window.gcWorkingCapitalCurrent.liabilities['Trade Payables'])+
+      amount(window.gcWorkingCapitalCurrent.liabilities['Supplier Opening Balances'])+
+      amount(window.gcWorkingCapitalCurrent.liabilities['Approved Payroll'])+extra.total
+    );
+   }
+   return base.concat(extra.events);
+  };
+  wrapped.__gcLiabilitiesWrapped=true;
+  window.gcBuildWorkingCapitalMovements=wrapped;
+ }
+ const previousSnapshot=window.gcGetWorkingCapitalSnapshot;
+ if(typeof previousSnapshot==='function'&&!previousSnapshot.__gcLiabilitiesWrapped){
+  const wrapped=function(){
+   const snapshot=previousSnapshot.apply(this,arguments);
+   if(!window.gcLiabilitiesLoaded){snapshot.otherLiabilities=null;snapshot.liabilitiesComplete=false;return snapshot}
+   const extra=window.gcLiabilityBuildWorkingCapitalMovementsV1();
+   if(window.gcWorkingCapitalCurrent&&window.gcWorkingCapitalCurrent.liabilities){
+    window.gcWorkingCapitalCurrent.liabilities['Other Liabilities']=extra.total;
+   }
+   snapshot.otherLiabilities=extra.total;
+   snapshot.liabilities=round2(amount(snapshot.liabilities)+extra.total);
+   snapshot.totalLiabilities=snapshot.liabilities;
+   snapshot.liabilitiesComplete=true;
+   snapshot.netTrackedPosition=round2(amount(snapshot.totalRecordedAssets)-snapshot.liabilities);
+   return snapshot;
+  };
+  wrapped.__gcLiabilitiesWrapped=true;
+  window.gcGetWorkingCapitalSnapshot=wrapped;
+ }
+
+ function classify(record,asOf){
+  const due=dateOf(record.due_date),today=asOf||todayDate();
+  const horizon=plusDays(today,365);
+  return due&&due>horizon?'Long-term':'Current';
+ }
+ function statusOf(record,calc,asOf){
+  if(calc.balance<=0.005)return'SETTLED';
+  const due=dateOf(record.due_date),today=asOf||todayDate();
+  if(due&&due<today)return'OVERDUE';
+  return calc.paid>0?'PART PAID':'OUTSTANDING';
+ }
+ function totalsSnapshot(){
+  const s=typeof window.gcGetWorkingCapitalSnapshot==='function'?window.gcGetWorkingCapitalSnapshot():null;
+  const other=window.gcLiabilitiesLoaded?amount(s?.otherLiabilities):0;
+  const trade=amount(s?.tradePayables),opening=amount(s?.supplierOpening),payroll=amount(s?.approvedPayroll);
+  let tradeCurrent=0,tradeLong=0,overdue=0,due30=0;
+  arr(typeof payables!=='undefined'?payables:[]).forEach(row=>{
+   const balance=typeof payableBalance==='function'?amount(payableBalance(row)):Math.max(0,amount(row.amount)-paymentRows().filter(p=>String(p.payable_id)===String(row.id)).reduce((sum,p)=>sum+amount(p.amount),0));
+   if(balance<=0)return;
+   const due=dateOf(row.due_date);
+   if(due&&due<todayDate())overdue+=balance;
+   else if(due&&due<=plusDays(todayDate(),30))due30+=balance;
+   if(due&&due>plusDays(todayDate(),365))tradeLong+=balance;else tradeCurrent+=balance;
+  });
+  const items=liabilityRows().map(record=>{
+   const payments=paymentRows().filter(p=>String(p.liability_id)===String(record.id));
+   const calc=calculateLiability(record,payments,todayDate());
+   const due=dateOf(record.due_date);
+   if(calc.balance>0&&due&&due<todayDate())overdue+=calc.balance;
+   else if(calc.balance>0&&due&&due<=plusDays(todayDate(),30))due30+=calc.balance;
+   return{record:record,calc:calc,status:statusOf(record,calc),classification:classify(record)};
+  });
+  const otherCurrent=items.filter(x=>x.classification==='Current').reduce((sum,x)=>sum+x.calc.balance,0);
+  const otherLong=items.filter(x=>x.classification==='Long-term').reduce((sum,x)=>sum+x.calc.balance,0);
+  const current=round2(tradeCurrent+opening+payroll+otherCurrent);
+  const longTerm=round2(tradeLong+otherLong);
+  const total=round2(trade+opening+payroll+other);
+  return{total:total,other:round2(other),trade:round2(trade+opening),payroll:round2(payroll),current:current,longTerm:longTerm,overdue:round2(overdue),due30:round2(due30),items:items};
+ }
+ window.gcLiabilityTotalsV1=totalsSnapshot;
+
+ function renderDashboardIntegration(){
+  if(!window.gcLiabilitiesLoaded)return;
+  const s=totalsSnapshot();
+  const areas=$('areas');
+  if(areas){
+   $('gcOtherLiabilityArea')?.remove();
+   const item=document.createElement('div');item.className='total-area';item.id='gcOtherLiabilityArea';
+   const name=document.createElement('span');name.textContent='OTHER LIABILITIES · OUTSTANDING';
+   const value=document.createElement('b');value.textContent=fmt(s.other);
+   const detail=document.createElement('small');detail.className='gc-total-detail';detail.textContent='Included in TOTAL NEGATIVES and company obligations';
+   item.append(name,value,detail);areas.appendChild(item);
+  }
+  const attention=$('gcDashAttention');
+  if(attention){
+   attention.querySelector('[data-gc-liability-attention]')?.remove();
+   const late=s.items.filter(x=>x.status==='OVERDUE');
+   const overdue=late.reduce((sum,x)=>sum+x.calc.balance,0);
+   if(overdue>0){
+    const box=document.createElement('div');box.className='gc-attention-item';box.dataset.gcLiabilityAttention='true';
+    const mark=document.createElement('span');mark.className='gc-att-icon';mark.textContent='L';
+    const copy=document.createElement('div');const heading=document.createElement('b');heading.textContent='Overdue company liabilities';
+    const desc=document.createElement('span');desc.textContent=fmt(overdue)+' · LIABILITIES';copy.append(heading,desc);
+    const button=document.createElement('button');button.type='button';button.className='soft small';button.textContent='View';button.addEventListener('click',()=>window.page?.('liabilities'));
+    box.append(mark,copy,button);attention.appendChild(box);
+   }
+  }
+ }
+ const previousRefresh=window.gcRefreshDashboardFinancials;
+ if(typeof previousRefresh==='function'&&!previousRefresh.__gcLiabilitiesWrapped){
+  const wrapped=function(){
+   const result=previousRefresh.apply(this,arguments);
+   try{renderDashboardIntegration()}catch(error){console.warn('Liabilities dashboard summary could not refresh:',error)}
+   return result;
+  };
+  wrapped.__gcLiabilitiesWrapped=true;
+  window.gcRefreshDashboardFinancials=wrapped;
+ }
+
+ async function loadRows(){
+  if(typeof userRole==='undefined'||userRole!=='administrator'||!user?.id||!sb){
+   window.gcLiabilityRows=[];window.gcLiabilityPaymentRows=[];window.gcLiabilitiesLoaded=false;return false;
+  }
+  const state=$('gcLiabilityLoadState');
+  if(state)state.textContent='Loading liabilities…';
+  try{
+   const results=await Promise.all([
+    sb.from('gc_liabilities').select('*').eq('user_id',user.id).order('recognition_date',{ascending:false}).limit(1000),
+    sb.from('gc_liability_payments').select('*').eq('user_id',user.id).order('payment_date',{ascending:false}).limit(3000)
+   ]);
+   if(results[0].error)throw results[0].error;
+   if(results[1].error)throw results[1].error;
+   window.gcLiabilityRows=results[0].data||[];
+   window.gcLiabilityPaymentRows=results[1].data||[];
+   window.gcLiabilitiesLoaded=true;
+   window.gcLiabilityLoadError='';
+   if(state)state.textContent=window.gcLiabilityRows.length+' liability record(s) loaded.';
+   render();
+   try{window.gcRefreshDashboardFinancials?.()}catch(error){console.warn('Company negatives did not refresh after liabilities loaded:',error)}
+   window.dispatchEvent(new Event('gcWorkingCapitalSourcesUpdated'));
+   return true;
+  }catch(error){
+   window.gcLiabilitiesLoaded=false;window.gcLiabilityLoadError=error?.message||String(error);
+   if(state)state.textContent='Liabilities could not be loaded: '+window.gcLiabilityLoadError;
+   render();
+   return false;
+  }
+ }
+ window.gcLoadLiabilitiesV1=loadRows;
+
+ function csvCell(value){return'"'+String(value??'').replace(/"/g,'""')+'"'}
+ function downloadCsv(){
+  const rows=[['Title','Creditor','Category','Business area','Recognition date','Due date','Classification','Original amount ZMW','Paid ZMW','Interest accrued ZMW','Outstanding ZMW','Status','Annual interest %','Reference','Repayment terms','Collateral / security','Notes']];
+  totalsSnapshot().items.forEach(item=>{
+   const r=item.record,c=item.calc;
+   rows.push([r.title,r.creditor_name,r.liability_category,r.business_area,r.recognition_date,r.due_date,item.classification,r.original_amount,c.paid,c.interest,c.balance,item.status,r.annual_interest_rate_percent,r.reference_number,r.repayment_terms,r.collateral_security,r.notes]);
+  });
+  const csv=rows.map(row=>row.map(csvCell).join(',')).join('\r\n');
+  const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));
+  const link=document.createElement('a');link.href=url;link.download='grateful-collective-liabilities.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }
+
+ function render(){
+  const host=$('gcLiabilityCards');if(!host)return;
+  const totals=totalsSnapshot();
+  const set=(id,value)=>{const node=$(id);if(node)node.textContent=value};
+  set('gcLiabilityTotal',window.gcLiabilitiesLoaded?fmt(totals.total):'Not loaded');
+  set('gcLiabilityCurrent',window.gcLiabilitiesLoaded?fmt(totals.current):'Not loaded');
+  set('gcLiabilityLongTerm',window.gcLiabilitiesLoaded?fmt(totals.longTerm):'Not loaded');
+  set('gcLiabilityOverdue',window.gcLiabilitiesLoaded?fmt(totals.overdue):'Not loaded');
+  set('gcLiabilityDue30',window.gcLiabilitiesLoaded?fmt(totals.due30):'Not loaded');
+  set('gcLiabilityTrade',window.gcLiabilitiesLoaded?fmt(totals.trade):'Not loaded');
+  set('gcLiabilityPayroll',window.gcLiabilitiesLoaded?fmt(totals.payroll):'Not loaded');
+  set('gcLiabilityOther',window.gcLiabilitiesLoaded?fmt(totals.other):'Not loaded');
+  if(!window.gcLiabilitiesLoaded){host.innerHTML='<div class="gc-liab-empty">Liability records are unavailable. Check the database setup or refresh this section.</div>';return}
+  const query=($('gcLiabilitySearch')?.value||'').trim().toLowerCase();
+  const category=$('gcLiabilityFilterCategory')?.value||'';
+  const filter=$('gcLiabilityFilterStatus')?.value||'';
+  const selected=totals.items.filter(item=>{
+   const r=item.record,calc=item.calc;
+   const matchesText=[r.title,r.creditor_name,r.liability_category,r.business_area,r.reference_number,r.repayment_terms,r.notes].some(v=>String(v||'').toLowerCase().includes(query));
+   return (!query||matchesText)&&(!category||r.liability_category===category)&&(!filter||(filter==='OPEN'?calc.balance>0:filter==='SETTLED'?calc.balance<=0.005:filter==='OVERDUE'?item.status==='OVERDUE':item.classification===filter));
+  });
+  if(!selected.length){host.innerHTML='<div class="gc-liab-empty">'+(totals.items.length?'No liabilities match these filters.':'No additional liabilities have been recorded yet.')+'</div>';return}
+  host.innerHTML=selected.map(item=>{
+   const r=item.record,c=item.calc;
+   const payments=paymentRows().filter(p=>String(p.liability_id)===String(r.id)).slice().sort((a,b)=>dateOf(b.payment_date).localeCompare(dateOf(a.payment_date)));
+   const statusClass=item.status.toLowerCase().replace(/\s+/g,'-');
+   const due=r.due_date?esc(r.due_date):'No due date';
+   const interestNote=Number(r.annual_interest_rate_percent)>0?'<div class="gc-liab-note">Interest: '+esc(r.annual_interest_rate_percent)+'% p.a. · '+esc(r.interest_method)+' · accrued '+fmt(c.interest)+'</div>':'';
+   const paymentRowsHtml=payments.length?'<div class="gc-liab-history-wrap"><table class="gc-liab-history"><thead><tr><th>Date</th><th>Amount</th><th>Method</th><th>Reference / notes</th></tr></thead><tbody>'+payments.map(p=>'<tr><td>'+esc(p.payment_date)+'</td><td>'+fmt(p.amount)+'</td><td>'+esc(p.method)+'</td><td>'+esc([p.reference,p.notes].filter(Boolean).join(' · ')||'—')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="gc-liab-note">No payments recorded.</p>';
+   return '<article class="gc-liab-card">'+
+    '<div class="gc-liab-card-head"><div class="gc-liab-title-wrap"><h3>'+esc(r.title)+'</h3><p>'+esc(r.creditor_name)+' · '+esc(r.liability_category)+'</p><span class="gc-liab-type">'+item.classification.toUpperCase()+'</span></div><div class="gc-liab-balance"><span>OUTSTANDING</span><strong>'+fmt(c.balance)+'</strong><em class="gc-liab-status '+statusClass+'">'+item.status+'</em></div></div>'+
+    '<div class="gc-liab-metrics"><div><span>ORIGINAL</span><b>'+fmt(r.original_amount)+'</b></div><div><span>PAID</span><b>'+fmt(c.paid)+'</b></div><div><span>DUE DATE</span><b>'+due+'</b></div></div>'+
+    interestNote+
+    '<div class="gc-liab-meta">'+(r.reference_number?'Reference: '+esc(r.reference_number)+' · ':'')+'Recognised '+esc(r.recognition_date)+' · '+esc(r.business_area||'Administration')+'</div>'+
+    (r.repayment_terms?'<p class="gc-liab-note">Terms: '+esc(r.repayment_terms)+'</p>':'')+
+    (r.collateral_security?'<p class="gc-liab-note">Security: '+esc(r.collateral_security)+'</p>':'')+
+    (r.notes?'<p class="gc-liab-note">'+esc(r.notes)+'</p>':'')+
+    '<div class="gc-liab-actions"><button type="button" class="primary" data-gc-liability-action="pay" data-id="'+esc(r.id)+'" '+(c.balance<=0.005?'disabled':'')+'>Record payment</button><button type="button" class="soft" data-gc-liability-action="edit" data-id="'+esc(r.id)+'">Edit</button><button type="button" class="soft" data-gc-liability-action="delete" data-id="'+esc(r.id)+'" '+(payments.length?'disabled title="A liability with payment history cannot be deleted"':'')+'>Delete</button></div>'+
+    '<details class="gc-liab-history"><summary>Payment history ('+payments.length+')</summary>'+paymentRowsHtml+'</details>'+
+    '</article>';
+  }).join('');
+ }
+ window.gcRenderLiabilitiesV1=render;
+
+ function fillForm(record){
+  const form=$('gcLiabilityForm');if(!form)return;
+  $('gcLiabilityRecordId').value=record?.id||'';
+  $('gcLiabilityTitle').value=record?.title||'';
+  $('gcLiabilityCreditor').value=record?.creditor_name||'';
+  $('gcLiabilityCategory').value=record?.liability_category||'Loans & borrowings';
+  $('gcLiabilityArea').value=record?.business_area||'Administration';
+  $('gcLiabilityRecognition').value=record?.recognition_date||todayDate();
+  $('gcLiabilityDue').value=record?.due_date||'';
+  $('gcLiabilityAmount').value=record?.original_amount??'';
+  $('gcLiabilityInterest').value=record?.annual_interest_rate_percent??'0';
+  $('gcLiabilityInterestStart').value=record?.interest_start_date||'';
+  $('gcLiabilityInterestDays').value=record?.interest_days??'0';
+  $('gcLiabilityInterestMethod').value=record?.interest_method||'simple';
+  $('gcLiabilityReference').value=record?.reference_number||'';
+  $('gcLiabilityTerms').value=record?.repayment_terms||'';
+  $('gcLiabilityCollateral').value=record?.collateral_security||'';
+  $('gcLiabilityNotes').value=record?.notes||'';
+  $('gcLiabilityFormTitle').textContent=record?'EDIT LIABILITY':'RECORD A LIABILITY';
+  $('gcLiabilitySubmit').textContent=record?'Save changes':'Save liability';
+  $('gcLiabilityCancelEdit').hidden=!record;
+  $('gcLiabilityForm')?.scrollIntoView({behavior:'smooth',block:'start'});
+ }
+ function clearForm(){const form=$('gcLiabilityForm');if(form){form.reset();fillForm(null)}}
+ function formPayload(){
+  const title=$('gcLiabilityTitle').value.trim(),creditor=$('gcLiabilityCreditor').value.trim();
+  const category=$('gcLiabilityCategory').value,recognition=$('gcLiabilityRecognition').value,due=$('gcLiabilityDue').value||null;
+  const principal=Number($('gcLiabilityAmount').value),rate=Number($('gcLiabilityInterest').value||0),days=Number($('gcLiabilityInterestDays').value||0);
+  if(!title||title.length>180||!creditor||creditor.length>180)throw new Error('Enter a liability name and creditor.');
+  if(!['Loans & borrowings','Tax','Rent / lease','Utilities','Insurance','Accrued expenses','Customer deposits','Legal obligations','Other'].includes(category))throw new Error('Choose a valid liability category.');
+  if(!validDate(recognition)||recognition>todayDate())throw new Error('Enter a valid recognition date that is not in the future.');
+  if(due&&(!validDate(due)||due<recognition))throw new Error('The due date must be on or after the recognition date.');
+  if(!Number.isFinite(principal)||principal<=0||Math.round(principal*100)!==principal*100)throw new Error('Enter a positive amount in ZMW with no more than two decimal places.');
+  if(!Number.isFinite(rate)||rate<0||rate>100||Math.round(rate*10000)!==rate*10000)throw new Error('Annual interest must be between 0 and 100 with up to four decimal places.');
+  if(!Number.isInteger(days)||days<0||days>3650)throw new Error('Interest duration must be a whole number between 0 and 3,650 days.');
+  const interestStart=$('gcLiabilityInterestStart').value||null;
+  if(rate>0&&(!interestStart||!validDate(interestStart)||!Number.isInteger(days)||days<1))throw new Error('For interest-bearing liabilities, enter the interest start date and duration.');
+  if(interestStart&&(!validDate(interestStart)||interestStart<recognition))throw new Error('Interest cannot start before the liability recognition date.');
+  return{
+   title:title,creditor_name:creditor,liability_category:category,business_area:$('gcLiabilityArea').value||'Administration',
+   recognition_date:recognition,due_date:due,original_amount:round2(principal),
+   annual_interest_rate_percent:round2(rate*10000)/10000,interest_method:$('gcLiabilityInterestMethod').value||'simple',
+   interest_start_date:rate>0?interestStart:null,interest_days:rate>0?days:0,
+   reference_number:$('gcLiabilityReference').value.trim()||null,
+   repayment_terms:$('gcLiabilityTerms').value.trim()||null,
+   collateral_security:$('gcLiabilityCollateral').value.trim()||null,
+   notes:$('gcLiabilityNotes').value.trim()||null,
+   updated_at:new Date().toISOString()
+  };
+ }
+
+ async function saveLiability(event){
+  event.preventDefault();
+  const form=$('gcLiabilityForm');if(form.dataset.saving==='true')return;
+  form.dataset.saving='true';const button=$('gcLiabilitySubmit');button.disabled=true;
+  try{
+   if(userRole!=='administrator'||!sb||!user?.id)throw new Error('Administrator access required.');
+   const payload=formPayload(),id=$('gcLiabilityRecordId').value;
+   if(id){
+    const payments=paymentRows().filter(p=>String(p.liability_id)===String(id));
+    const earliest=payments.map(p=>dateOf(p.payment_date)).filter(Boolean).sort()[0];
+    if(earliest&&payload.recognition_date>earliest)throw new Error('Recognition date cannot be moved later than an existing payment.');
+    if(payload.original_amount+0.005<payments.reduce((sum,p)=>sum+amount(p.amount),0))throw new Error('Original amount cannot be less than payments already recorded.');
+    const result=await sb.from('gc_liabilities').update(payload).eq('id',id).eq('user_id',user.id).select('id').maybeSingle();
+    if(result.error)throw result.error;if(result.data?.id!==id)throw new Error('The liability update was not confirmed.');
+    toast('Liability updated');
+   }else{
+    const result=await sb.from('gc_liabilities').insert({...payload,user_id:user.id}).select('id').maybeSingle();
+    if(result.error)throw result.error;if(!result.data?.id)throw new Error('Supabase did not confirm the liability record.');
+    toast('Liability recorded');
+   }
+   clearForm();await loadRows();
+  }catch(error){appAlert('Liability could not be saved: '+(error?.message||String(error)))}
+  finally{form.dataset.saving='false';button.disabled=false}
+ }
+ function openPaymentDialog(id){
+  const record=liabilityRows().find(r=>String(r.id)===String(id));if(!record)return;
+  const payments=paymentRows().filter(p=>String(p.liability_id)===String(id));
+  const calc=calculateLiability(record,payments,todayDate());
+  if(calc.balance<=0.005)return;
+  $('gcLiabilityPaymentId').value=id;
+  $('gcLiabilityPaymentTitle').textContent=record.title+' · '+record.creditor_name;
+  $('gcLiabilityPaymentOutstanding').textContent='Outstanding: '+fmt(calc.balance);
+  $('gcLiabilityPaymentDate').value=todayDate();
+  $('gcLiabilityPaymentDate').min=record.recognition_date;
+  $('gcLiabilityPaymentDate').max=todayDate();
+  $('gcLiabilityPaymentAmount').value='';
+  $('gcLiabilityPaymentAmount').max=calc.balance.toFixed(2);
+  $('gcLiabilityPaymentMethod').value='Bank';
+  $('gcLiabilityPaymentReference').value='';
+  $('gcLiabilityPaymentNotes').value='';
+  $('gcLiabilityPaymentDialog').showModal();
+ }
+ async function recordPayment(event){
+  event.preventDefault();
+  const form=$('gcLiabilityPaymentForm');if(form.dataset.saving==='true')return;
+  form.dataset.saving='true';const button=$('gcLiabilityPaymentSubmit');button.disabled=true;
+  try{
+   const id=$('gcLiabilityPaymentId').value,record=liabilityRows().find(r=>String(r.id)===String(id));
+   if(userRole!=='administrator'||!record||!sb||!user?.id)throw new Error('Administrator access and an existing liability are required.');
+   const paymentDate=$('gcLiabilityPaymentDate').value,paidAmount=Number($('gcLiabilityPaymentAmount').value);
+   const method=$('gcLiabilityPaymentMethod').value;
+   const calc=calculateLiability(record,paymentRows().filter(p=>String(p.liability_id)===String(id)),todayDate());
+   if(!validDate(paymentDate)||paymentDate>todayDate()||paymentDate<record.recognition_date)throw new Error('Enter a valid payment date on or after recognition and not in the future.');
+   if(!Number.isFinite(paidAmount)||paidAmount<=0||Math.round(paidAmount*100)!==paidAmount*100||paidAmount>calc.balance+0.005)throw new Error('Payment must be positive and cannot exceed the current outstanding balance of '+fmt(calc.balance)+'.');
+   const result=await sb.rpc('gc_record_liability_payment_v1',{
+    p_liability_id:id,p_payment_date:paymentDate,p_amount:round2(paidAmount),p_method:method,
+    p_reference:$('gcLiabilityPaymentReference').value.trim()||null,
+    p_notes:$('gcLiabilityPaymentNotes').value.trim()||null
+   });
+   if(result.error)throw result.error;
+   const row=Array.isArray(result.data)?result.data[0]:result.data;
+   if(!row?.payment_id||!row?.transaction_id)throw new Error('The payment transaction was not confirmed. Refresh the register before trying again.');
+   $('gcLiabilityPaymentDialog').close();
+   toast('Liability payment recorded and added to company negatives');
+   if(typeof window.loadRecords==='function')await window.loadRecords();else await loadRows();
+  }catch(error){appAlert('Liability payment could not be recorded: '+(error?.message||String(error)))}
+  finally{form.dataset.saving='false';button.disabled=false}
+ }
+ async function deleteLiability(id){
+  const record=liabilityRows().find(r=>String(r.id)===String(id));if(!record)return;
+  if(paymentRows().some(p=>String(p.liability_id)===String(id))){appAlert('This liability has payment history and cannot be deleted. Keep the audit trail intact.');return}
+  const confirmAction=typeof themedConfirm==='function'?await themedConfirm('Delete this liability record?'):window.confirm('Delete this liability record?');
+  if(!confirmAction)return;
+  try{
+   const {data,error}=await sb.from('gc_liabilities').delete().eq('id',id).eq('user_id',user.id).select('id').maybeSingle();
+   if(error)throw error;if(!data?.id)throw new Error('No liability record was deleted.');
+   await loadRows();toast('Liability deleted');
+  }catch(error){appAlert('Liability could not be deleted: '+(error?.message||String(error)))}
+ }
+
+ function mount(){
+  if(!$('app')||$('page-liabilities'))return;
+  const navTemplate=document.querySelector('[data-page="payables"]');
+  const assetsPage=$('page-fixed-assets');
+  const content=assetsPage?.parentElement||document.querySelector('.content')||$('app');
+  const section=document.createElement('section');section.className='page hidden';section.id='page-liabilities';
+  section.innerHTML=
+  '<div id="gcLiabilitiesWorkspace">'+
+   '<style>'+
+   '#gcLiabilitiesWorkspace{color:var(--text,#15283c);min-width:0}'+
+   '#gcLiabilitiesWorkspace .gc-liab-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:12px 0 16px}'+
+   '#gcLiabilitiesWorkspace .gc-liab-kpi{min-width:0;border:1px solid var(--line,#d9e4ef);border-radius:12px;padding:13px;background:var(--panel,#fff)}'+
+   '#gcLiabilitiesWorkspace .gc-liab-kpi span{display:block;font-size:10px;font-weight:800;letter-spacing:.04em;line-height:1.35;color:var(--muted,#64748b)}'+
+   '#gcLiabilitiesWorkspace .gc-liab-kpi strong{display:block;margin-top:7px;font-size:clamp(17px,2vw,23px);line-height:1.2;overflow-wrap:anywhere;color:var(--text,#12243a)}'+
+   '#gcLiabilitiesWorkspace .gc-liab-kpi small{display:block;margin-top:5px;font-size:11px;color:var(--muted,#64748b)}'+
+   '#gcLiabilitiesWorkspace .gc-liab-composition{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:12px 0 16px}'+
+   '#gcLiabilitiesWorkspace .gc-liab-component{min-width:0;border:1px solid var(--line,#d9e4ef);border-radius:11px;padding:12px;background:var(--panel,#fff)}'+
+   '#gcLiabilitiesWorkspace .gc-liab-component span{display:block;font-size:10px;font-weight:800;color:var(--muted,#64748b)}'+
+   '#gcLiabilitiesWorkspace .gc-liab-component b{display:block;margin-top:6px;font-size:18px;overflow-wrap:anywhere}'+
+   '#gcLiabilitiesWorkspace .gc-liab-component button{margin-top:8px;min-height:32px}'+
+   '#gcLiabilitiesWorkspace .gc-liab-formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}'+
+   '#gcLiabilitiesWorkspace .gc-liab-formgrid>div{min-width:0}'+
+   '#gcLiabilitiesWorkspace .gc-liab-formgrid .span-2{grid-column:1/-1}'+
+   '#gcLiabilitiesWorkspace label{display:block;margin-bottom:5px;font-size:12px;font-weight:750}'+
+   '#gcLiabilitiesWorkspace input,#gcLiabilitiesWorkspace select,#gcLiabilitiesWorkspace textarea{width:100%;min-width:0;box-sizing:border-box}'+
+   '#gcLiabilitiesWorkspace .gc-liab-hint{margin:7px 0 12px;color:var(--muted,#64748b);font-size:12px;line-height:1.5}'+
+   '#gcLiabilitiesWorkspace .gc-liab-actions,#gcLiabilitiesWorkspace .gc-liab-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}'+
+   '#gcLiabilitiesWorkspace .gc-liab-actions{margin-top:12px}'+
+   '#gcLiabilitiesWorkspace .gc-liab-toolbar{margin:10px 0}'+
+   '#gcLiabilitiesWorkspace .gc-liab-toolbar>input{flex:1 1 220px}'+
+   '#gcLiabilitiesWorkspace .gc-liab-toolbar>select{flex:0 1 190px}'+
+   '#gcLiabilitiesWorkspace .gc-liab-card{border:1px solid var(--line,#d9e4ef);border-radius:13px;padding:14px;margin:10px 0;background:var(--panel,#fff);min-width:0}'+
+   '#gcLiabilitiesWorkspace .gc-liab-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;min-width:0}'+
+   '#gcLiabilitiesWorkspace .gc-liab-title-wrap{min-width:0}'+
+   '#gcLiabilitiesWorkspace .gc-liab-title-wrap h3{margin:0 0 4px;font-size:16px;overflow-wrap:anywhere}'+
+   '#gcLiabilitiesWorkspace .gc-liab-title-wrap p{margin:0;color:var(--muted,#64748b);font-size:12px;overflow-wrap:anywhere}'+
+   '#gcLiabilitiesWorkspace .gc-liab-type{display:inline-block;margin-top:8px;padding:4px 7px;border-radius:6px;background:#eef2f7;color:#334155;font-size:10px;font-weight:800}'+
+   '#gcLiabilitiesWorkspace .gc-liab-balance{text-align:right;flex:0 0 auto}'+
+   '#gcLiabilitiesWorkspace .gc-liab-balance span{display:block;color:var(--muted,#64748b);font-size:10px;font-weight:800}'+
+   '#gcLiabilitiesWorkspace .gc-liab-balance strong{display:block;margin-top:3px;font-size:19px;overflow-wrap:anywhere}'+
+   '#gcLiabilitiesWorkspace .gc-liab-status{display:inline-block;margin-top:5px;font-size:10px;font-style:normal;font-weight:850;color:#475569}'+
+   '#gcLiabilitiesWorkspace .gc-liab-status.overdue{color:#b42318}'+
+   '#gcLiabilitiesWorkspace .gc-liab-status.settled{color:#147d43}'+
+   '#gcLiabilitiesWorkspace .gc-liab-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}'+
+   '#gcLiabilitiesWorkspace .gc-liab-metrics>div{min-width:0;padding:9px;border-radius:8px;background:var(--surface,#f3f6fa)}'+
+   '#gcLiabilitiesWorkspace .gc-liab-metrics span{display:block;font-size:9px;font-weight:800;color:var(--muted,#64748b)}'+
+   '#gcLiabilitiesWorkspace .gc-liab-metrics b{display:block;margin-top:4px;font-size:12px;overflow-wrap:anywhere}'+
+   '#gcLiabilitiesWorkspace .gc-liab-meta,#gcLiabilitiesWorkspace .gc-liab-note{margin:8px 0 0;color:var(--muted,#64748b);font-size:11px;line-height:1.5;overflow-wrap:anywhere}'+
+   '#gcLiabilitiesWorkspace .gc-liab-history{margin-top:12px;border-top:1px solid var(--line,#d9e4ef);padding-top:10px}'+
+   '#gcLiabilitiesWorkspace .gc-liab-history summary{cursor:pointer;font-weight:750;font-size:12px}'+
+   '#gcLiabilitiesWorkspace .gc-liab-history-wrap{max-width:100%;overflow-x:auto;margin-top:8px}'+
+   '#gcLiabilitiesWorkspace .gc-liab-history table{width:100%;border-collapse:collapse;font-size:11px;min-width:480px}'+
+   '#gcLiabilitiesWorkspace .gc-liab-history th,#gcLiabilitiesWorkspace .gc-liab-history td{padding:7px;border-bottom:1px solid var(--line,#d9e4ef);text-align:left;vertical-align:top}'+
+   '#gcLiabilitiesWorkspace .gc-liab-empty{border:1px dashed var(--line,#bac8d8);border-radius:10px;padding:16px;color:var(--muted,#64748b);font-size:13px}'+
+   '#gcLiabilitiesWorkspace .gc-liab-caution{border-left:3px solid #d97706;padding:10px 12px;background:#fff8eb;color:#75400c;border-radius:7px;font-size:12px;line-height:1.5;margin:10px 0}'+
+   '#gcLiabilitiesWorkspace .gc-liab-dialog{width:min(560px,calc(100% - 24px));max-width:560px;border:1px solid var(--line,#cbd5e1);border-radius:14px;padding:0;color:#172b42;box-shadow:0 20px 65px #0004}'+
+   '#gcLiabilitiesWorkspace .gc-liab-dialog::backdrop{background:#0f172a88}'+
+   '#gcLiabilitiesWorkspace .gc-liab-dialog-body{padding:17px}'+
+   '#gcLiabilitiesWorkspace .gc-liab-dialog h3{margin:0 0 5px}'+
+   '@media(max-width:900px){#gcLiabilitiesWorkspace .gc-liab-summary{grid-template-columns:repeat(3,minmax(0,1fr))}}'+
+   '@media(max-width:620px){#gcLiabilitiesWorkspace .gc-liab-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#gcLiabilitiesWorkspace .gc-liab-composition{grid-template-columns:repeat(2,minmax(0,1fr))}#gcLiabilitiesWorkspace .gc-liab-formgrid{grid-template-columns:minmax(0,1fr)}#gcLiabilitiesWorkspace .gc-liab-formgrid .span-2{grid-column:auto}#gcLiabilitiesWorkspace .gc-liab-card-head{gap:8px}#gcLiabilitiesWorkspace .gc-liab-balance strong{font-size:16px}#gcLiabilitiesWorkspace .gc-liab-actions button{flex:1 1 130px;min-width:0}#gcLiabilitiesWorkspace .gc-liab-kpi{padding:10px}}'+
+   '</style>'+
+   '<div class="head"><h2>LIABILITIES</h2><p>All outstanding obligations owed by the company, including existing supplier and payroll balances.</p></div>'+
+   '<div id="gcLiabilityLoadState" class="gc-liab-hint">Liability records have not loaded yet.</div>'+
+   '<div class="gc-liab-summary">'+
+    '<div class="gc-liab-kpi"><span>TOTAL COMPANY LIABILITIES</span><strong id="gcLiabilityTotal">—</strong><small>Trade payables, payroll and other obligations</small></div>'+
+    '<div class="gc-liab-kpi"><span>CURRENT · DUE WITHIN 12 MONTHS</span><strong id="gcLiabilityCurrent">—</strong><small>Includes overdue current amounts</small></div>'+
+    '<div class="gc-liab-kpi"><span>LONG-TERM · OVER 12 MONTHS</span><strong id="gcLiabilityLongTerm">—</strong><small>Classified from recorded due dates</small></div>'+
+    '<div class="gc-liab-kpi"><span>OVERDUE</span><strong id="gcLiabilityOverdue">—</strong><small>Past-due balances with known due dates</small></div>'+
+    '<div class="gc-liab-kpi"><span>DUE IN NEXT 30 DAYS</span><strong id="gcLiabilityDue30">—</strong><small>Upcoming supplier and other payments</small></div>'+
+   '</div>'+
+   '<div class="panel"><h3>COMPANY LIABILITY BREAKDOWN</h3><p class="gc-liab-hint">Existing supplier invoices and payroll remain in their own registers. They are included here in the company total without creating duplicate records.</p>'+
+    '<div class="gc-liab-composition">'+
+     '<div class="gc-liab-component"><span>TRADE PAYABLES + SUPPLIER OPENING BALANCES</span><b id="gcLiabilityTrade">—</b><button type="button" class="soft small" data-gc-liability-go="payables">Open Trade Payables</button></div>'+
+     '<div class="gc-liab-component"><span>APPROVED PAYROLL OBLIGATIONS</span><b id="gcLiabilityPayroll">—</b><button type="button" class="soft small" data-gc-liability-go="payroll">Open Payroll</button></div>'+
+     '<div class="gc-liab-component"><span>OTHER REGISTERED LIABILITIES</span><b id="gcLiabilityOther">—</b><small class="gc-liab-hint">This page records these obligations.</small></div>'+
+    '</div></div>'+
+   '<div class="panel" style="margin-top:14px"><h3 id="gcLiabilityFormTitle">RECORD A LIABILITY</h3>'+
+    '<p class="gc-liab-hint">Use this register for loans, taxes, lease obligations, utilities, insurance, accrued expenses, customer deposits and other debts. Do not re-enter supplier invoices or approved payroll already recorded in their sections.</p>'+
+    '<div class="gc-liab-caution">Loan principal and other obligations are tracked as liabilities, not as additional supplier expenses. Recording a repayment also creates one linked expense transaction for company negatives and cash/bank reconciliation. Interest is accrued only when an annual rate and interest period are entered.</div>'+
+    '<form id="gcLiabilityForm"><input type="hidden" id="gcLiabilityRecordId"/><div class="gc-liab-formgrid">'+
+     '<div><label for="gcLiabilityTitle">Liability name *</label><input id="gcLiabilityTitle" maxlength="180" required placeholder="e.g. Business expansion loan"/></div>'+
+     '<div><label for="gcLiabilityCreditor">Creditor / lender / authority *</label><input id="gcLiabilityCreditor" maxlength="180" required placeholder="Bank, authority or person owed"/></div>'+
+     '<div><label for="gcLiabilityCategory">Category *</label><select id="gcLiabilityCategory" required><option>Loans &amp; borrowings</option><option>Tax</option><option>Rent / lease</option><option>Utilities</option><option>Insurance</option><option>Accrued expenses</option><option>Customer deposits</option><option>Legal obligations</option><option>Other</option></select></div>'+
+     '<div><label for="gcLiabilityArea">Business area</label><select id="gcLiabilityArea"><option>Administration</option><option>School</option><option>Rentals</option><option>Shops</option><option>Other</option></select></div>'+
+     '<div><label for="gcLiabilityRecognition">Recognition date *</label><input id="gcLiabilityRecognition" type="date" required/></div>'+
+     '<div><label for="gcLiabilityDue">Due date</label><input id="gcLiabilityDue" type="date"/><small class="gc-liab-hint">Used to classify current versus long-term and to show overdue balances.</small></div>'+
+     '<div><label for="gcLiabilityAmount">Original amount (ZMW) *</label><input id="gcLiabilityAmount" type="number" min="0.01" step="0.01" required placeholder="0.00"/></div>'+
+     '<div><label for="gcLiabilityInterest">Annual interest rate (%)</label><input id="gcLiabilityInterest" type="number" min="0" max="100" step="0.0001" value="0"/></div>'+
+     '<div><label for="gcLiabilityInterestStart">Interest start date</label><input id="gcLiabilityInterestStart" type="date"/></div>'+
+     '<div><label for="gcLiabilityInterestDays">Interest duration (days)</label><input id="gcLiabilityInterestDays" type="number" min="0" max="3650" step="1" value="0"/></div>'+
+     '<div><label for="gcLiabilityInterestMethod">Interest method</label><select id="gcLiabilityInterestMethod"><option value="simple">Simple interest</option><option value="compound">Compound interest</option></select></div>'+
+     '<div><label for="gcLiabilityReference">Reference / account number</label><input id="gcLiabilityReference" maxlength="180"/></div>'+
+     '<div class="span-2"><label for="gcLiabilityTerms">Repayment terms / instalment arrangement</label><textarea id="gcLiabilityTerms" rows="2" maxlength="1000" placeholder="Frequency, agreed instalment or settlement conditions"/></div>'+
+     '<div class="span-2"><label for="gcLiabilityCollateral">Collateral / security</label><input id="gcLiabilityCollateral" maxlength="500" placeholder="Optional"/></div>'+
+     '<div class="span-2"><label for="gcLiabilityNotes">Notes</label><textarea id="gcLiabilityNotes" rows="2" maxlength="2000"/></div>'+
+    '</div><div class="gc-liab-actions"><button type="submit" id="gcLiabilitySubmit" class="primary">Save liability</button><button type="button" id="gcLiabilityCancelEdit" class="soft" hidden>Cancel edit</button></div></form>'+
+   '</div>'+
+   '<div class="panel" style="margin-top:14px"><div class="row" style="align-items:center;justify-content:space-between;gap:10px"><div><h3>OTHER LIABILITIES REGISTER</h3><p class="gc-liab-hint">Outstanding amount includes any agreed accrued interest less recorded repayments.</p></div><button type="button" class="soft" id="gcLiabilityExport">Export CSV</button></div>'+
+    '<div class="gc-liab-toolbar"><input id="gcLiabilitySearch" type="search" placeholder="Search title, creditor, reference…"/><select id="gcLiabilityFilterCategory"><option value="">All categories</option><option>Loans &amp; borrowings</option><option>Tax</option><option>Rent / lease</option><option>Utilities</option><option>Insurance</option><option>Accrued expenses</option><option>Customer deposits</option><option>Legal obligations</option><option>Other</option></select><select id="gcLiabilityFilterStatus"><option value="">All liabilities</option><option value="OPEN">Outstanding</option><option value="OVERDUE">Overdue</option><option value="Current">Current</option><option value="Long-term">Long-term</option><option value="SETTLED">Settled</option></select></div>'+
+    '<div id="gcLiabilityCards"><div class="gc-liab-empty">Loading liability records…</div></div>'+
+   '</div>'+
+   '<dialog class="gc-liab-dialog" id="gcLiabilityPaymentDialog"><div class="gc-liab-dialog-body"><div class="row" style="justify-content:space-between;align-items:center"><h3>RECORD LIABILITY PAYMENT</h3><button type="button" class="soft small" id="gcLiabilityDialogClose">Close</button></div><p id="gcLiabilityPaymentTitle" class="gc-liab-hint"></p><p id="gcLiabilityPaymentOutstanding" class="gc-liab-hint"></p><form id="gcLiabilityPaymentForm"><input type="hidden" id="gcLiabilityPaymentId"/><div class="gc-liab-formgrid"><div><label for="gcLiabilityPaymentDate">Payment date *</label><input id="gcLiabilityPaymentDate" type="date" required/></div><div><label for="gcLiabilityPaymentAmount">Amount paid (ZMW) *</label><input id="gcLiabilityPaymentAmount" type="number" min="0.01" step="0.01" required/></div><div><label for="gcLiabilityPaymentMethod">Payment method *</label><select id="gcLiabilityPaymentMethod"><option>Bank</option><option>Cash</option><option>Airtel Money</option><option>MTN MoMo</option><option>Other</option></select></div><div><label for="gcLiabilityPaymentReference">Payment reference</label><input id="gcLiabilityPaymentReference" maxlength="180"/></div><div class="span-2"><label for="gcLiabilityPaymentNotes">Notes</label><textarea id="gcLiabilityPaymentNotes" rows="2" maxlength="1000"/></div></div><div class="gc-liab-actions"><button type="submit" class="primary" id="gcLiabilityPaymentSubmit">Save payment</button></div></form></div></dialog>'+
+  '</div>';
+  if(assetsPage?.parentElement===content)content.insertBefore(section,assetsPage);else content.appendChild(section);
+  if(navTemplate&&!document.querySelector('[data-page="liabilities"]')){
+   const nav=navTemplate.cloneNode(true);nav.dataset.page='liabilities';nav.textContent='Liabilities';nav.removeAttribute('id');nav.classList.remove('active','hidden');nav.classList.add('gc-liability-nav');nav.setAttribute('aria-label','Liabilities');nav.onclick=()=>window.page?.('liabilities');
+   navTemplate.parentElement.insertBefore(nav,navTemplate.nextSibling);
+  }
+  $('gcLiabilityForm').addEventListener('submit',saveLiability);
+  $('gcLiabilityCancelEdit').addEventListener('click',clearForm);
+  $('gcLiabilitySearch').addEventListener('input',render);
+  $('gcLiabilityFilterCategory').addEventListener('change',render);
+  $('gcLiabilityFilterStatus').addEventListener('change',render);
+  $('gcLiabilityExport').addEventListener('click',downloadCsv);
+  $('gcLiabilityPaymentForm').addEventListener('submit',recordPayment);
+  $('gcLiabilityDialogClose').addEventListener('click',()=>$('gcLiabilityPaymentDialog').close());
+  $('gcLiabilityCards').addEventListener('click',event=>{
+   const button=event.target.closest('[data-gc-liability-action]');if(!button)return;
+   const id=button.dataset.id,record=liabilityRows().find(r=>String(r.id)===String(id));
+   if(button.dataset.gcLiabilityAction==='pay')openPaymentDialog(id);
+   if(button.dataset.gcLiabilityAction==='edit'&&record)fillForm(record);
+   if(button.dataset.gcLiabilityAction==='delete')deleteLiability(id);
+  });
+  section.addEventListener('click',event=>{
+   const button=event.target.closest('[data-gc-liability-go]');if(button)window.page?.(button.dataset.gcLiabilityGo);
+  });
+  fillForm(null);
+  if(typeof userRole!=='undefined'&&userRole==='administrator')loadRows();
+  render();
+ }
+
+ const previousAllowed=window.allowedPages;
+ if(typeof previousAllowed==='function'&&!previousAllowed.__gcLiabilitiesWrapped){
+  const wrapped=function(){
+   const allowed=previousAllowed.apply(this,arguments);
+   if(userRole==='administrator'&&allowed?.add)allowed.add('liabilities');
+   return allowed;
+  };
+  wrapped.__gcLiabilitiesWrapped=true;window.allowedPages=wrapped;
+ }
+ const previousPage=window.page;
+ if(typeof previousPage==='function'&&!previousPage.__gcLiabilitiesWrapped){
+  const wrapped=async function(pageName){
+   const result=await previousPage.apply(this,arguments);
+   if(pageName==='liabilities'){
+    if($('pageTitle'))$('pageTitle').textContent='LIABILITIES';
+    render();
+    if(!window.gcLiabilitiesLoaded)await loadRows();
+   }
+   return result;
+  };
+  wrapped.__gcLiabilitiesWrapped=true;window.page=wrapped;
+ }
+ const previousLoad=window.loadRecords;
+ if(typeof previousLoad==='function'&&!previousLoad.__gcLiabilitiesWrapped){
+  const wrapped=async function(){
+   const result=await previousLoad.apply(this,arguments);
+   if(typeof userRole!=='undefined'&&userRole==='administrator')await loadRows();
+   else{window.gcLiabilityRows=[];window.gcLiabilityPaymentRows=[];window.gcLiabilitiesLoaded=false}
+   return result;
+  };
+  wrapped.__gcLiabilitiesWrapped=true;window.loadRecords=wrapped;
+ }
+
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
+})();
+</script>
+</body>
 </html>
