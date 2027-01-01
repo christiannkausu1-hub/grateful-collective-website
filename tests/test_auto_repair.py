@@ -728,3 +728,73 @@ class LoginPasswordToggleRepairTests(unittest.TestCase):
         self.assertEqual(run(self.root)["fixed_count"], 0)
 
 
+
+
+
+class LoginCredentialLabelRepairTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name).resolve()
+        self.page = self.root / "index.html"
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def fixture(self):
+        return (
+            '<form id="authForm">'
+            '<label>Email address</label><input id="email" type="email"/>'
+            '<label>Password</label><input id="password" type="password"/>'
+            '</form>'
+        )
+
+    def test_repairs_exact_email_and_password_label_associations(self):
+        from scripts.auto_repair import repair_login_form_label_associations
+
+        self.page.write_text(self.fixture(), encoding="utf-8")
+        fixes = repair_login_form_label_associations(self.page, self.root)
+        updated = self.page.read_text(encoding="utf-8")
+
+        self.assertEqual(len(fixes), 2)
+        self.assertIn('<label for="email">Email address</label>', updated)
+        self.assertIn('<label for="password">Password</label>', updated)
+        self.assertEqual(repair_login_form_label_associations(self.page, self.root), [])
+
+    def test_dry_run_does_not_write(self):
+        from scripts.auto_repair import repair_login_form_label_associations
+
+        original = self.fixture()
+        self.page.write_text(original, encoding="utf-8")
+        fixes = repair_login_form_label_associations(self.page, self.root, dry_run=True)
+
+        self.assertEqual(len(fixes), 2)
+        self.assertEqual(self.page.read_text(encoding="utf-8"), original)
+
+    def test_skips_missing_or_ambiguous_login_form(self):
+        from scripts.auto_repair import repair_login_form_label_associations
+
+        for source in (
+            '<form id="other"><label>Email address</label><input id="email"/></form>',
+            '<form id="authForm"><label>Email address</label><input id="email"/></form>'
+            '<form id="authForm"><label>Password</label><input id="password"/></form>',
+            '<form id="authForm"><label>Email address</label><input id="email"/>'
+            '<label>Email address</label><input id="email"/></form>',
+        ):
+            with self.subTest(source=source):
+                self.page.write_text(source, encoding="utf-8")
+                self.assertEqual(repair_login_form_label_associations(self.page, self.root), [])
+                self.assertEqual(self.page.read_text(encoding="utf-8"), source)
+
+    def test_integrates_with_root_repair_run_and_is_idempotent(self):
+        from scripts.auto_repair import run
+
+        self.page.write_text(self.fixture(), encoding="utf-8")
+        preview = run(self.root, dry_run=True)
+        applied = run(self.root)
+
+        self.assertEqual(preview["fixed_count"], 2)
+        self.assertEqual(preview["fixes"], applied["fixes"])
+        self.assertEqual(applied["fixed_count"], 2)
+        self.assertEqual(run(self.root)["fixed_count"], 0)
+
+
