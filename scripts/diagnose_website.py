@@ -127,6 +127,79 @@ def diagnose(reports_dir: Path, repair_report: Path | None = None) -> dict:
                 excerpt = content[max(0, match.start() - 180):match.start() + 420].strip()
                 add("high", category, filename + ": " + excerpt, cause, recommendation)
 
+    browser_report = read_json(reports_dir / "browser-diagnostics.json")
+    if isinstance(browser_report, dict):
+        if browser_report.get("status") == "failed":
+            failure = browser_report.get("failure") or {}
+            add("high", "browser-smoke-failure",
+                str(failure.get("message") or "Unauthenticated browser smoke test failed."),
+                "The browser could not complete its public-page structural, responsive, or keyboard verification.",
+                "Review the attached browser-failure screenshot and structured event report; reproduce the failure locally before changing application code.")
+        for item in browser_report.get("pageErrors", []):
+            if isinstance(item, dict):
+                message = str(item.get("message") or item)
+                stack = str(item.get("stack") or "")
+                add("high", "javascript-runtime-error",
+                    message + (("\n" + stack[:700]) if stack else ""),
+                    "A page-level JavaScript exception interrupted execution in the browser.",
+                    "Use the stack trace to identify the owning script and lifecycle; add a narrow regression test and rerun the full browser suite.")
+        for item in browser_report.get("consoleErrors", []):
+            if isinstance(item, dict):
+                message = str(item.get("message") or item)
+                location = item.get("location") or {}
+                source = str(location.get("url") or "")
+                if re.search(r"TypeError|ReferenceError|SyntaxError|Cannot read propert|is not defined", message, re.I):
+                    add("high", "javascript-console-exception",
+                        message + ((" at " + source) if source else ""),
+                        "The browser console reports a code-level error that may not have produced a caught page exception.",
+                        "Inspect the recorded script location and call path, then create a focused browser regression test before applying a source change.")
+                else:
+                    add("low", "browser-console-warning",
+                        message[:900] + ((" at " + source) if source else ""),
+                        "The browser emitted a console error that may come from an optional or external resource.",
+                        "Check whether the failing resource is required for the page workflow; do not modify the app solely to silence optional third-party messages.")
+        for item in browser_report.get("failedRequests", []):
+            if isinstance(item, dict):
+                if item.get("sameOrigin"):
+                    severity, category = "high", "same-origin-request-failure"
+                else:
+                    severity, category = "medium", "external-request-failure"
+                add(severity, category,
+                    str(item.get("method") or "GET") + " " + str(item.get("url") or "") + " (" + str(item.get("failure") or "failed") + ")",
+                    "A browser request failed before receiving a successful response.",
+                    "Check the exact endpoint, resource type, browser failure reason, and provider availability; avoid changing credentials or business data in an automated repair.")
+        for item in browser_report.get("httpErrors", []):
+            if isinstance(item, dict):
+                status = int(item.get("status") or 0)
+                category = "same-origin-http-error" if item.get("sameOrigin") else "external-http-error"
+                severity = "high" if item.get("sameOrigin") and status >= 500 else "medium"
+                add(severity, category,
+                    str(status) + " " + str(item.get("url") or ""),
+                    "The browser received an HTTP error for a page or resource.",
+                    "Check the response status and the deployed resource owner; do not automatically retry or alter authenticated data writes.")
+        for item in browser_report.get("visualWarnings", []):
+            if not isinstance(item, dict):
+                continue
+            category = str(item.get("category") or "visual-layout-warning")
+            count = int(item.get("count") or 0)
+            width = item.get("viewport", "unknown")
+            samples = item.get("samples") or []
+            if category == "small-touch-targets":
+                add("low", "small-mobile-touch-targets",
+                    f"{count} visible controls below 32px at {width}px viewport: {samples[:5]}",
+                    "Some visible buttons or controls may be harder to tap accurately on mobile.",
+                    "Review the affected controls in the screenshot and use consistent mobile hit areas; do not resize every icon without checking its surrounding layout.")
+            elif category == "very-small-text":
+                add("medium", "very-small-mobile-text",
+                    f"{count} visible text elements below 10px at {width}px viewport: {samples[:5]}",
+                    "Some text may be too small to read comfortably on a phone.",
+                    "Inspect the sample elements and increase only genuinely important labels or helper text while preserving compact decorative metadata.")
+            elif category == "cards-outside-viewport":
+                add("high", "cards-outside-viewport",
+                    f"{count} card elements extend past the {width}px viewport: {samples[:5]}",
+                    "A card or mini-card may be clipped or positioned beyond the visible screen.",
+                    "Inspect the failing viewport screenshot and repair the specific grid/container sizing rather than applying a global scale or width override.")
+
     for filename in ("local-performance.json", "live-performance.json", "rollback-performance.json"):
         perf = read_json(reports_dir / filename)
         if not isinstance(perf, dict):

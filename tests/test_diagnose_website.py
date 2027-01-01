@@ -101,5 +101,65 @@ class WebsiteDiagnosticsTests(unittest.TestCase):
 
 
 
+
+    def test_classifies_structured_browser_runtime_and_network_failures(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "browser-diagnostics.json").write_text(
+                json.dumps({
+                    "status": "failed",
+                    "failure": {"message": "Browser smoke test failed"},
+                    "pageErrors": [
+                        {"message": "Cannot read properties of null", "stack": "at saveRecord (index.html:20)"}
+                    ],
+                    "consoleErrors": [
+                        {"message": "TypeError: item is undefined", "location": {"url": "https://site.test/index.html"}}
+                    ],
+                    "failedRequests": [
+                        {"sameOrigin": True, "method": "GET", "url": "https://site.test/app.js", "failure": "net::ERR_ABORTED"}
+                    ],
+                    "httpErrors": [
+                        {"sameOrigin": False, "status": 503, "url": "https://api.example.test/rest/v1/data"}
+                    ],
+                    "visualWarnings": [
+                        {"category": "cards-outside-viewport", "viewport": 390, "count": 1, "samples": [{"className": "mini-card"}]},
+                        {"category": "very-small-text", "viewport": 390, "count": 2, "samples": [{"fontSize": 9}]},
+                        {"category": "small-touch-targets", "viewport": 390, "count": 1, "samples": [{"width": 24, "height": 24}]}
+                    ]
+                }),
+                encoding="utf-8",
+            )
+
+            report = diagnose(root)
+            categories = {item["category"] for item in report["findings"]}
+
+            self.assertEqual(report["status"], "findings")
+            self.assertIn("browser-smoke-failure", categories)
+            self.assertIn("javascript-runtime-error", categories)
+            self.assertIn("javascript-console-exception", categories)
+            self.assertIn("same-origin-request-failure", categories)
+            self.assertIn("external-http-error", categories)
+            self.assertIn("cards-outside-viewport", categories)
+            self.assertIn("very-small-mobile-text", categories)
+            self.assertIn("small-mobile-touch-targets", categories)
+
+    def test_structured_browser_diagnostics_do_not_expose_query_strings(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "browser-diagnostics.json").write_text(
+                json.dumps({
+                    "status": "passed",
+                    "failedRequests": [
+                        {"sameOrigin": True, "method": "GET", "url": "https://site.test/app.js", "failure": "timeout"}
+                    ]
+                }),
+                encoding="utf-8",
+            )
+
+            report = diagnose(root)
+            evidence = " ".join(item["evidence"] for item in report["findings"])
+            self.assertNotIn("access_token", evidence)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 
 const baseUrl = process.env.GC_BASE_URL || "http://127.0.0.1:4173/";
 const browser = await chromium.launch({ headless: true });
@@ -8,19 +10,72 @@ const origin = new URL(baseUrl).origin;
 const pageErrors = [];
 const consoleErrors = [];
 const localFailures = [];
+const httpErrors = [];
+const visualWarnings = [];
+let activeViewport = { width: 0, height: 0 };
 
-page.on("pageerror", error => pageErrors.push(error.message));
+function safeUrl(raw) {
+  try {
+    const url = new URL(raw);
+    return url.origin + url.pathname;
+  } catch {
+    return "(unparseable URL)";
+  }
+}
+
+async function writeBrowserEvidence(status, error = null) {
+  const directory = process.env.GC_DIAGNOSTIC_DIR;
+  if (!directory) return;
+  await mkdir(directory, { recursive: true });
+  const report = {
+    status,
+    page: safeUrl(page.url()),
+    title: await page.title().catch(() => ""),
+    viewport: activeViewport,
+    pageErrors,
+    consoleErrors,
+    failedRequests: localFailures,
+    httpErrors,
+    visualWarnings,
+    failure: error ? { name: error.name || "Error", message: String(error.message || error) } : null,
+    authenticatedTesting: false
+  };
+  await writeFile(join(directory, "browser-diagnostics.json"), JSON.stringify(report, null, 2) + "\n", "utf8");
+  if (status === "failed" && !page.isClosed()) {
+    await page.screenshot({
+      path: join(directory, "browser-failure.png"),
+      fullPage: true,
+      animations: "disabled"
+    }).catch(() => {});
+  }
+}
+
+page.on("pageerror", error => pageErrors.push({ message: error.message, stack: error.stack || "" }));
 page.on("console", message => {
-  if (message.type() === "error") consoleErrors.push(message.text());
-});
-page.on("requestfailed", request => {
-  if (new URL(request.url()).origin === origin) {
-    localFailures.push(request.url() + ": " + (request.failure()?.errorText || "request failed"));
+  if (message.type() === "error") {
+    consoleErrors.push({ message: message.text(), location: message.location() });
   }
 });
+page.on("requestfailed", request => {
+  const item = {
+    url: safeUrl(request.url()),
+    method: request.method(),
+    resourceType: request.resourceType(),
+    failure: request.failure()?.errorText || "request failed",
+    sameOrigin: new URL(request.url()).origin === origin
+  };
+  if (item.sameOrigin) localFailures.push(item);
+});
 page.on("response", response => {
-  if (new URL(response.url()).origin === origin && response.status() >= 400) {
-    localFailures.push(response.status() + " " + response.url());
+  if (response.status() >= 400) {
+    const item = {
+      status: response.status(),
+      url: safeUrl(response.url()),
+      resourceType: response.request().resourceType(),
+      sameOrigin: new URL(response.url()).origin === origin
+    };
+    httpErrors.push(item);
+    if (item.sameOrigin) localFailures.push(item);
   }
 });
 
@@ -84,21 +139,77 @@ try {
 
   const responsiveChecks = [];
   for (const width of [320, 360, 375, 390, 430, 768, 1024, 1280, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
+    activeViewport = { width, height: 900 };
+    await page.setViewportSize(activeViewport);
     await page.waitForTimeout(80);
-    const result = await page.evaluate(() => ({
-      viewport: window.innerWidth,
-      document: document.documentElement.scrollWidth,
-      body: document.body.scrollWidth
-    }));
+    const result = await page.evaluate(() => {
+      const visible = element => {
+        const style = getComputedStyle(element);
+        const rect = element.getBoundingClientRect();
+        return style.visibility !== "hidden" && style.display !== "none" &&
+          rect.width > 0 && rect.height > 0;
+      };
+      const controls = [...document.querySelectorAll("button, input:not([type=hidden]), select, textarea, [role=button]")].filter(visible);
+      const touchTargets = controls.map(element => {
+        const rect = element.getBoundingClientRect();
+        return {
+          tag: element.tagName.toLowerCase(),
+          id: element.id || "",
+          label: (element.getAttribute("aria-label") || element.textContent || element.getAttribute("placeholder") || "").trim().slice(0, 70),
+          width: Math.round(rect.width),
+          height: Math.round(rect.height)
+        };
+      }).filter(item => item.width < 32 || item.height < 32).slice(0, 20);
+      const smallText = [...document.querySelectorAll("h1,h2,h3,p,label,button,a,small,span")]
+        .filter(element => visible(element) && (element.textContent || "").trim().length >= 4)
+        .map(element => {
+          const rect = element.getBoundingClientRect();
+          return {
+            tag: element.tagName.toLowerCase(),
+            text: (element.textContent || "").trim().replace(/\\s+/g, " ").slice(0, 60),
+            fontSize: Math.round(parseFloat(getComputedStyle(element).fontSize) * 10) / 10,
+            width: Math.round(rect.width)
+          };
+        }).filter(item => item.fontSize < 10).slice(0, 20);
+      const cardsOutside = [...document.querySelectorAll(
+        ".gc-liab-kpi,.gc-liab-component,.mini-card,.stat-card,.summary-card,.dashboard-card,[class*=mini-card],[class*=stat-card]"
+      )].filter(visible).map(element => {
+        const rect = element.getBoundingClientRect();
+        return {
+          className: String(element.className || "").toString().slice(0, 100),
+          left: Math.round(rect.left),
+          right: Math.round(rect.right),
+          width: Math.round(rect.width)
+        };
+      }).filter(item => item.left < -1 || item.right > window.innerWidth + 1).slice(0, 20);
+      return {
+        viewport: window.innerWidth,
+        document: document.documentElement.scrollWidth,
+        body: document.body.scrollWidth,
+        visibleControls: controls.length,
+        touchTargetsBelow32px: touchTargets,
+        textBelow10px: smallText,
+        cardsOutsideViewport: cardsOutside
+      };
+    });
     responsiveChecks.push(result);
+    if (result.touchTargetsBelow32px.length) {
+      visualWarnings.push({ category: "small-touch-targets", viewport: width, count: result.touchTargetsBelow32px.length, samples: result.touchTargetsBelow32px });
+    }
+    if (result.textBelow10px.length) {
+      visualWarnings.push({ category: "very-small-text", viewport: width, count: result.textBelow10px.length, samples: result.textBelow10px });
+    }
+    if (result.cardsOutsideViewport.length) {
+      visualWarnings.push({ category: "cards-outside-viewport", viewport: width, count: result.cardsOutsideViewport.length, samples: result.cardsOutsideViewport });
+    }
     assert(
       result.document <= result.viewport + 2 && result.body <= result.viewport + 2,
       "Horizontal overflow at viewport " + width + "px: " + JSON.stringify(result)
     );
   }
 
-  await page.setViewportSize({ width: 390, height: 844 });
+  activeViewport = { width: 390, height: 844 };
+  await page.setViewportSize(activeViewport);
   await page.keyboard.press("Tab");
   const keyboard = await page.evaluate(() => ({
     focusedTag: document.activeElement?.tagName || "",
@@ -108,19 +219,26 @@ try {
   }));
   assert(keyboard.focusVisible, "Keyboard Tab did not move focus to an interactive element.");
 
-  assert.deepEqual(pageErrors, [], "Uncaught browser exceptions: " + pageErrors.join(" | "));
-  assert.deepEqual(localFailures, [], "Failed same-origin resources: " + localFailures.join(" | "));
+  assert.deepEqual(pageErrors, [], "Uncaught browser exceptions: " + pageErrors.map(item => item.message).join(" | "));
+  assert.deepEqual(localFailures, [], "Failed same-origin resources: " + JSON.stringify(localFailures));
 
-  console.log(JSON.stringify({
+  const report = {
     status: "passed",
     title: structure.title,
     structure,
     responsiveChecks,
+    visualWarnings,
     keyboard,
     consoleErrors,
     pageErrors,
-    localResourceFailures: localFailures
-  }, null, 2));
+    localResourceFailures: localFailures,
+    httpErrors
+  };
+  console.log(JSON.stringify(report, null, 2));
+  await writeBrowserEvidence("passed");
+} catch (error) {
+  await writeBrowserEvidence("failed", error);
+  throw error;
 } finally {
   await browser.close();
 }
