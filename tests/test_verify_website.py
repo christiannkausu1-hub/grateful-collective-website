@@ -5,6 +5,7 @@ from scripts.verify_website import (
     PageParser,
     find_unresolved_dom_references,
     find_missing_navigation_targets,
+    login_form_label_issues,
     liability_module_markup_issues,
     login_password_toggle_markup_issues,
     local_file_reference,
@@ -238,4 +239,38 @@ class NavigationTargetIntegrityTests(unittest.TestCase):
         parser.feed('<button data-page="dashboard"></button><button data-page="liabilities"></button>')
         parser.close()
         self.assertEqual(parser.page_targets, ["dashboard", "liabilities"])
+
+
+
+
+class LoginCredentialLabelVerificationTests(unittest.TestCase):
+    def parse(self, html):
+        parser = PageParser()
+        parser.feed(html)
+        parser.close()
+        return parser
+
+    def test_accepts_explicit_email_and_password_label_associations(self):
+        parser = self.parse(
+            '<form id="authForm">'
+            '<label for="email">Email address</label><input id="email" type="email"/>'
+            '<label for="password">Password</label><input id="password" type="password"/>'
+            '</form>'
+        )
+        self.assertEqual(login_form_label_issues(parser), [])
+
+    def test_detects_missing_login_label_associations_even_with_placeholders(self):
+        parser = self.parse(
+            '<form id="authForm">'
+            '<label>Email address</label><input id="email" type="email" placeholder="you@example.com"/>'
+            '<label>Password</label><input id="password" type="password" placeholder="Password"/>'
+            '</form>'
+        )
+        self.assertEqual(
+            login_form_label_issues(parser),
+            [
+                "Login form field is missing an associated label: email",
+                "Login form field is missing an associated label: password",
+            ],
+        )
 
