@@ -99,6 +99,10 @@ def diagnose(reports_dir: Path, repair_report: Path | None = None) -> dict:
                 add("low", "login-password-toggle-hit-area", line,
                     "The password visibility checkbox has a label hit area shorter than the mobile tap-height threshold.",
                     "Increase only the SHOW PASSWORD label's minimum height to 32px; preserve the checkbox size and login behavior.")
+            elif "Navigation target has no matching page section:" in line:
+                add("high", "navigation-target-missing", line,
+                    "A visible menu item points to a page that is neither present in the static HTML nor declared as a literal dynamically-created page section.",
+                    "Check the navigation data-page value against the owning page module; do not invent a destination or remove an item without confirming its intended workflow.")
             elif re.search(r"liabilit.*(?:navigation|icon|label)", line, re.I):
                 add("medium", "liability-navigation-integrity", line,
                     "The dynamically-created liabilities navigation item may have lost its section icon or accessible label.",
