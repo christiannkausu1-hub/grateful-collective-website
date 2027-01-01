@@ -5,6 +5,7 @@ from scripts.verify_website import (
     PageParser,
     find_unresolved_dom_references,
     liability_module_markup_issues,
+    login_password_toggle_markup_issues,
     local_file_reference,
     manifest_asset_references,
     service_worker_asset_references,
@@ -164,4 +165,41 @@ class LiabilityEmbeddedMarkupTests(unittest.TestCase):
         self.assertIn("Required liability form field is missing: gcLiabilityNotes", issues)
         self.assertIn("Required liability form field is missing: gcLiabilityPaymentNotes", issues)
 
+
+
+
+
+class LoginPasswordToggleMarkupTests(unittest.TestCase):
+    def test_accepts_32px_password_toggle_label(self):
+        html = (
+            '<form><label style="display:flex;min-height:32px">'
+            '<input id="showLoginPassword" type="checkbox"/> SHOW PASSWORD'
+            '</label></form>'
+        )
+        self.assertEqual(login_password_toggle_markup_issues(html), [])
+
+    def test_detects_password_toggle_label_below_32px(self):
+        html = (
+            '<form><label style="display:flex;min-height:19px">'
+            '<input id="showLoginPassword" type="checkbox"/> SHOW PASSWORD'
+            '</label></form>'
+        )
+        self.assertEqual(
+            login_password_toggle_markup_issues(html),
+            ["Login SHOW PASSWORD label tap area is below 32px."],
+        )
+
+    def test_detects_missing_or_duplicated_password_toggle_label(self):
+        self.assertEqual(
+            login_password_toggle_markup_issues('<form></form>'),
+            ["Login SHOW PASSWORD checkbox must appear in exactly one label."],
+        )
+        duplicated = (
+            '<label style="min-height:32px"><input id="showLoginPassword" type="checkbox"/></label>'
+            '<label style="min-height:32px"><input id="showLoginPassword" type="checkbox"/></label>'
+        )
+        self.assertEqual(
+            login_password_toggle_markup_issues(duplicated),
+            ["Login SHOW PASSWORD checkbox must appear in exactly one label."],
+        )
 
