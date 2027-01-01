@@ -70,6 +70,7 @@ class PageParser(HTMLParser):
         super().__init__(convert_charrefs=False)
         self.ids: set[str] = set()
         self.duplicates: set[str] = set()
+        self.page_targets: list[str] = []
         self.references: list[str] = []
         self.srcsets: list[str] = []
         self.script_sources: list[str] = []
@@ -92,6 +93,10 @@ class PageParser(HTMLParser):
             if ident in self.ids:
                 self.duplicates.add(ident)
             self.ids.add(ident)
+
+        page_target = (values.get("data-page") or "").strip()
+        if page_target:
+            self.page_targets.append(page_target)
 
         for key in ("src", "href", "poster"):
             value = values.get(key)
@@ -239,6 +244,27 @@ def login_password_toggle_markup_issues(html: str) -> list[str]:
 
 
 
+DYNAMIC_PAGE_ID_PATTERN = re.compile(
+    r"""(?:\.id\s*=\s*|\bid\s*:\s*)["']page-([^"']+)["']""",
+    re.IGNORECASE,
+)
+
+
+def find_missing_navigation_targets(html: str) -> list[str]:
+    """Find menu targets with no static page or literal dynamic page-section ID."""
+    parser = PageParser()
+    parser.feed(html)
+    parser.close()
+    available = {
+        ident[len("page-"):]
+        for ident in parser.ids
+        if ident.startswith("page-")
+    }
+    available.update(DYNAMIC_PAGE_ID_PATTERN.findall(html))
+    return sorted(set(parser.page_targets) - available)
+
+
+
 def inside(path: Path, root: Path) -> bool:
     try:
         path.resolve(strict=False).relative_to(root.resolve())
@@ -324,6 +350,9 @@ def main() -> int:
 
         for issue in liability_module_markup_issues(html):
             errors.append(issue)
+
+        for target in find_missing_navigation_targets(html):
+            errors.append(f"Navigation target has no matching page section: {target}")
 
         for ident in sorted(parser.duplicates):
             errors.append(f"Duplicate HTML id: {ident}")
