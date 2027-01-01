@@ -16831,9 +16831,19 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
    const payload=formPayload(),id=$('gcLiabilityRecordId').value;
    if(id){
     const payments=paymentRows().filter(p=>String(p.liability_id)===String(id));
-    const earliest=payments.map(p=>dateOf(p.payment_date)).filter(Boolean).sort()[0];
-    if(earliest&&payload.recognition_date>earliest)throw new Error('Recognition date cannot be moved later than an existing payment.');
-    if(payload.original_amount+0.005<payments.reduce((sum,p)=>sum+amount(p.amount),0))throw new Error('Original amount cannot be less than payments already recorded.');
+    if(payments.length){
+     const immutableFields=[
+      ['recognition_date',payload.recognition_date,dateOf(record.recognition_date)],
+      ['original_amount',round2(payload.original_amount),round2(record.original_amount)],
+      ['annual_interest_rate_percent',Number(payload.annual_interest_rate_percent||0),Number(record.annual_interest_rate_percent||0)],
+      ['interest_method',payload.interest_method,record.interest_method||'simple'],
+      ['interest_start_date',payload.interest_start_date||null,record.interest_start_date||null],
+      ['interest_days',Number(payload.interest_days||0),Number(record.interest_days||0)]
+     ];
+     if(immutableFields.some(([,next,original])=>next!==original)){
+      throw new Error('Recognition date, original principal and interest terms cannot be changed after payments are recorded. Keep the payment history intact and record any correction as a separate adjustment.');
+     }
+    }
     const result=await sb.from('gc_liabilities').update(payload).eq('id',id).eq('user_id',user.id).select('id').maybeSingle();
     if(result.error)throw result.error;if(result.data?.id!==id)throw new Error('The liability update was not confirmed.');
     toast('Liability updated');
@@ -16855,7 +16865,8 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
   $('gcLiabilityPaymentTitle').textContent=record.title+' · '+record.creditor_name;
   $('gcLiabilityPaymentOutstanding').textContent='Outstanding: '+fmt(calc.balance);
   $('gcLiabilityPaymentDate').value=todayDate();
-  $('gcLiabilityPaymentDate').min=record.recognition_date;
+  const latestPaymentDate=payments.map(p=>dateOf(p.payment_date)).filter(Boolean).sort().slice(-1)[0]||record.recognition_date;
+  $('gcLiabilityPaymentDate').min=latestPaymentDate>record.recognition_date?latestPaymentDate:record.recognition_date;
   $('gcLiabilityPaymentDate').max=todayDate();
   $('gcLiabilityPaymentAmount').value='';
   $('gcLiabilityPaymentAmount').max=calc.balance.toFixed(2);
@@ -16874,7 +16885,8 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
    const paymentDate=$('gcLiabilityPaymentDate').value,paidAmount=Number($('gcLiabilityPaymentAmount').value);
    const method=$('gcLiabilityPaymentMethod').value;
    const calc=calculateLiability(record,paymentRows().filter(p=>String(p.liability_id)===String(id)),todayDate());
-   if(!validDate(paymentDate)||paymentDate>todayDate()||paymentDate<record.recognition_date)throw new Error('Enter a valid payment date on or after recognition and not in the future.');
+   const latestPaymentDate=paymentRows().filter(p=>String(p.liability_id)===String(id)).map(p=>dateOf(p.payment_date)).filter(Boolean).sort().slice(-1)[0]||record.recognition_date;
+   if(!validDate(paymentDate)||paymentDate>todayDate()||paymentDate<latestPaymentDate)throw new Error('Payments must be entered in date order, on or after the latest recorded payment date.');
    if(!Number.isFinite(paidAmount)||paidAmount<=0||Math.round(paidAmount*100)!==paidAmount*100||paidAmount>calc.balance+0.005)throw new Error('Payment must be positive and cannot exceed the current outstanding balance of '+fmt(calc.balance)+'.');
    const result=await sb.rpc('gc_record_liability_payment_v1',{
     p_liability_id:id,p_payment_date:paymentDate,p_amount:round2(paidAmount),p_method:method,
