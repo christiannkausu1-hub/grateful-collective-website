@@ -231,6 +231,24 @@ class WebsiteDiagnosticsTests(unittest.TestCase):
             self.assertIn("unknown-page", finding["evidence"])
 
 
+    def test_classifies_login_form_fields_missing_explicit_labels(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "report.txt").write_text(
+                "FAIL: Login form field is missing an associated label: email\n",
+                encoding="utf-8",
+            )
+
+            report = diagnose(root)
+            finding = next(
+                item for item in report["findings"]
+                if item["category"] == "form-control-label-missing"
+            )
+
+            self.assertEqual(finding["severity"], "medium")
+            self.assertIn("email", finding["evidence"])
+
+
 
 if __name__ == "__main__":
     unittest.main()
