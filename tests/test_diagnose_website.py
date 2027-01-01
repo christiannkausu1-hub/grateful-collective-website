@@ -195,6 +195,24 @@ class WebsiteDiagnosticsTests(unittest.TestCase):
             self.assertIn("320, 360, 390", findings[0]["evidence"])
             self.assertIn("associated-label", findings[0]["evidence"])
 
+    def test_classifies_small_login_password_toggle_hit_area(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "report.txt").write_text(
+                "FAIL: Login SHOW PASSWORD label tap area is below 32px.\n",
+                encoding="utf-8",
+            )
+
+            report = diagnose(root)
+            finding = next(
+                item for item in report["findings"]
+                if item["category"] == "login-password-toggle-hit-area"
+            )
+
+            self.assertEqual(finding["severity"], "low")
+            self.assertIn("32px", finding["evidence"])
+
+
 
 if __name__ == "__main__":
     unittest.main()
