@@ -1,0 +1,112 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const scripts = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script\s*>/gi)];
+const workingCapital = scripts.map(match => match[1]).find(code => code.includes('window.gcGetWorkingCapitalSnapshot=currentSnapshot;'));
+const liabilities = scripts.map(match => match[1]).find(code => code.includes('id="gc-liabilities-module-v1"'));
+assert.ok(workingCapital, 'Canonical working-capital engine exists');
+assert.ok(liabilities, 'Dedicated liabilities module is included in the application');
+
+const window = {
+  addEventListener() {},
+  dispatchEvent() {},
+  gcLiabilityRows: [{
+    id: 'liability-1',
+    title: 'Equipment loan',
+    creditor_name: 'Commercial lender',
+    liability_category: 'Loans & borrowings',
+    business_area: 'Administration',
+    recognition_date: '2026-12-30',
+    due_date: '2028-12-30',
+    original_amount: 1000,
+    annual_interest_rate_percent: 36.5,
+    interest_method: 'simple',
+    interest_start_date: '2026-12-30',
+    interest_days: 2
+  }],
+  gcLiabilityPaymentRows: [{
+    id: 'liability-payment-1',
+    liability_id: 'liability-1',
+    payment_date: '2026-12-31',
+    amount: 500,
+    method: 'Bank'
+  }],
+  gcLiabilitiesLoaded: true,
+  gcPayrollAdvancesLoaded: false,
+  gcPettyCashLoaded: false,
+  gcFixedAssetRowsLoaded: false
+};
+const sandbox = {
+  window,
+  document: {
+    readyState: 'loading',
+    addEventListener() {},
+    getElementById() { return null; }
+  },
+  setTimeout() { return 0; },
+  console,
+  today: '2027-01-01',
+  transactions: [],
+  pupils: [],
+  gradeFees: [],
+  tenants: [],
+  rentPayments: [],
+  payables: [],
+  payablePayments: [],
+  suppliers: [],
+  payrollRecords: [],
+  gcShopSales: [],
+  gcShopCustomerPayments: [],
+  gcShopSaleItems: [],
+  gcMovements: [],
+  gcProducts: [],
+  userRole: 'administrator',
+  sb: null,
+  user: null,
+  money(value) { return 'K' + Number(value || 0).toFixed(2); }
+};
+
+vm.runInNewContext(workingCapital, sandbox, { filename: 'working-capital-inline-script.js' });
+vm.runInNewContext(liabilities, sandbox, { filename: 'liabilities-inline-script.js' });
+
+const movements = window.gcBuildWorkingCapitalMovements();
+const snapshot = window.gcGetWorkingCapitalSnapshot();
+const details = window.gcLiabilityCalculateOutstandingV1(
+  window.gcLiabilityRows[0],
+  window.gcLiabilityPaymentRows,
+  '2027-01-01'
+);
+
+assert.equal(details.balance, 502, 'Two days of simple interest accrue and the payment is applied interest-first');
+assert.equal(details.interest, 2, 'Annual interest is converted to a daily rate using a 365-day year');
+assert.equal(details.paid, 500, 'Payment history is included in the balance calculation');
+assert.equal(window.gcWorkingCapitalCurrent.liabilities['Other Liabilities'], 502, 'Other liabilities enter the canonical working-capital liability total');
+assert.equal(snapshot.otherLiabilities, 502, 'Snapshot exposes the new other-liability balance');
+assert.equal(snapshot.liabilities, 502, 'Company liabilities include the newly registered liability');
+assert.equal(snapshot.netTrackedPosition, -502, 'Tracked net position subtracts the new liability');
+assert.equal(movements.filter(row => row.type === 'Expense').reduce((sum, row) => sum + row.amount, 0), 1002,
+  'Liability recognition and accrued interest feed company negatives');
+assert.equal(movements.filter(row => row.type === 'Income').reduce((sum, row) => sum + row.amount, 0), 498,
+  'Repayments release the liability balance after applying the payment to accrued interest and principal');
+assert.ok(movements.every(row => row.area === 'Working Capital · Other Liabilities'),
+  'New liability movement rows carry a dedicated reporting area');
+assert.ok(liabilities.includes("gc_record_liability_payment_v1"),
+  'Payment entry uses the atomic database function');
+assert.ok(liabilities.includes("p_payment_date:paymentDate,p_amount:round2(paidAmount),p_method:method"),
+  'Payment entry sends the validated date, amount and method to the database');
+assert.ok(liabilities.includes("gcRefreshDashboardFinancials"),
+  'The liabilities module refreshes the dashboard financial totals');
+assert.ok(liabilities.includes("data-gc-liability-go"),
+  'The liabilities section links back to the existing Trade Payables and Payroll modules');
+
+const noInterest = window.gcLiabilityCalculateOutstandingV1({
+  id: 'liability-2', title: 'Utility balance', recognition_date: '2026-12-01',
+  original_amount: 350, annual_interest_rate_percent: 0, interest_days: 0
+}, [{
+  liability_id: 'liability-2', payment_date: '2026-12-10', amount: 100
+}], '2027-01-01');
+assert.equal(noInterest.balance, 250, 'Zero-interest liabilities reconcile principal less payments');
+
+console.log('Liabilities register and working-capital integration tests passed.');
