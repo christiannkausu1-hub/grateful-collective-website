@@ -9,6 +9,11 @@ const liabilitiesMatch = scripts.find(match => match[0].includes('id="gc-liabili
 const liabilities = liabilitiesMatch?.[1];
 assert.ok(workingCapital, 'Canonical working-capital engine exists');
 assert.ok(liabilities, 'Dedicated liabilities module is included in the application');
+assert.ok(liabilities.includes('<textarea id="gcLiabilityTerms" rows="2" maxlength="1000" placeholder="Frequency, agreed instalment or settlement conditions"></textarea>'), 'Repayment Terms uses a properly closed textarea');
+assert.ok(liabilities.includes('<textarea id="gcLiabilityNotes" rows="2" maxlength="2000"></textarea>'), 'Liability Notes uses a properly closed textarea');
+assert.ok(liabilities.includes('<textarea id="gcLiabilityPaymentNotes" rows="2" maxlength="1000"></textarea>'), 'Payment Notes uses a properly closed textarea');
+assert.equal([...liabilities.matchAll(/<textarea\\b[^>]*\\/>/gi)].length, 0, 'Liabilities markup contains no invalid self-closing textarea tags');
+assert.ok(liabilities.includes('nav.innerHTML=\'<span aria-hidden="true" class="gc-side-icon">⚖</span><span class="gc-side-label">Liabilities</span>\''), 'Liabilities navigation retains a dedicated section icon and label');
 
 const window = {
   addEventListener() {},
