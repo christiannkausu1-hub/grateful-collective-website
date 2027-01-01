@@ -81,7 +81,10 @@ const details = window.gcLiabilityCalculateOutstandingV1(
 );
 
 assert.equal(details.balance, 502, 'Two days of simple interest accrue and the payment is applied interest-first');
-assert.equal(details.interest, 2, 'Annual interest is converted to a daily rate using a 365-day year');
+assert.equal(details.interest, 0, 'The payment is applied to accrued interest before principal');
+assert.equal(details.events.filter(event => event.description.startsWith('Interest accrued')).reduce((sum, event) => sum + event.amount, 0), 2,
+  'Annual interest is accrued daily using a 365-day year');
+assert.equal(details.principal, 502, 'The remaining balance is the principal after paying interest first');
 assert.equal(details.paid, 500, 'Payment history is included in the balance calculation');
 assert.equal(window.gcWorkingCapitalCurrent.liabilities['Other Liabilities'], 502, 'Other liabilities enter the canonical working-capital liability total');
 assert.equal(snapshot.otherLiabilities, 502, 'Snapshot exposes the new other-liability balance');
