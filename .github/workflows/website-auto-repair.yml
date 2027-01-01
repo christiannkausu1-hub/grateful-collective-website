@@ -139,6 +139,8 @@ jobs:
         run: node tests/browser-smoke.mjs
 
       - name: Run responsive and keyboard browser coverage
+        env:
+          GC_DIAGNOSTIC_DIR: ${{ runner.temp }}/gc-repair
         run: node tests/browser-deep-smoke.mjs
 
       - name: Measure local page performance
@@ -212,6 +214,7 @@ jobs:
         continue-on-error: true
         env:
           GC_BASE_URL: https://grateful-collective-website.pages.dev/
+          GC_DIAGNOSTIC_DIR: ${{ runner.temp }}/gc-repair
         shell: bash
         run: |
           set -euo pipefail
@@ -272,6 +275,7 @@ jobs:
         if: steps.rollback.outcome == 'success' && steps.rollback-deploy.outcome == 'success'
         env:
           GC_BASE_URL: https://grateful-collective-website.pages.dev/
+          GC_DIAGNOSTIC_DIR: ${{ runner.temp }}/gc-repair
         shell: bash
         run: |
           set -euo pipefail
