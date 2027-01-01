@@ -124,6 +124,18 @@ assert.equal(noInterest.balance, 250, 'Zero-interest liabilities reconcile princ
 const globalSearch = scripts.map(match => match[1]).find(code => code.includes('function buildSearchIndex()'));
 const helpScript = scripts.map(match => match[1]).find(code => code.includes('const fillInGroups=') && code.includes('gcLiabilityTotal'));
 assert.ok(globalSearch, 'Global search index is present');
+assert.ok(globalSearch.includes("GC_SEARCH_APP_SCOPE='the-grateful-collective'"), 'Global search is namespaced to THE GRATEFUL COLLECTIVE only');
+assert.ok(globalSearch.includes("GC_SEARCH_TARGETS=new Set(['pupils','payroll','rentals','transactions','payables','tests','receivables','fixed-assets','shops','liabilities'])"), 'Global search can target only approved Grateful Collective sections');
+assert.ok(globalSearch.includes('GC_SEARCH_TARGETS.has(target)&&allowed().has(target)'), 'Global search also respects the signed-in role permissions');
+assert.ok(globalSearch.includes('item.appScope!==GC_SEARCH_APP_SCOPE'), 'Search-result activation rejects entries from another application');
+assert.ok(globalSearch.includes('b.dataset.gcAppScope=GC_SEARCH_APP_SCOPE'), 'Rendered result buttons retain the Grateful Collective namespace');
+assert.ok(globalSearch.includes('searchInput.dataset.gcAppScope!==GC_SEARCH_APP_SCOPE'), 'The search handler refuses markup outside the Grateful Collective namespace');
+assert.match(html, /data-gc-app-scope="the-grateful-collective" id="gcGlobalSearchWrap"/, 'The search bar is explicitly tagged as Grateful Collective');
+assert.match(html, /placeholder="Search Grateful Collective records…"/, 'The visible search prompt identifies the application');
+assert.match(html, /aria-label="Grateful Collective search results"/, 'The results list is explicitly scoped to Grateful Collective');
+for (const marker of ['MY FINANCES','my-finances','my_finances','rc-192.png','rc-512.png']) {
+  assert.equal(html.toLowerCase().includes(marker.toLowerCase()), false, 'Grateful Collective search page must not contain the separate Finance app marker: '+marker);
+}
 assert.ok(globalSearch.includes("LIABILITIES','liabilities'"), 'The liabilities register is discoverable before records exist');
 assert.ok(globalSearch.includes('{navigationEntry:true}'), 'The static liabilities page shortcut is marked as a navigation-only search result');
 assert.ok(globalSearch.includes('(!x.navigationEntry||q.length>=2)'), 'The static liabilities shortcut does not pollute one-character record searches');

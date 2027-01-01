@@ -2829,12 +2829,12 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
 <div id="app"><div class="layout"><aside class="side" id="side"><div class="logo"><span class="gc-mark"><img alt="GC — real estate, commerce and community" src="gc-business-logo.png"/></span><span class="gc-logo-text">THE GRATEFUL<br/>COLLECTIVE</span></div><div class="nav"><button aria-label="Dashboard" data-page="dashboard" title="Dashboard"><span aria-hidden="true" class="gc-side-icon">▦</span><span class="gc-side-label">Dashboard</span></button><div class="navgroup"><div class="navgroup-title">SCHOOL OPERATIONS</div><div class="nav-sub"><button aria-label="Pupils" data-page="pupils" title="Pupils"><span aria-hidden="true" class="gc-side-icon">♙</span><span class="gc-side-label">Pupils</span></button><button aria-label="Tests and test payments" data-page="tests" title="Tests and test payments"><span aria-hidden="true" class="gc-side-icon">✎</span><span class="gc-side-label">Tests &amp; test payments</span></button><button aria-label="School expenses" data-page="school-expenses" title="School expenses"><span aria-hidden="true" class="gc-side-icon">▤</span><span class="gc-side-label">School expenses</span></button></div></div><button aria-label="Workers and payroll" data-page="payroll" title="Workers and payroll"><span aria-hidden="true" class="gc-side-icon">▤</span><span class="gc-side-label">Workers &amp; payroll</span></button><button aria-label="Expenses" data-page="transactions" title="Expenses"><span aria-hidden="true" class="gc-side-icon">⇄</span><span class="gc-side-label">Expenses</span></button><button aria-label="Rentals" data-page="rentals" title="Rentals"><span aria-hidden="true" class="gc-side-icon">⌂</span><span class="gc-side-label">Rentals</span></button><button aria-label="Shops" data-page="shops" title="Shops"><span aria-hidden="true" class="gc-side-icon">▣</span><span class="gc-side-label">Shops</span></button><button aria-label="Trade payables" data-page="payables" title="Trade payables"><span aria-hidden="true" class="gc-side-icon">⇣</span><span class="gc-side-label">Trade payables</span></button><button aria-label="Trade receivables" data-page="receivables" title="Trade receivables"><span aria-hidden="true" class="gc-side-icon">⇡</span><span class="gc-side-label">Trade receivables</span></button><button aria-label="Fixed assets" data-page="fixed-assets" title="Fixed assets"><span aria-hidden="true" class="gc-side-icon">▦</span><span class="gc-side-label">Fixed assets</span></button><button aria-label="Reports" data-page="reports" title="Reports"><span aria-hidden="true" class="gc-side-icon">▥</span><span class="gc-side-label">Reports</span></button><button aria-label="User management" class="hidden" data-page="users" id="userAdminNav" title="User management"><span aria-hidden="true" class="gc-side-icon">♙</span><span class="gc-side-label">User management</span></button><button aria-label="Sign out" class="danger" id="signout" title="Sign out"><span aria-hidden="true" class="gc-side-icon">↪</span><span class="gc-side-label">Sign out</span></button></div></aside>
 <main class="main"><header class="top"><div class="gc-top-left"><button aria-controls="side" aria-expanded="true" aria-label="Toggle sidebar" class="soft desktoggle" id="sideToggle" title="Collapse navigation">☰</button><div class="gc-top-title"><h1 id="pageTitle">Dashboard</h1><span class="gc-top-context">THE GRATEFUL COLLECTIVE WORKSPACE</span></div>
 </div><div class="gc-top-right">
-<div class="gc-global-search-wrap" id="gcGlobalSearchWrap">
-<label class="gc-visually-hidden" for="gcGlobalSearchInput">Search records</label>
+<div class="gc-global-search-wrap" data-gc-app-scope="the-grateful-collective" id="gcGlobalSearchWrap">
+<label class="gc-visually-hidden" for="gcGlobalSearchInput">Search THE GRATEFUL COLLECTIVE records</label>
 <span aria-hidden="true" class="gc-search-symbol"><svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.7 15.7 21 21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
-<input aria-autocomplete="list" aria-controls="gcGlobalSearchResults" aria-expanded="false" autocomplete="off" id="gcGlobalSearchInput" placeholder="Search records…" role="combobox" spellcheck="false" type="search"/>
+<input aria-autocomplete="list" aria-controls="gcGlobalSearchResults" aria-expanded="false" autocomplete="off" data-gc-app-scope="the-grateful-collective" id="gcGlobalSearchInput" placeholder="Search Grateful Collective records…" role="combobox" spellcheck="false" type="search"/>
 <kbd class="gc-search-shortcut">Ctrl K</kbd>
-<div aria-label="Search results" class="gc-global-search-results" hidden="" id="gcGlobalSearchResults" role="listbox"></div>
+<div aria-label="Grateful Collective search results" class="gc-global-search-results" data-gc-app-scope="the-grateful-collective" hidden="" id="gcGlobalSearchResults" role="listbox"></div>
 </div>
 <div class="gc-notification-wrap" id="gcNotificationWrap">
 <button aria-controls="gcNotificationPanel" aria-expanded="false" aria-haspopup="dialog" aria-label="Notifications" class="gc-notification-trigger" id="gcNotificationToggle" title="Notifications" type="button">
@@ -6770,10 +6770,12 @@ h1,h2,h3,h4,#pageTitle,.head h2,.panel h3,.card h3{text-transform:uppercase!impo
 (function(){
  'use strict';
  const byId=id=>document.getElementById(id);
+ const GC_SEARCH_APP_SCOPE='the-grateful-collective';
+ const GC_SEARCH_TARGETS=new Set(['pupils','payroll','rentals','transactions','payables','tests','receivables','fixed-assets','shops','liabilities']);
  const norm=value=>String(value??'').toLocaleLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
  const asArray=value=>Array.isArray(value)?value:[];
  const allowed=()=>{try{return typeof allowedPages==='function'?allowedPages():new Set()}catch(_){return new Set()}};
- const canOpen=target=>allowed().has(target);
+ const canOpen=target=>GC_SEARCH_TARGETS.has(target)&&allowed().has(target);
  const safeMoney=value=>{try{return typeof money==='function'?money(Number(value||0)):'K'+new Intl.NumberFormat('en-ZM',{maximumFractionDigits:0}).format(Number(value)||0)}catch(_){return 'K'+new Intl.NumberFormat('en-ZM',{maximumFractionDigits:0}).format(Number(value)||0)}};
  const addText=(el,tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;n.textContent=String(text??'');el.appendChild(n);return n};
 
@@ -6783,7 +6785,7 @@ h1,h2,h3,h4,#pageTitle,.head h2,.panel h3,.card h3{text-transform:uppercase!impo
   const push=(title,section,target,detail,needle,terms=[],metadata={})=>{
    if(!title||!canOpen(target))return;
    const haystack=[title,section,detail,...terms].filter(Boolean).join(' ');
-   items.push({title:String(title),section,target,detail:String(detail||''),needle:String(needle||title),haystack,search: norm(haystack),...metadata});
+   items.push({appScope:GC_SEARCH_APP_SCOPE,title:String(title),section,target,detail:String(detail||''),needle:String(needle||title),haystack,search: norm(haystack),...metadata});
   };
   asArray(typeof pupils!=='undefined'?pupils:[]).forEach(p=>push(p.full_name||('Pupil #'+p.id),'PUPIL','pupils',[p.class_name,p.grade,p.parent_name,p.guardian_name,p.phone,p.contact_number].filter(Boolean).join(' · '),p.full_name||('Pupil #'+p.id),[p.id,p.class_name,p.phone,p.parent_name,p.guardian_name]));
   asArray(typeof workers!=='undefined'?workers:[]).forEach(w=>push(w.full_name||('Worker #'+w.id),'WORKER','payroll',[w.job_title,gcAreaLabel(w.department),w.phone,w.employment_type].filter(Boolean).join(' · '),w.full_name||('Worker #'+w.id),[w.id,w.job_title,w.department,w.phone]));
@@ -6848,6 +6850,7 @@ h1,h2,h3,h4,#pageTitle,.head h2,.panel h3,.card h3{text-transform:uppercase!impo
  let searchItems=[],searchActive=-1,searchTimer=null;
  function closeSearch(){if(searchTimer!==null){clearTimeout(searchTimer);searchTimer=null;}if(searchResults)searchResults.hidden=true;if(searchInput)searchInput.setAttribute('aria-expanded','false');searchActive=-1;searchItems=[];}
  function selectSearchResult(item){
+  if(!item||item.appScope!==GC_SEARCH_APP_SCOPE||!GC_SEARCH_TARGETS.has(item.target)||!canOpen(item.target))return;
   closeSearch();if(searchInput)searchInput.blur();
   if(typeof window.page!=='function'){if(typeof page==='function')page(item.target);return}
   Promise.resolve(window.page(item.target)).then(()=>{
@@ -6884,6 +6887,7 @@ h1,h2,h3,h4,#pageTitle,.head h2,.panel h3,.card h3{text-transform:uppercase!impo
  }
  function showSearchResults(){
   if(!searchInput||!searchResults)return;
+  if(searchInput.dataset.gcAppScope!==GC_SEARCH_APP_SCOPE||searchResults.dataset.gcAppScope!==GC_SEARCH_APP_SCOPE){closeSearch();return;}
   const query=searchInput.value.trim(),q=norm(query);
   searchResults.replaceChildren();searchActive=-1;
   if(!q){closeSearch();return}
@@ -6893,6 +6897,7 @@ h1,h2,h3,h4,#pageTitle,.head h2,.panel h3,.card h3{text-transform:uppercase!impo
   if(!matches.length){addText(searchResults,'div','gc-search-no-results','No matching records in the sections available to your account.');searchResults.hidden=false;searchInput.setAttribute('aria-expanded','true');return}
   matches.forEach((item,i)=>{
    const b=document.createElement('button');b.type='button';b.className='gc-search-result';b.setAttribute('role','option');b.setAttribute('aria-selected','false');
+   b.dataset.gcAppScope=GC_SEARCH_APP_SCOPE;
    const title=addText(b,'strong','',item.title);const section=addText(b,'span','gc-search-section',item.section);const detail=addText(b,'small','',item.detail||item.target);
    b.addEventListener('click',()=>selectSearchResult(item));searchResults.appendChild(b);
   });
