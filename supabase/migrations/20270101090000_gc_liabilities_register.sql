@@ -130,6 +130,7 @@ declare
   v_left numeric := 0;
   v_balance numeric := 0;
   v_paid_before numeric := 0;
+  v_latest_payment_date date;
   v_rate_daily numeric := 0;
   v_transaction_id uuid;
   v_payment_id uuid;
@@ -160,6 +161,13 @@ begin
   end if;
   if p_payment_date < v_liability.recognition_date then
     raise exception 'A payment cannot be dated before the liability was recognised.';
+  end if;
+
+  select max(p.payment_date) into v_latest_payment_date
+  from public.gc_liability_payments p
+  where p.liability_id = v_liability.id and p.user_id = v_actor;
+  if v_latest_payment_date is not null and p_payment_date < v_latest_payment_date then
+    raise exception 'Record payments in date order. The latest recorded payment date is %.', v_latest_payment_date;
   end if;
 
   select coalesce(sum(p.amount), 0) into v_paid_before
