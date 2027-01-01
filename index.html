@@ -6822,7 +6822,7 @@ h1,h2,h3,h4,#pageTitle,.head h2,.panel h3,.card h3{text-transform:uppercase!impo
   asArray(typeof gcShopSales!=='undefined'?gcShopSales:[]).forEach(s=>push(s.receipt_number||('Sale #'+s.id),'SHOP SALE','shops',[gcAreaLabel(s.shop),s.customer_name,s.sale_date,s.status,safeMoney(s.total)].filter(Boolean).join(' · '),s.receipt_number||('Sale #'+s.id),[s.id,s.customer_name,s.customer_phone,s.shop,s.sale_date,s.status]));
   asArray(typeof gcShopCustomers!=='undefined'?gcShopCustomers:[]).forEach(c=>push(c.customer_name||('Customer #'+c.id),'SHOP CUSTOMER','shops',[c.phone,c.notes].filter(Boolean).join(' · '),c.customer_name||('Customer #'+c.id),[c.id,c.phone,c.notes]));
   // Keep the page discoverable even before any liability records have been entered.
-  push('Liabilities register','LIABILITIES','liabilities','Company obligations including loans and borrowings, tax, rent and leases, utilities, insurance, accrued expenses, customer deposits, legal obligations and other debts. Includes repayments, interest and payment history.','Liabilities register',['liability','liabilities','loan','loans','borrowings','tax','rent','lease','utilities','insurance','accrued expenses','customer deposits','legal obligations','repayments']);
+  push('Liabilities register','LIABILITIES','liabilities','Company obligations including loans and borrowings, tax, rent and leases, utilities, insurance, accrued expenses, customer deposits, legal obligations and other debts. Includes repayments, interest and payment history.','Liabilities register',['liability','liabilities','loan','loans','borrowings','tax','rent','lease','utilities','insurance','accrued expenses','customer deposits','legal obligations','repayments'],{navigationEntry:true});
   if(window.gcLiabilitiesLoaded===true){
    const liabilityRecords=asArray(window.gcLiabilityRows);
    const liabilityPayments=asArray(window.gcLiabilityPaymentRows);
@@ -6888,7 +6888,7 @@ h1,h2,h3,h4,#pageTitle,.head h2,.panel h3,.card h3{text-transform:uppercase!impo
   searchResults.replaceChildren();searchActive=-1;
   if(!q){closeSearch();return}
   const index=buildSearchIndex();
-  const matches=index.map(item=>{let score=0;if(item.search===q)score+=100;if(norm(item.title).startsWith(q))score+=35;if(item.search.includes(q))score+=20;const queryWords=q.split(' ').filter(Boolean);if(queryWords.length>1&&queryWords.every(w=>item.search.includes(w)))score+=10;return {...item,score}}).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||a.title.localeCompare(b.title)).slice(0,10);
+  const matches=index.map(item=>{let score=0;if(item.search===q)score+=100;if(norm(item.title).startsWith(q))score+=35;if(item.search.includes(q))score+=20;const queryWords=q.split(' ').filter(Boolean);if(queryWords.length>1&&queryWords.every(w=>item.search.includes(w)))score+=10;return {...item,score}}).filter(x=>x.score>0&&(!x.navigationEntry||q.length>=2)).sort((a,b)=>b.score-a.score||a.title.localeCompare(b.title)).slice(0,10);
   searchItems=matches;
   if(!matches.length){addText(searchResults,'div','gc-search-no-results','No matching records in the sections available to your account.');searchResults.hidden=false;searchInput.setAttribute('aria-expanded','true');return}
   matches.forEach((item,i)=>{
