@@ -1,0 +1,41 @@
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class PwaCacheIsolationTests(unittest.TestCase):
+    def setUp(self):
+        self.worker = (ROOT / "service-worker.js").read_text(encoding="utf-8")
+        self.headers = (ROOT / "_headers").read_text(encoding="utf-8")
+        self.package_workflow = (ROOT / ".github/workflows/website-pages-package.yml").read_text(encoding="utf-8")
+
+    def test_service_worker_uses_a_new_grateful_collective_cache_namespace(self):
+        self.assertIn("grateful-collective-v156-origin-isolated", self.worker)
+
+    def test_activation_removes_every_other_origin_cache(self):
+        self.assertIn("keys.filter(key => key !== GC_CACHE)", self.worker)
+        self.assertNotIn("key.startsWith('grateful-collective-')", self.worker)
+
+    def test_navigation_fetch_bypasses_http_cache(self):
+        self.assertIn("request.mode === 'navigate' ? { cache: 'no-store' } : undefined", self.worker)
+
+    def test_navigation_responses_are_not_saved_as_offline_pages(self):
+        self.assertIn("request.mode !== 'navigate'", self.worker)
+        self.assertNotIn("const cached = await caches.match(request)", self.worker)
+        self.assertIn("const cached = await cache.match(request)", self.worker)
+
+    def test_headers_disable_stale_html_and_service_worker_caching(self):
+        for path in ("/", "/index.html", "/service-worker.js"):
+            with self.subTest(path=path):
+                section = self.headers.split(path + "\n", 1)[1].split("\n\n", 1)[0]
+                self.assertIn("Cache-Control: no-store, no-cache, must-revalidate", section)
+
+    def test_clean_pages_package_includes_the_cache_headers_file(self):
+        self.assertIn('      - "_headers"', self.package_workflow)
+        self.assertIn("service-worker.js search-bar-repair.js _headers deploy/", self.package_workflow)
+        self.assertIn("test -s deploy/_headers", self.package_workflow)
+
+
+if __name__ == "__main__":
+    unittest.main()
