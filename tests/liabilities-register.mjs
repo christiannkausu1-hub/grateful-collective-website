@@ -108,6 +108,10 @@ assert.ok(liabilities.includes("gcRefreshDashboardFinancials"),
   'The liabilities module refreshes the dashboard financial totals');
 assert.ok(liabilities.includes("data-gc-liability-go"),
   'The liabilities section links back to the existing Trade Payables and Payroll modules');
+assert.ok(liabilities.includes('.gc-liab-summary>.gc-liab-kpi:last-child:nth-child(odd)'),
+  'The fifth mobile summary card is centered at the same width as its peers');
+assert.ok(liabilities.includes('.gc-liab-composition>.gc-liab-component:last-child:nth-child(odd)'),
+  'The third mobile breakdown card is centered at the same width as its peers');
 
 const noInterest = window.gcLiabilityCalculateOutstandingV1({
   id: 'liability-2', title: 'Utility balance', recognition_date: '2026-12-01',
