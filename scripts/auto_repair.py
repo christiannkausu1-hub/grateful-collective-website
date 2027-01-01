@@ -594,6 +594,73 @@ def repair_css_file(path: Path, root: Path) -> list[dict[str, str]]:
 
 
 
+LIABILITY_MODULE_SCRIPT_RE = re.compile(
+    r'<script\b(?=[^>]*\bid=["\']gc-liabilities-module-v1["\'])[^>]*>(?P<body>[\s\S]*?)</script\s*>',
+    re.IGNORECASE,
+)
+LIABILITY_TEXTAREA_RE = re.compile(
+    r'<textarea\b(?=[^>]*\bid=["\'](?:gcLiabilityTerms|gcLiabilityNotes|gcLiabilityPaymentNotes)["\'])[^>]*?/\s*>',
+    re.IGNORECASE,
+)
+LIABILITY_LEGACY_NAV_RE = re.compile(
+    r"nav\.textContent\s*=\s*(['\"])Liabilities\1\s*;\s*"
+    r"nav\.removeAttribute\(\s*(['\"])id\2\s*\)\s*;"
+)
+LIABILITY_NAV_WITH_ICON = (
+    "nav.innerHTML='<span aria-hidden=\"true\" class=\"gc-side-icon\">⚖</span>"
+    "<span class=\"gc-side-label\">Liabilities</span>';nav.removeAttribute('id');"
+)
+
+
+def repair_known_liability_module_markup(
+    path: Path, root: Path, dry_run: bool = False
+) -> list[dict[str, str]]:
+    """Repair only the known liabilities module's invalid textareas and erased nav icon."""
+    _require_safe_regular_file(path, root)
+    source = path.read_text(encoding="utf-8")
+    modules = list(LIABILITY_MODULE_SCRIPT_RE.finditer(source))
+    if len(modules) != 1:
+        return []
+
+    module = modules[0]
+    body = module.group("body")
+    fixes: list[dict[str, str]] = []
+
+    def close_textarea(match: re.Match[str]) -> str:
+        tag = match.group(0)
+        ident = re.search(r"""\\bid=["']([^"']+)["']""", tag, re.IGNORECASE)
+        field = ident.group(1) if ident else "known liability field"
+        fixes.append({
+            "file": path.relative_to(root).as_posix(),
+            "tag": "liability-textarea-html",
+            "from": f"{field}: self-closing textarea",
+            "to": f"{field}: explicitly closed textarea",
+        })
+        return tag[:tag.rfind("/")].rstrip() + "></textarea>"
+
+    updated_body = LIABILITY_TEXTAREA_RE.sub(close_textarea, body)
+
+    def restore_nav(match: re.Match[str]) -> str:
+        fixes.append({
+            "file": path.relative_to(root).as_posix(),
+            "tag": "liability-navigation-icon",
+            "from": "Liabilities navigation replaced with plain text",
+            "to": "Liabilities navigation restored with section icon and label",
+        })
+        return LIABILITY_NAV_WITH_ICON
+
+    updated_body = LIABILITY_LEGACY_NAV_RE.sub(restore_nav, updated_body)
+
+    if fixes and not dry_run:
+        updated = (
+            source[:module.start("body")]
+            + updated_body
+            + source[module.end("body"):]
+        )
+        _write_text_atomic(path, updated, root)
+    return fixes
+
+
 EXCLUDED_SOURCE_DIRS = {
     ".git", ".github", "node_modules", "vendor", "dist", "build",
     "coverage", "tests", "scripts", "supabase", "cloudflare",
@@ -636,6 +703,7 @@ def run(root: Path, dry_run: bool = False) -> dict[str, Any]:
             fixes.extend(repair_html_file(path, root))
 
         fixes.extend(repair_expense_escape_helper(path, root, dry_run=dry_run))
+        fixes.extend(repair_known_liability_module_markup(path, root, dry_run=dry_run))
 
     for path in iter_website_sources(root, ".css"):
         if dry_run:
@@ -689,7 +757,8 @@ def run(root: Path, dry_run: bool = False) -> dict[str, Any]:
             "unique case-only local asset reference corrections in HTML attributes, "
             "srcset image candidates, inline CSS, nested website CSS url() and quoted @import "
             "paths, manifest src assets and the static service-worker GC_ASSETS list, "
-            "plus restoration of known missing HTML-escaping helpers in the expenses, company-report, keyboard/print and bulk-record modules"
+            "plus restoration of known missing HTML-escaping helpers in the expenses, company-report, keyboard/print and bulk-record modules, "
+            "and explicit HTML closure plus icon restoration in the known liabilities module"
         ),
         "changed_files": sorted({item["file"] for item in fixes}),
     }
