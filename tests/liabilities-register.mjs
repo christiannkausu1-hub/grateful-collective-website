@@ -5,7 +5,8 @@ import vm from 'node:vm';
 const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const scripts = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script\s*>/gi)];
 const workingCapital = scripts.map(match => match[1]).find(code => code.includes('window.gcGetWorkingCapitalSnapshot=currentSnapshot;'));
-const liabilities = scripts.map(match => match[1]).find(code => code.includes('id="gc-liabilities-module-v1"'));
+const liabilitiesMatch = scripts.find(match => match[0].includes('id="gc-liabilities-module-v1"'));
+const liabilities = liabilitiesMatch?.[1];
 assert.ok(workingCapital, 'Canonical working-capital engine exists');
 assert.ok(liabilities, 'Dedicated liabilities module is included in the application');
 
@@ -88,8 +89,8 @@ assert.equal(snapshot.liabilities, 502, 'Company liabilities include the newly r
 assert.equal(snapshot.netTrackedPosition, -502, 'Tracked net position subtracts the new liability');
 assert.equal(movements.filter(row => row.type === 'Expense').reduce((sum, row) => sum + row.amount, 0), 1002,
   'Liability recognition and accrued interest feed company negatives');
-assert.equal(movements.filter(row => row.type === 'Income').reduce((sum, row) => sum + row.amount, 0), 498,
-  'Repayments release the liability balance after applying the payment to accrued interest and principal');
+assert.equal(movements.filter(row => row.type === 'Income').reduce((sum, row) => sum + row.amount, 0), 500,
+  'Repayments release the full amount applied to accrued interest and principal');
 assert.ok(movements.every(row => row.area === 'Working Capital · Other Liabilities'),
   'New liability movement rows carry a dedicated reporting area');
 assert.ok(liabilities.includes("gc_record_liability_payment_v1"),
