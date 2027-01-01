@@ -661,6 +661,64 @@ def repair_known_liability_module_markup(
     return fixes
 
 
+LOGIN_TOGGLE_LABEL_RE = re.compile(r"<label\b(?P<attrs>[^>]*)>(?P<body>.*?)</label\s*>", re.IGNORECASE | re.DOTALL)
+LOGIN_TOGGLE_INPUT_RE = re.compile(
+    r'<input\b(?=[^>]*\bid=["\']showLoginPassword["\'])(?=[^>]*\btype=["\']checkbox["\'])[^>]*>',
+    re.IGNORECASE,
+)
+LOGIN_TOGGLE_STYLE_RE = re.compile(r'\bstyle\s*=\s*(["\'])(?P<style>.*?)\1', re.IGNORECASE | re.DOTALL)
+LOGIN_TOGGLE_MIN_HEIGHT_RE = re.compile(r'(?<![\w-])min-height\s*:\s*([0-9]+(?:\.[0-9]+)?)px', re.IGNORECASE)
+
+
+def repair_login_password_toggle_hit_area(
+    path: Path, root: Path, dry_run: bool = False
+) -> list[dict[str, str]]:
+    """Ensure the exact login password-visibility label has a 32px tap height."""
+    _require_safe_regular_file(path, root)
+    source = path.read_text(encoding="utf-8")
+    candidates = [
+        match for match in LOGIN_TOGGLE_LABEL_RE.finditer(source)
+        if len(LOGIN_TOGGLE_INPUT_RE.findall(match.group("body"))) == 1
+    ]
+    if len(candidates) != 1:
+        return []
+
+    label = candidates[0]
+    attrs = label.group("attrs")
+    style = LOGIN_TOGGLE_STYLE_RE.search(attrs)
+    if style:
+        current_height = LOGIN_TOGGLE_MIN_HEIGHT_RE.search(style.group("style"))
+        if current_height and float(current_height.group(1)) >= 32:
+            return []
+        if current_height:
+            new_style = LOGIN_TOGGLE_MIN_HEIGHT_RE.sub("min-height:32px", style.group("style"), count=1)
+        else:
+            new_style = style.group("style").rstrip().rstrip(";") + ";min-height:32px"
+        quote_char = style.group(1)
+        new_attribute = f"style={quote_char}{new_style}{quote_char}"
+        new_attrs = attrs[:style.start()] + new_attribute + attrs[style.end():]
+    else:
+        new_attrs = attrs + ' style="min-height:32px"'
+
+    opening_tag_end = source.find(">", label.start(), label.start() + len(attrs) + 20)
+    if opening_tag_end < 0:
+        return []
+    opening_tag = source[label.start():opening_tag_end + 1]
+    new_opening_tag = "<label" + new_attrs + ">"
+    updated = source[:label.start()] + new_opening_tag + source[opening_tag_end + 1:]
+
+    if updated == source:
+        return []
+    if not dry_run:
+        _write_text_atomic(path, updated, root)
+    return [{
+        "file": path.relative_to(root).as_posix(),
+        "tag": "login-password-toggle-hit-area",
+        "from": "SHOW PASSWORD label tap height below 32px or unspecified",
+        "to": "SHOW PASSWORD label minimum tap height set to 32px",
+    }]
+
+
 EXCLUDED_SOURCE_DIRS = {
     ".git", ".github", "node_modules", "vendor", "dist", "build",
     "coverage", "tests", "scripts", "supabase", "cloudflare",
@@ -704,6 +762,7 @@ def run(root: Path, dry_run: bool = False) -> dict[str, Any]:
 
         fixes.extend(repair_expense_escape_helper(path, root, dry_run=dry_run))
         fixes.extend(repair_known_liability_module_markup(path, root, dry_run=dry_run))
+        fixes.extend(repair_login_password_toggle_hit_area(path, root, dry_run=dry_run))
 
     for path in iter_website_sources(root, ".css"):
         if dry_run:
@@ -758,7 +817,8 @@ def run(root: Path, dry_run: bool = False) -> dict[str, Any]:
             "srcset image candidates, inline CSS, nested website CSS url() and quoted @import "
             "paths, manifest src assets and the static service-worker GC_ASSETS list, "
             "plus restoration of known missing HTML-escaping helpers in the expenses, company-report, keyboard/print and bulk-record modules, "
-            "and explicit HTML closure plus icon restoration in the known liabilities module"
+            "and explicit HTML closure plus icon restoration in the known liabilities module, "
+            "and a 32px tap height for the exact SHOW PASSWORD label"
         ),
         "changed_files": sorted({item["file"] for item in fixes}),
     }
