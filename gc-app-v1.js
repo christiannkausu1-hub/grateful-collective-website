@@ -578,34 +578,63 @@ async function enter(u){
  if($('gcDashPeriod'))$('gcDashPeriod').dispatchEvent(new Event('change',{bubbles:true}));
  if(typeof window.gcRefreshDashboardFinancials==='function')window.gcRefreshDashboardFinancials();
 }
-function leave(){closeMobileMenu();$('app').style.display='none';$('auth').style.display='grid';user=null;userRole=null;transactions=[];tenants=[];rentPayments=[];suppliers=[];payables=[];payablePayments=[];workers=[];payrollRecords=[];pupils=[];schoolTests=[];testPayments=[];gradeFees=[];gcPupilArrears=[];gcPupilArrearsError='';document.querySelectorAll('[data-page]').forEach(b=>b.classList.remove('hidden'));const transferForm=$('transferForm');if(transferForm){const panel=transferForm.closest('.panel');if(panel)panel.classList.remove('hidden');}}
+function leave(){gcRecordsLoadGeneration++;gcRecordsLoadedOnce=false;window.gcRecordsInitialLoadComplete=false;gcRecordsRefreshPromise=null;gcRecordsRefreshAgain=false;window.gcPupilArrearsSyncQueued=false;closeMobileMenu();$('app').style.display='none';$('auth').style.display='grid';user=null;userRole=null;transactions=[];tenants=[];rentPayments=[];suppliers=[];payables=[];payablePayments=[];workers=[];payrollRecords=[];pupils=[];schoolTests=[];testPayments=[];gradeFees=[];gcPupilArrears=[];gcPupilArrearsError='';document.querySelectorAll('[data-page]').forEach(b=>b.classList.remove('hidden'));const transferForm=$('transferForm');if(transferForm){const panel=transferForm.closest('.panel');if(panel)panel.classList.remove('hidden');}}
 function allowedPages(){return userRole==='administrator'?new Set(['dashboard','pupils','tests','school-expenses','payroll','transactions','rentals','shops','payables','fixed-assets','reports']):new Set()}
 function applyRoleNavigation(){const allowed=allowedPages();document.querySelectorAll('[data-page]').forEach(b=>{b.classList.toggle('hidden',!allowed.has(b.dataset.page));});const schoolGroup=document.querySelector('.navgroup');if(schoolGroup)schoolGroup.classList.toggle('hidden',userRole!=='administrator');const transferForm=$('transferForm');if(transferForm){const transferPanel=transferForm.closest('.panel');if(transferPanel)transferPanel.classList.toggle('hidden',userRole!=='administrator');}const layout=document.querySelector('.layout');if(layout){layout.classList.remove('sidebar-collapsed','nav-only');layout.classList.add('section-only');}}
 $('signout').onclick=async()=>{if(sb)await sb.auth.signOut();leave()};
+let gcRecordsLoadedOnce=false,gcRecordsRefreshPromise=null,gcRecordsRefreshAgain=false,gcRecordsLoadGeneration=0;window.gcRecordsInitialLoadComplete=false;
 async function loadRecords(){
  if(!sb||!user)return;
+ if(gcRecordsRefreshPromise){gcRecordsRefreshAgain=true;return}
+ const initial=!gcRecordsLoadedOnce;
+ window.gcLastRefreshErrors=[];
+ window.gcSupplierLoadError='';
+ const pending=gcPerformRecordsRefresh(initial);
+ gcRecordsRefreshPromise=pending;
+ const finish=()=>{
+  if(gcRecordsRefreshPromise!==pending)return;
+  gcRecordsRefreshPromise=null;
+  if(initial){gcRecordsLoadedOnce=true;window.gcRecordsInitialLoadComplete=true;}
+  if(gcRecordsRefreshAgain&&sb&&user){
+   gcRecordsRefreshAgain=false;
+   void loadRecords();
+  }
+ };
+ if(initial){try{await pending}finally{finish()}return}
+ pending.catch(error=>{
+  console.error('Background records refresh failed:',error);
+  appAlert('The saved action is complete, but some registers could not refresh automatically. Refresh the page before repeating any action.');
+ }).finally(finish);
+}
+async function gcPerformRecordsRefresh(progressivePaint=true){
+ if(!sb||!user)return;
+ const requestGeneration=gcRecordsLoadGeneration;
  // Load only tables permitted for the signed-in role. Fetching unrelated tables
  // makes Supabase RLS return permission errors and can block the whole screen.
  const get=(table,order,ascending=false)=>{let q=sb.from(table).select('*');if(order)q=q.order(order,{ascending});return q};
  const getAll=async(table,order,ascending=false)=>{
-  const pageSize=500,maxRows=25000;let offset=0,allRows=[],totalCount=null;
+  const pageSize=1000,maxRows=25000;let offset=0,allRows=[];
   while(offset<maxRows){
-   let q=sb.from(table).select('*',{count:'exact'});
+   let q=sb.from(table).select('*');
    if(order)q=q.order(order,{ascending});
-   q=q.order('id',{ascending:true}).range(offset,offset+pageSize-1);
+   q=q.order('id',{ascending:true}).range(offset,Math.min(offset+pageSize,maxRows)-1);
    const result=await q;
    if(result.error)return result;
-   if(totalCount===null&&result.count!==null&&result.count!==undefined&&Number.isFinite(Number(result.count)))totalCount=Number(result.count);
-   if(totalCount!==null&&totalCount>maxRows)return {data:null,error:{message:`${table} contains ${totalCount} rows, which exceeds the safe loading limit of ${maxRows}. No partial totals were loaded.`},count:totalCount};
    const page=Array.isArray(result.data)?result.data:[];
    if(!page.length)break;
    allRows.push(...page);offset+=page.length;
-   if(totalCount!==null&&allRows.length>=totalCount)break;
-   if(totalCount===null&&page.length<pageSize)break;
+   if(page.length<pageSize)break;
   }
-  if(totalCount!==null&&allRows.length<totalCount)return {data:null,error:{message:`Only ${allRows.length} of ${totalCount} rows were loaded from ${table}. No partial totals were accepted.`},count:totalCount};
-  return {data:allRows,error:null,count:totalCount};
- };
+  if(allRows.length===maxRows){
+   let probe=sb.from(table).select('id');
+   if(order)probe=probe.order(order,{ascending});
+   probe=probe.order('id',{ascending:true}).range(maxRows,maxRows);
+   const result=await probe;
+   if(result.error)return result;
+   if(Array.isArray(result.data)&&result.data.length)return {data:null,error:{message:table+' exceeds the safe loading limit of '+maxRows+' rows. No partial totals were accepted.'},count:null};
+  }
+  return {data:allRows,error:null,count:allRows.length};
+ };;
  if(userRole!=='administrator')return;
  const isPageVisible=id=>{const el=$(id);return !!el&&!el.classList.contains('hidden')};
  const safeProgressPaint=(label,fn)=>{try{fn()}catch(error){console.error('Progressive '+label+' refresh failed:',error)}};
@@ -616,9 +645,10 @@ async function loadRecords(){
  };
  const refreshVisible=(id,label,fn)=>{if(isPageVisible(id))safeProgressPaint(label,fn)};
  const progressive=(promise,assign,refresh)=>promise.then(result=>{
+  if(requestGeneration!==gcRecordsLoadGeneration)return result;
   if(!result.error&&Array.isArray(result.data)){
    assign(result);
-   if(refresh)refresh();
+   if(progressivePaint&&refresh)refresh();
   }
   return result;
  });
@@ -636,6 +666,7 @@ async function loadRecords(){
   progressive(getAll('test_payments','payment_date'),r=>{testPayments=r.data.map(r=>({...r,amount:r.amount??r.amount_paid}))},()=>{refreshVisible('page-tests','tests',renderTests);refreshMainViews()}),
   progressive(get('school_grade_fees','grade_name',true),r=>{gradeFees=r.data},()=>refreshVisible('page-pupils','pupils',renderPupils))
  ]);
+ if(requestGeneration!==gcRecordsLoadGeneration)return;
  const results=[['transactions',a],['rental units',b],['rental payments',c],['suppliers',d],['trade payables',e],['trade payable payments',f],['workers',g],['payroll records',h],['pupils',i],['school tests',k],['test payments',l]];
  const failed=results.filter(([,r])=>r.error);window.gcSupplierLoadError=d.error?.message||'';
  // Keep the last known-good module data when a refresh fails; never disguise a query error as an empty register.
@@ -647,7 +678,10 @@ async function loadRecords(){
  renderRentalTables();
  // Keep supplier register independent from other dashboard renderers.
  try{renderSupplierRegister();}catch(supplierRenderError){console.error('Supplier register rendering failed:',supplierRenderError);const node=$('supplierRows');if(node)node.textContent='Supplier register could not be displayed: '+supplierRenderError.message;}
- await gcSyncPupilTermArrears(false);render();renderPayroll();renderPupils();renderPupilArrears();renderTests();
+ render();renderPayroll();renderPupils();renderPupilArrears();renderTests();
+ if(isPageVisible('page-reports'))safeProgressPaint('reports',runReport);
+ if(isPageVisible('page-school-expenses'))safeProgressPaint('school expenses',renderSchoolExpenses);
+ if(isPageVisible('page-pupils'))schedulePupilArrearsSync();
  // Refresh dashboard positives, negatives, chart and outstanding obligations from the same loaded company records.
  if(typeof renderDashExtras==='function'){try{renderDashExtras()}catch(dashError){console.error('Dashboard totals refresh failed:',dashError)}}
  if(failed.length) appAlert('Some records could not refresh. '+failed.map(([name,r])=>name+': '+r.error.message).join(' | '));
@@ -834,7 +868,7 @@ window.delRentPayment=async id=>{
   await loadRecords();toast('Rent payment and linked income deleted');
  }catch(error){appAlert('Rent payment could not be deleted: '+(error?.message||String(error)))}
 };
-async function page(p){if(!allowedPages().has(p)){appAlert('Your account does not have access to this section.');return}window.gcOpenSchoolNavigation?.(p);document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));$('page-'+p).classList.remove('hidden');document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===p));document.querySelector('.layout')?.classList.remove('nav-only','sidebar-collapsed');document.querySelector('.layout')?.classList.add('section-only');$('pageTitle').textContent=({dashboard:'Dashboard',transactions:'Expenses',rentals:'Rentals',shops:'Shops',payables:'TRADE PAYABLES',receivables:'TRADE RECEIVABLES',payroll:'Workers & payroll',pupils:'Pupils',tests:'Tests & test payments','school-expenses':'School expenses',reports:'Reports','fixed-assets':'Fixed assets'})[p];closeMobileMenu();if(p==='reports')runReport();if(p==='payroll')renderPayroll();if(p==='pupils'){await gcSyncPupilTermArrears(false);renderPupils();renderPupilArrears();}if(p==='tests')renderTests();if(p==='school-expenses')renderSchoolExpenses();if(p==='fixed-assets'&&typeof gcRenderFixedAssets==='function')gcRenderFixedAssets(true);updateMobileNavigation()}
+async function page(p){if(!allowedPages().has(p)){appAlert('Your account does not have access to this section.');return}window.gcOpenSchoolNavigation?.(p);document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));$('page-'+p).classList.remove('hidden');document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===p));document.querySelector('.layout')?.classList.remove('nav-only','sidebar-collapsed');document.querySelector('.layout')?.classList.add('section-only');$('pageTitle').textContent=({dashboard:'Dashboard',transactions:'Expenses',rentals:'Rentals',shops:'Shops',payables:'TRADE PAYABLES',receivables:'TRADE RECEIVABLES',payroll:'Workers & payroll',pupils:'Pupils',tests:'Tests & test payments','school-expenses':'School expenses',reports:'Reports','fixed-assets':'Fixed assets'})[p];closeMobileMenu();if(p==='reports')runReport();if(p==='payroll')renderPayroll();if(p==='pupils'){renderPupils();renderPupilArrears();schedulePupilArrearsSync();}if(p==='tests')renderTests();if(p==='school-expenses')renderSchoolExpenses();if(p==='fixed-assets'&&typeof gcRenderFixedAssets==='function')gcRenderFixedAssets(true);updateMobileNavigation()}
 document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>page(b.dataset.page));$('sideToggle').setAttribute('aria-expanded','false');$('sideToggle').onclick=()=>{const layout=document.querySelector('.layout');if(!layout)return;const opening=!layout.classList.contains('nav-only');layout.classList.toggle('nav-only',opening);layout.classList.toggle('section-only',!opening);layout.classList.remove('sidebar-collapsed');$('sideToggle').setAttribute('aria-expanded',String(opening));const quick=document.querySelector('[data-quick-page="menu"]');if(quick)quick.setAttribute('aria-expanded',String(opening));if(opening){const active=$('side')?.querySelector('button[data-page]:not(.hidden)');active?.focus({preventScroll:true})}};document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMobileMenu()});
 function openModal(area='School'){$('txForm').reset();if($('txFrequency'))$('txFrequency').value='';$('txDate').value=today;const expensePage=!$('page-transactions').classList.contains('hidden');if(expensePage){area='Other';$('txType').value='Expense';}if($('txFrequencyWrap'))$('txFrequencyWrap').style.display=(expensePage||area==='School')?'':'none';$('txArea').value=area;$('txCat').value=expensePage?'Other':area==='Rent'?'Rent received':area==='Shop'?'Sales':'School fees';const areaField=$('txArea').closest('div');if(areaField)areaField.style.display=area==='Shop'?'none':'';$('shopTypeWrap').style.display=area==='Shop'?'':'none';if(area==='Shop')$('txType').value='Income';$('modal').classList.remove('hidden');$('modal').style.display='grid'}
 function closeModal(){$('modal').classList.add('hidden');$('modal').style.display='none';const areaField=$('txArea').closest('div');if(areaField)areaField.style.display=''}
@@ -1103,6 +1137,17 @@ function gcBuildClosedPupilArrearsRows(manual=false){
   });
  }
  return captured;
+}
+function schedulePupilArrearsSync(){
+ if(window.gcPupilArrearsSyncQueued)return;
+ window.gcPupilArrearsSyncQueued=true;
+ const run=()=>{
+  window.gcPupilArrearsSyncQueued=false;
+  if(!$('page-pupils')||$('page-pupils').classList.contains('hidden')||!sb||!user)return;
+  Promise.resolve(gcSyncPupilTermArrears(false)).catch(error=>console.warn('Pupil term arrears background refresh failed:',error));
+ };
+ if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(run,{timeout:900});
+ else setTimeout(run,0);
 }
 async function gcSyncPupilTermArrears(manual=false){
  const status=$('gcPupilArrearsStatus');
@@ -2569,7 +2614,7 @@ html body #app #page-pupils #pupilRows .gc-table-shell .tablewrap > table[data-g
  win.focus();
 };
 
-window.gcCancelSale=async id=>{if(window.gcCancellingSale)return;window.gcCancellingSale=true;try{const sale=gcShopSales.find(x=>String(x.id)===String(id));if(!sale||sale.status!=='COMPLETED')return;if(!await themedConfirm('Cancel this sale, restore its stock and record any refund?'))return;const suggested=['Cash','Bank','Airtel Money','MTN MoMo','Other'].includes(sale.payment_method)?sale.payment_method:'Other';const entry=await window.gcThemedForm({title:'CANCEL SHOP SALE',description:'Choose the refund channel. Leave it as “Preserve original channels” when each original payment channel should be retained.',submitText:'CANCEL SALE',fields:[{id:'refundMethod',label:'REFUND CHANNEL',type:'select',value:'',required:false,options:[{value:'',label:'Preserve original channels'},...['Cash','Bank','Airtel Money','MTN MoMo','Other'].map(v=>({value:v,label:v}))]},{id:'reason',label:'CANCELLATION REASON',type:'textarea',value:'',required:true,placeholder:'Explain why this sale is being cancelled',hint:'A reason is required for the audit record.'}]});if(!entry)return;const refundMethod=entry.refundMethod;if(refundMethod!==''&&!['Cash','Bank','Airtel Money','MTN MoMo','Other'].includes(refundMethod)){appAlert('Choose a valid refund channel or preserve original channels.');return}if(!entry.reason.trim()){appAlert('Enter a cancellation reason.');return}const {data,error}=await sb.rpc('gc_cancel_shop_sale',{p_sale_id:Number(id),p_refund_date:today,p_refund_method:refundMethod||null,p_reason:entry.reason.trim()});if(error){appAlert('Sale cancellation was not completed: '+error.message+'. No partial cancellation should be committed.');return}try{await gcLoadExtra();await gcLoadShopAdvanced();gcRenderExtra();gcRenderShopAdvanced();toast('Sale cancelled; stock and refund accounting updated')}catch(refreshError){appAlert('Sale cancellation was completed, but the screen could not refresh: '+refreshError.message+'. Do not cancel it again; refresh the page.')}}finally{window.gcCancellingSale=false}};
+window.gcCancelSale=async id=>{if(window.gcCancellingSale)return;window.gcCancellingSale=true;try{const sale=gcShopSales.find(x=>String(x.id)===String(id));if(!sale||sale.status!=='COMPLETED')return;if(!await themedConfirm('Cancel this sale, restore its stock and record any refund?'))return;const suggested=['Cash','Bank','Airtel Money','MTN MoMo','Other'].includes(sale.payment_method)?sale.payment_method:'Other';const entry=await window.gcThemedForm({title:'CANCEL SHOP SALE',description:'Choose the refund channel. Leave it as “Preserve original channels” when each original payment channel should be retained.',submitText:'CANCEL SALE',fields:[{id:'refundMethod',label:'REFUND CHANNEL',type:'select',value:'',required:false,options:[{value:'',label:'Preserve original channels'},...['Cash','Bank','Airtel Money','MTN MoMo','Other'].map(v=>({value:v,label:v}))]},{id:'reason',label:'CANCELLATION REASON',type:'textarea',value:'',required:true,placeholder:'',hint:'A reason is required for the audit record.'}]});if(!entry)return;const refundMethod=entry.refundMethod;if(refundMethod!==''&&!['Cash','Bank','Airtel Money','MTN MoMo','Other'].includes(refundMethod)){appAlert('Choose a valid refund channel or preserve original channels.');return}if(!entry.reason.trim()){appAlert('Enter a cancellation reason.');return}const {data,error}=await sb.rpc('gc_cancel_shop_sale',{p_sale_id:Number(id),p_refund_date:today,p_refund_method:refundMethod||null,p_reason:entry.reason.trim()});if(error){appAlert('Sale cancellation was not completed: '+error.message+'. No partial cancellation should be committed.');return}try{await gcLoadExtra();await gcLoadShopAdvanced();gcRenderExtra();gcRenderShopAdvanced();toast('Sale cancelled; stock and refund accounting updated')}catch(refreshError){appAlert('Sale cancellation was completed, but the screen could not refresh: '+refreshError.message+'. Do not cancel it again; refresh the page.')}}finally{window.gcCancellingSale=false}};
 $('gcStockSearch').addEventListener('input',gcRenderExtra);$('gcStockShopFilter').addEventListener('change',gcRenderExtra);$('gcStockStatusFilter').addEventListener('change',gcRenderExtra);$('gcMovementFrom').addEventListener('change',gcRenderExtra);$('gcMovementTo').addEventListener('change',gcRenderExtra);$('gcMovementFilterReset').onclick=()=>{$('gcMovementFrom').value='';$('gcMovementTo').value='';gcRenderExtra()};$('gcStockExport').onclick=()=>window.gcDownloadCsv('grateful-collective-stock.csv',[['Shop','Product','Code','Barcode','Category','Supplier','Quantity','Reorder level','Unit cost','Selling price','Stock value'],...gcProducts.map(p=>[gcAreaLabel(p.shop),p.product_name,p.product_code,p.barcode,p.category,p.supplier_name,p.quantity,p.reorder_level,p.unit_cost,p.selling_price,Number(p.quantity)*Number(p.unit_cost)])]);
 ['gcSaleProduct','gcSaleShop','gcSaleQty','gcSaleDiscount','gcSaleMethod'].forEach(id=>$(id).addEventListener(id==='gcSaleShop'||id==='gcSaleProduct'?'change':'input',()=>{if(id==='gcSaleShop'){ $('gcSaleProduct').value='';$('gcSalePrice').dataset.manual='';gcRenderShopAdvanced()}if(id==='gcSaleProduct')$('gcSalePrice').dataset.manual='';if(id==='gcSaleMethod')$('gcSalePaid').dataset.manual='';gcSalePriceUpdate()}));$('gcSalePrice').addEventListener('input',()=>{$('gcSalePrice').dataset.manual='1';gcSalePriceUpdate()});$('gcSalePaid').addEventListener('input',()=>$('gcSalePaid').dataset.manual='1');$('gcSalesSearch').addEventListener('input',gcRenderShopAdvanced);$('gcSalesShopFilter').addEventListener('change',gcRenderShopAdvanced);
 $('gcSaleForm').addEventListener('submit',async e=>{
@@ -2750,7 +2795,7 @@ window.gcAdjustStock=async(id,kind)=>{
  const lockKey=String(id)+':'+String(kind);if(window.gcStockAdjustmentLocksV126.has(lockKey))return;window.gcStockAdjustmentLocksV126.add(lockKey);
  try{
   const p=gcProducts.find(x=>String(x.id)===String(id));if(!p)return;
-  const entry=await window.gcThemedForm({title:`RECORD STOCK ${String(kind).toUpperCase()}`,description:`${p.product_name} · Current quantity ${p.quantity}. Complete the quantity and reason in this single form.`,submitText:'CONTINUE',fields:[{id:'qty',label:'QUANTITY',type:'number',value:'1',min:'0.001',max:String(p.quantity),step:'0.001',required:true},{id:'note',label:'REASON / NOTES',type:'textarea',value:'',required:true,placeholder:'Explain the stock loss or damage',hint:'A reason is required for this stock movement.'}],validate:v=>{const qty=Number(v.qty);if(!Number.isFinite(qty)||qty<=0||qty>Number(p.quantity))return 'Enter a quantity above zero and no greater than the current stock.';if(!String(v.note||'').trim())return 'A reason is required for this stock movement.';return true;}});
+  const entry=await window.gcThemedForm({title:`RECORD STOCK ${String(kind).toUpperCase()}`,description:`${p.product_name} · Current quantity ${p.quantity}. Complete the quantity and reason in this single form.`,submitText:'CONTINUE',fields:[{id:'qty',label:'QUANTITY',type:'number',value:'1',min:'0.001',max:String(p.quantity),step:'0.001',required:true},{id:'note',label:'REASON / NOTES',type:'textarea',value:'',required:true,placeholder:'',hint:'A reason is required for this stock movement.'}],validate:v=>{const qty=Number(v.qty);if(!Number.isFinite(qty)||qty<=0||qty>Number(p.quantity))return 'Enter a quantity above zero and no greater than the current stock.';if(!String(v.note||'').trim())return 'A reason is required for this stock movement.';return true;}});
   if(!entry)return;const qty=Number(entry.qty),note=entry.note.trim(),estimatedLossCents=Math.round((qty*Number(p.unit_cost||0)+Number.EPSILON)*100),estimatedLoss=estimatedLossCents/100;
   if(!await themedConfirm(`This will remove ${qty} units valued at ${money(estimatedLoss)} from stock. Continue?`))return;
   const {error}=await sb.rpc('gc_record_stock_movement',{p_product_id:Number(id),p_movement_date:today,p_movement_type:kind,p_quantity:qty,p_unit_price:Number(p.unit_cost||0),p_amount:estimatedLoss,p_description:note});if(error)throw error;
@@ -3324,7 +3369,7 @@ window.editWorker=async function(id){
  function renderTeacherReturns(){const el=$t('gcTeacherReturnRows');if(!el)return;const head=['SSN/NRC','Surname','Firstname','Other Name','Gross Wage','Employer Share','Employee Share','Actions'];const body=teacherReturns.map(r=>[escT([r.ssno,r.nrc_no].filter(Boolean).join(' / ')),escT(r.surname),escT(r.firstname),escT(r.other_name||''),money(r.gross_wage),money(r.employer_share),money(r.employee_share),`<span class="gc-return-actions"><button type="button" class="worker-edit-icon" title="Edit return details" aria-label="Edit return details" onclick="gcEditTeacherReturn('${r.id}')">✎</button><button type="button" class="gc-return-delete" title="Delete return details" aria-label="Delete return details" onclick="gcDeleteTeacherReturn('${r.id}')">×</button></span>`]);el.innerHTML=tbl([head,...body],'No teacher return details saved yet. Add each teacher above.');}
  async function loadTeacherReturns(){if(!sb||!user)return;const {data,error}=await sb.from('gc_teacher_napsa_returns').select('*').order('year',{ascending:false}).order('month',{ascending:false});if(error){if(!window.gcTeacherReturnTableWarned){window.gcTeacherReturnTableWarned=true;appAlert('Teacher return records could not be refreshed. Existing displayed records have been retained. Check the table and its RLS policies. '+error.message);}return}teacherReturns=data||[];window.gcTeacherReturnTableWarned=false;renderTeacherReturns();}
  function resetForm(){const f=$t('gcTeacherReturnForm');f.reset();$t('gcTeacherReturnId').value='';$t('gcTeacherAccount').value='';if($t('gcTeacherEmployerRate'))$t('gcTeacherEmployerRate').value='5';if($t('gcTeacherEmployeeRate'))$t('gcTeacherEmployeeRate').value='5';$t('gcTeacherYear').value=new Date().getFullYear();$t('gcTeacherMonth').value=String(new Date().getMonth()+1);if($t('gcTeacherSSNNRC'))$t('gcTeacherSSNNRC').value='';if($t('gcTeacherNRCNo'))$t('gcTeacherNRCNo').value='';$t('gcTeacherReturnSave').textContent='Save return details';$t('gcTeacherReturnCancel').hidden=true;refreshTeacherChoices();updateShare()}
- window.gcEditTeacherReturn=id=>{const r=teacherReturns.find(x=>String(x.id)===String(id));if(!r)return;const fields={gcTeacherReturnId:r.id,gcTeacherWorker:r.worker_id,gcTeacherAccount:r.account_number,gcTeacherYear:r.year,gcTeacherMonth:String(r.month),gcTeacherSSNNRC:r.ssno||'',gcTeacherNRCNo:r.nrc_no||'',gcTeacherSurname:r.surname||'',gcTeacherFirstname:r.firstname||'',gcTeacherOtherName:r.other_name||'',gcTeacherGross:r.gross_wage,gcTeacherEmployerRate:r.employer_rate??5,gcTeacherEmployeeRate:r.employee_rate??5};Object.entries(fields).forEach(([id,v])=>{if($t(id))$t(id).value=v});$t('gcTeacherReturnSave').textContent='Save changes';$t('gcTeacherReturnCancel').hidden=false;if($t('gcTeacherReturnContent'))$t('gcTeacherReturnContent').hidden=false;if($t('gcTeacherReturnToggle')){$t('gcTeacherReturnToggle').textContent='−';$t('gcTeacherReturnToggle').setAttribute('aria-expanded','true')}$t('gcTeacherReturnPanel').scrollIntoView({behavior:'smooth',block:'start'});updateShare()};
+ window.gcEditTeacherReturn=id=>{const r=teacherReturns.find(x=>String(x.id)===String(id));if(!r)return;const fields={gcTeacherReturnId:r.id,gcTeacherWorker:r.worker_id,gcTeacherAccount:r.account_number,gcTeacherYear:r.year,gcTeacherMonth:String(r.month),gcTeacherSSNNRC:r.ssno||'',gcTeacherNRCNo:r.nrc_no||'',gcTeacherSurname:r.surname||'',gcTeacherFirstname:r.firstname||'',gcTeacherOtherName:r.other_name||'',gcTeacherGross:r.gross_wage,gcTeacherEmployerRate:r.employer_rate??5,gcTeacherEmployeeRate:r.employee_rate??5};Object.entries(fields).forEach(([id,v])=>{if($t(id))$t(id).value=v});$t('gcTeacherReturnSave').textContent='Save changes';$t('gcTeacherReturnCancel').hidden=false;if($t('gcTeacherReturnContent'))$t('gcTeacherReturnContent').hidden=false;if($t('gcTeacherReturnToggle')){$t('gcTeacherReturnToggle').textContent='−';$t('gcTeacherReturnToggle').setAttribute('aria-expanded','true')}$t('gcTeacherWorker')?.focus({preventScroll:true});updateShare()};
  async function deleteTeacherReturn(id){
   const r=teacherReturns.find(x=>String(x.id)===String(id));if(!r)return;
   const overlay=document.createElement('div');overlay.className='gc-payroll-modal-overlay';
@@ -3343,7 +3388,7 @@ window.editWorker=async function(id){
   };
  }
  window.gcDeleteTeacherReturn=id=>deleteTeacherReturn(id);
- function init(){if(!$t('gcTeacherReturnForm')||$t('gcTeacherReturnForm').dataset.ready)return;$t('gcTeacherReturnForm').dataset.ready='1';$t('gcTeacherGross').addEventListener('input',updateShare);$t('gcTeacherEmployerRate').addEventListener('input',updateShare);$t('gcTeacherEmployeeRate').addEventListener('input',updateShare);$t('gcTeacherWorker').addEventListener('change',()=>{const w=teacherList().find(x=>String(x.id)===String($t('gcTeacherWorker').value));if(!w)return;const parts=String(w.full_name||'').trim().split(/\s+/);$t('gcTeacherFirstname').value=parts.shift()||'';$t('gcTeacherSurname').value=parts.pop()||'';$t('gcTeacherOtherName').value=parts.join(' ')});$t('gcTeacherReturnCancel').onclick=resetForm;const toggle=$t('gcTeacherReturnToggle'),content=$t('gcTeacherReturnContent');if(toggle&&content){content.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.textContent='＋';toggle.onclick=()=>{content.hidden=!content.hidden;toggle.setAttribute('aria-expanded',String(!content.hidden));toggle.textContent=content.hidden?'＋':'−'}}$t('gcTeacherReturnForm').addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget;if(form.dataset.saving==='true')return;form.dataset.saving='true';const save=$t('gcTeacherReturnSave');if(save){save.disabled=true;save.dataset.oldText=save.textContent;save.textContent='Saving return…'}try{if(userRole!=='administrator')return appAlert('Administrator access required.');const wid=$t('gcTeacherWorker').value,w=teacherList().find(x=>String(x.id)===String(wid));if(!w)return appAlert('Select a worker whose job description is Teacher or Owner.');const nameParts=String(w.full_name||'').trim().split(/\s+/),surname=$t('gcTeacherSurname').value.trim(),firstname=$t('gcTeacherFirstname').value.trim();const account=$t('gcTeacherAccount').value.trim(),year=Number($t('gcTeacherYear').value),month=Number($t('gcTeacherMonth').value);if(!account||account.length>40||!Number.isInteger(year)||year<2000||year>2100||!Number.isInteger(month)||month<1||month>12)return appAlert('Enter a valid employer account number, return year and return month.');const gross=cents($t('gcTeacherGross').value),employerRate=rateValue('gcTeacherEmployerRate'),employeeRate=rateValue('gcTeacherEmployeeRate');if(!Number.isFinite(gross)||gross<=0)return appAlert('Enter a gross wage greater than zero.');if(employerRate===null||employeeRate===null)return appAlert('Contribution rates must be between 0 and 100 percent.');const payload={user_id:user.id,worker_id:wid,account_number:$t('gcTeacherAccount').value.trim(),year:Number($t('gcTeacherYear').value),month:Number($t('gcTeacherMonth').value),ssno:$t('gcTeacherSSNNRC').value.trim()||null,nrc_no:$t('gcTeacherNRCNo').value.trim()||null,surname,firstname,other_name:$t('gcTeacherOtherName').value.trim()||null,gross_wage:gross,employer_rate:employerRate,employee_rate:employeeRate,employer_share:contribution(gross,employerRate),employee_share:contribution(gross,employeeRate)};const id=$t('gcTeacherReturnId').value;const duplicate=teacherReturns.find(r=>String(r.id)!==String(id)&&String(r.worker_id)===String(wid)&&Number(r.year)===year&&Number(r.month)===month);if(duplicate)return appAlert('A Teacher NAPSA return already exists for this worker and month. Edit the existing return instead of adding another.');const result=id?await sb.from('gc_teacher_napsa_returns').update(payload).eq('id',id).eq('user_id',user.id).select('id').maybeSingle():await sb.from('gc_teacher_napsa_returns').insert(payload).select('id').maybeSingle();if(result.error)return appAlert('Teacher return details could not be saved: '+result.error.message);if(!result.data?.id)return appAlert('Supabase did not confirm the teacher return was saved.');await loadTeacherReturns();resetForm();toast(id?'Teacher return details updated':'Teacher return details saved')}catch(error){appAlert('Teacher return details could not be saved: '+(error?.message||String(error)))}finally{form.dataset.saving='false';if(save){save.disabled=false;save.textContent=save.dataset.oldText||'Save return details'}}});refreshTeacherChoices();resetForm();loadTeacherReturns();}
+ function init(){if(!$t('gcTeacherReturnForm')||$t('gcTeacherReturnForm').dataset.ready)return;$t('gcTeacherReturnForm').dataset.ready='1';$t('gcTeacherGross').addEventListener('input',updateShare);$t('gcTeacherEmployerRate').addEventListener('input',updateShare);$t('gcTeacherEmployeeRate').addEventListener('input',updateShare);$t('gcTeacherWorker').addEventListener('change',()=>{const w=teacherList().find(x=>String(x.id)===String($t('gcTeacherWorker').value));if(!w)return;const parts=String(w.full_name||'').trim().split(/\s+/);$t('gcTeacherFirstname').value=parts.shift()||'';$t('gcTeacherSurname').value=parts.pop()||'';$t('gcTeacherOtherName').value=parts.join(' ')});$t('gcTeacherReturnCancel').onclick=()=>{resetForm();closeTeacherReturnForm()};const toggle=$t('gcTeacherReturnToggle'),content=$t('gcTeacherReturnContent'),closeButton=$t('gcTeacherReturnClose');const closeTeacherReturnForm=()=>{if(content)content.hidden=true;if(toggle){toggle.setAttribute('aria-expanded','false');toggle.textContent='＋';toggle.focus({preventScroll:true})}};if(toggle&&content){content.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.textContent='＋';toggle.onclick=()=>{content.hidden=!content.hidden;toggle.setAttribute('aria-expanded',String(!content.hidden));toggle.textContent=content.hidden?'＋':'−';if(!content.hidden)$t('gcTeacherWorker')?.focus({preventScroll:true})};content.addEventListener('click',e=>{if(e.target===content)closeTeacherReturnForm()});closeButton?.addEventListener('click',closeTeacherReturnForm);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!content.hidden)closeTeacherReturnForm()})}$t('gcTeacherReturnForm').addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget;if(form.dataset.saving==='true')return;form.dataset.saving='true';const save=$t('gcTeacherReturnSave');if(save){save.disabled=true;save.dataset.oldText=save.textContent;save.textContent='Saving return…'}try{if(userRole!=='administrator')return appAlert('Administrator access required.');const wid=$t('gcTeacherWorker').value,w=teacherList().find(x=>String(x.id)===String(wid));if(!w)return appAlert('Select a worker whose job description is Teacher or Owner.');const nameParts=String(w.full_name||'').trim().split(/\s+/),surname=$t('gcTeacherSurname').value.trim(),firstname=$t('gcTeacherFirstname').value.trim();const account=$t('gcTeacherAccount').value.trim(),year=Number($t('gcTeacherYear').value),month=Number($t('gcTeacherMonth').value);if(!account||account.length>40||!Number.isInteger(year)||year<2000||year>2100||!Number.isInteger(month)||month<1||month>12)return appAlert('Enter a valid employer account number, return year and return month.');const gross=cents($t('gcTeacherGross').value),employerRate=rateValue('gcTeacherEmployerRate'),employeeRate=rateValue('gcTeacherEmployeeRate');if(!Number.isFinite(gross)||gross<=0)return appAlert('Enter a gross wage greater than zero.');if(employerRate===null||employeeRate===null)return appAlert('Contribution rates must be between 0 and 100 percent.');const payload={user_id:user.id,worker_id:wid,account_number:$t('gcTeacherAccount').value.trim(),year:Number($t('gcTeacherYear').value),month:Number($t('gcTeacherMonth').value),ssno:$t('gcTeacherSSNNRC').value.trim()||null,nrc_no:$t('gcTeacherNRCNo').value.trim()||null,surname,firstname,other_name:$t('gcTeacherOtherName').value.trim()||null,gross_wage:gross,employer_rate:employerRate,employee_rate:employeeRate,employer_share:contribution(gross,employerRate),employee_share:contribution(gross,employeeRate)};const id=$t('gcTeacherReturnId').value;const duplicate=teacherReturns.find(r=>String(r.id)!==String(id)&&String(r.worker_id)===String(wid)&&Number(r.year)===year&&Number(r.month)===month);if(duplicate)return appAlert('A Teacher NAPSA return already exists for this worker and month. Edit the existing return instead of adding another.');const result=id?await sb.from('gc_teacher_napsa_returns').update(payload).eq('id',id).eq('user_id',user.id).select('id').maybeSingle():await sb.from('gc_teacher_napsa_returns').insert(payload).select('id').maybeSingle();if(result.error)return appAlert('Teacher return details could not be saved: '+result.error.message);if(!result.data?.id)return appAlert('Supabase did not confirm the teacher return was saved.');await loadTeacherReturns();resetForm();closeTeacherReturnForm();toast(id?'Teacher return details updated':'Teacher return details saved')}catch(error){appAlert('Teacher return details could not be saved: '+(error?.message||String(error)))}finally{form.dataset.saving='false';if(save){save.disabled=false;save.textContent=save.dataset.oldText||'Save return details'}}});refreshTeacherChoices();resetForm();loadTeacherReturns();}
  const oldRenderPayroll=window.renderPayroll; if(typeof oldRenderPayroll==='function')window.renderPayroll=function(){oldRenderPayroll();refreshTeacherChoices();renderTeacherReturns()};
  const originalLoad=window.loadRecords; // loadRecords is lexical, so also refresh after page opens
  document.addEventListener('click',e=>{const b=e.target.closest('[data-page="payroll"]');if(b)setTimeout(()=>{init();loadTeacherReturns()},250)});
@@ -7124,11 +7169,7 @@ window.gcDownloadCsv=function(filename,rows){
   return all;
  }
  let rpcWarningShown=false,runInProgress=false;
- function setMigrationNotice(show){
-  let node=$('gcAutoDailyRepaymentMigrationNotice');
-  if(!node&&show){node=document.createElement('p');node.id='gcAutoDailyRepaymentMigrationNotice';node.className='hint';node.textContent='Automatic daily repayments are not active yet. Run GC_TRADE_PAYABLES_AUTOMATIC_DAILY_REPAYMENTS.sql in Supabase SQL Editor once.';const anchor=$('gcAutoDailyRepaymentHint')||$('repaymentPreview');if(anchor?.parentNode)anchor.parentNode.insertBefore(node,anchor.nextSibling);}
-  if(node)node.style.display=show?'block':'none';
- }
+ function setMigrationNotice(show){const node=$('gcAutoDailyRepaymentMigrationNotice');if(node)node.remove();void show;}
  async function applyAutomaticDailyRepayments(){
   if(runInProgress||userRole!=='administrator'||!sb||!user?.id)return 0;
   runInProgress=true;
@@ -7203,7 +7244,6 @@ window.gcDownloadCsv=function(filename,rows){
  .gc-input-modal-field>textarea{min-height:88px;resize:vertical}
  .gc-input-modal-field>input:focus,.gc-input-modal-field>select:focus,.gc-input-modal-field>textarea:focus{border-color:#003366;box-shadow:0 0 0 3px rgba(0,51,102,.13)}
  .gc-input-modal-field>input::placeholder,.gc-input-modal-field>textarea::placeholder{color:#6B7280;opacity:1}
- .gc-input-modal-hint{display:block;margin-top:5px;color:#4B5563;font-size:11px;font-weight:500;line-height:1.4;text-transform:none}
  .gc-input-modal-error{display:none;margin:12px 0 0;padding:9px 11px;border:1px solid #DC2626;border-radius:8px;background:#FEF2F2;color:#991B1B;font-size:12px;font-weight:650}
  .gc-input-modal-error.show{display:block}
  .gc-input-modal-actions{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin-top:19px;padding-top:13px;border-top:1px solid #E5E7EB}
@@ -7224,7 +7264,7 @@ window.gcDownloadCsv=function(filename,rows){
    const dialog=document.createElement('section');dialog.className='gc-input-modal';dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',String(config.title||'ENTER DETAILS'));
    const heading=document.createElement('header');heading.className='gc-input-modal-header';
    const title=document.createElement('h2');title.className='gc-input-modal-title';title.textContent=esc(config.title||'ENTER DETAILS');heading.appendChild(title);
-   if(config.description){const desc=document.createElement('p');desc.className='gc-input-modal-description';desc.textContent=esc(config.description);heading.appendChild(desc)}
+   
    dialog.appendChild(heading);
    const form=document.createElement('form');form.noValidate=true;form.autocomplete='off';
    const grid=document.createElement('div');grid.className='gc-input-modal-fields';
@@ -7245,8 +7285,7 @@ window.gcDownloadCsv=function(filename,rows){
     if(field.disabled)control.disabled=true;
     ['min','max','step','minlength','maxlength','pattern'].forEach(k=>{if(field[k]!==undefined&&field[k]!==null&&field[k]!=='')control.setAttribute(k,String(field[k]))});
     wrap.appendChild(control);
-    let hintNode=null;if(field.hint){hintNode=document.createElement('small');hintNode.className='gc-input-modal-hint';hintNode.textContent=esc(field.hint);wrap.appendChild(hintNode)}
-    grid.appendChild(wrap);controls.set(id,{control,field,wrap,hintNode});
+    grid.appendChild(wrap);controls.set(id,{control,field,wrap});
    });
    form.appendChild(grid);
    const error=document.createElement('div');error.className='gc-input-modal-error';error.setAttribute('role','alert');error.setAttribute('aria-live','polite');form.appendChild(error);
@@ -7257,8 +7296,8 @@ window.gcDownloadCsv=function(filename,rows){
    let done=false,submitting=false;
    const valuesNow=()=>{const out={};for(const [id,entry] of controls)out[id]=entry.control.value;return out};
    const showError=message=>{error.textContent=esc(message||'Please check the information entered.');error.classList.add('show')};
-   const applyDynamic=updates=>{if(!updates||typeof updates!=='object')return;for(const [id,change] of Object.entries(updates)){const entry=controls.get(id);if(!entry||!change||typeof change!=='object')continue;for(const key of ['min','max','step'])if(Object.prototype.hasOwnProperty.call(change,key)){if(change[key]===null||change[key]==='')entry.control.removeAttribute(key);else entry.control.setAttribute(key,String(change[key]));}if(Object.prototype.hasOwnProperty.call(change,'hint')){const message=String(change.hint||'');if(message&&!entry.hintNode){entry.hintNode=document.createElement('small');entry.hintNode.className='gc-input-modal-hint';entry.wrap.appendChild(entry.hintNode)}if(entry.hintNode){entry.hintNode.textContent=message;entry.hintNode.hidden=!message;}}}};
-   const runOnChange=()=>{if(typeof config.onChange!=='function')return;try{applyDynamic(config.onChange(valuesNow())||null)}catch(err){console.warn('The form could not refresh a field hint:',err)}};
+   const applyDynamic=updates=>{if(!updates||typeof updates!=='object')return;for(const [id,change] of Object.entries(updates)){const entry=controls.get(id);if(!entry||!change||typeof change!=='object')continue;for(const key of ['min','max','step'])if(Object.prototype.hasOwnProperty.call(change,key)){if(change[key]===null||change[key]==='')entry.control.removeAttribute(key);else entry.control.setAttribute(key,String(change[key]));}}};
+   const runOnChange=()=>{if(typeof config.onChange!=='function')return;try{applyDynamic(config.onChange(valuesNow())||null)}catch(err){console.warn('The form could not refresh field constraints:',err)}};
    const finish=value=>{if(done)return;done=true;document.removeEventListener('keydown',onKey);overlay.removeEventListener('mousedown',onBackdrop);window.gcThemedFormActive=false;overlay.remove();if(previousFocus&&typeof previousFocus.focus==='function')setTimeout(()=>previousFocus.focus({preventScroll:true}),0);resolve(value)};
    const onKey=e=>{if(e.key==='Escape'){e.preventDefault();finish(null)}};
    const onBackdrop=e=>{if(e.target===overlay&&!submitting)finish(null)};
@@ -8237,7 +8276,7 @@ window.gcDownloadCsv=function(filename,rows){
  const prevRefresh=window.gcRefreshDashboardFinancials;
  if(typeof prevRefresh==='function'&&!prevRefresh.__gcWorkingCapitalWrapped){const wrapped=function(...args){const result=prevRefresh.apply(this,args);try{renderDetails()}catch(e){console.warn('Working-capital summary could not refresh:',e)}return result};wrapped.__gcWorkingCapitalWrapped=true;window.gcRefreshDashboardFinancials=wrapped}
  async function loadWorkingCapitalSidecars(){if(!sb||!user?.id||userRole!=='administrator')return;const safe=async(table,order)=>{try{const q=sb.from(table).select('*').eq('user_id',user.id);const result=order?await q.order(order,{ascending:true}):await q;if(result.error)return {ok:false,rows:[]};return {ok:true,rows:result.data||[]}}catch(_){return {ok:false,rows:[]}}};const [petty,advances,assets]=await Promise.all([safe('gc_petty_cash','entry_date'),safe('gc_payroll_advances','advance_date'),safe('gc_fixed_assets','purchase_date')]);window.gcPettyCashRows=petty.rows;window.gcPettyCashLoaded=petty.ok;window.gcPayrollAdvances=advances.rows;window.gcPayrollAdvancesLoaded=advances.ok;if(typeof gcFixedAssetRows!=='undefined'){gcFixedAssetRows=assets.rows;gcFixedAssetRowsLoaded=assets.ok;window.gcFixedAssetRows=gcFixedAssetRows;window.gcFixedAssetRowsLoaded=assets.ok}window.dispatchEvent(new Event('gcWorkingCapitalSourcesUpdated'))}
- const oldLoad=window.loadRecords;if(typeof oldLoad==='function'&&!oldLoad.__gcWorkingCapitalWrapped){const wrapped=async function(...args){const result=await oldLoad.apply(this,args);try{await loadWorkingCapitalSidecars();window.gcBuildWorkingCapitalMovements();renderDetails()}catch(e){console.warn('Working-capital refresh issue:',e)}return result};wrapped.__gcWorkingCapitalWrapped=true;window.loadRecords=wrapped;}
+ const oldLoad=window.loadRecords;if(typeof oldLoad==='function'&&!oldLoad.__gcWorkingCapitalWrapped){const wrapped=async function(...args){const initial=!window.gcRecordsInitialLoadComplete;const result=await oldLoad.apply(this,args);const refresh=async()=>{try{await loadWorkingCapitalSidecars();window.gcBuildWorkingCapitalMovements();renderDetails()}catch(e){console.warn('Working-capital refresh issue:',e)}};if(initial)await refresh();else{const run=()=>{refresh().catch(e=>console.warn('Background working-capital refresh failed:',e))};if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(run,{timeout:1200});else setTimeout(run,40)}return result};wrapped.__gcWorkingCapitalWrapped=true;window.loadRecords=wrapped;}
  const oldRun=window.gcRunAccurateReportV98;if(typeof oldRun==='function'&&!oldRun.__gcWorkingCapitalWrapped){const wrapped=function(...args){const result=oldRun.apply(this,args);setTimeout(()=>{try{renderDetails()}catch(_){ }},0);return result};wrapped.__gcWorkingCapitalWrapped=true;window.gcRunAccurateReportV98=wrapped;window.runReport=wrapped;}
  window.addEventListener('gcCompanyMovementsUpdated',()=>{setTimeout(renderDetails,0)});
  window.addEventListener('gcWorkingCapitalSourcesUpdated',()=>{setTimeout(()=>{try{window.gcRefreshDashboardFinancials?.();renderDetails()}catch(_){ }},0)});
@@ -8819,17 +8858,30 @@ window.gcDownloadCsv=function(filename,rows){
    if(pageName==='liabilities'){
     if($('pageTitle'))$('pageTitle').textContent='LIABILITIES';
     render();
-    if(!window.gcLiabilitiesLoaded)await loadRows();
+    if(!window.gcLiabilitiesLoaded)scheduleLiabilityRefresh();
    }
    return result;
   };
   wrapped.__gcLiabilitiesWrapped=true;window.page=wrapped;
  }
+ let liabilityRefreshQueued=false,liabilityRefreshRunning=false;
+ const scheduleLiabilityRefresh=()=>{
+  if(liabilityRefreshQueued||liabilityRefreshRunning||typeof userRole==='undefined'||userRole!=='administrator')return;
+  liabilityRefreshQueued=true;
+  const run=()=>{
+   liabilityRefreshQueued=false;
+   const page=$('page-liabilities');
+   if(!page||page.classList.contains('hidden')||liabilityRefreshRunning)return;
+   liabilityRefreshRunning=true;
+   Promise.resolve(loadRows()).catch(error=>console.warn('Background liabilities refresh failed:',error)).finally(()=>{liabilityRefreshRunning=false});
+  };
+  if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(run,{timeout:700});else setTimeout(run,0);
+ };
  const previousLoad=window.loadRecords;
  if(typeof previousLoad==='function'&&!previousLoad.__gcLiabilitiesWrapped){
   const wrapped=async function(){
    const result=await previousLoad.apply(this,arguments);
-   if(typeof userRole!=='undefined'&&userRole==='administrator')await loadRows();
+   if(typeof userRole!=='undefined'&&userRole==='administrator')scheduleLiabilityRefresh();
    else{window.gcLiabilityRows=[];window.gcLiabilityPaymentRows=[];window.gcLiabilitiesLoaded=false}
    return result;
   };

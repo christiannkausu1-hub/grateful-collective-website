@@ -12,12 +12,12 @@ class PwaCacheIsolationTests(unittest.TestCase):
         self.audit_workflow = (ROOT / ".github/workflows/website-audit-loop.yml").read_text(encoding="utf-8")
 
     def test_service_worker_uses_a_new_grateful_collective_cache_namespace(self):
-        self.assertIn("grateful-collective-v158-origin-isolated", self.worker)
+        self.assertIn("grateful-collective-v159-origin-isolated", self.worker)
 
     def test_versioned_stylesheets_are_precached_and_cache_first(self):
         self.assertIn("'./gc-mobile-compact.css?v=2'", self.worker)
         self.assertIn("'./gc-mobile-native.css?v=6'", self.worker)
-        self.assertIn("'./gc-app-v1.js?v=1'", self.worker)
+        self.assertIn("'./gc-app-v1.js?v=2'", self.worker)
         self.assertIn("'/gc-app-v1.js'", self.worker)
         self.assertIn("GC_CACHE_FIRST_PATHS.has(url.pathname)", self.worker)
         self.assertIn("const cached = await cache.match(request)", self.worker)
