@@ -312,6 +312,114 @@ def repair_html_file(path: Path, root: Path) -> list[dict[str, str]]:
     return report
 
 
+class _HTMLIdReferences(HTMLParser):
+    """Collect literal ID definitions and same-page/accessibility ID references."""
+
+    REFERENCE_ATTRIBUTES = {
+        "href", "for", "aria-labelledby", "aria-describedby",
+        "aria-controls", "aria-owns", "aria-flowto", "aria-details",
+    }
+    ATTRIBUTE_VALUE_RE = re.compile(
+        r"""(?P<name>\\b[a-z_:][-a-z0-9_:.]*?)\\s*=\\s*(?P<quote>["'])(?P<value>.*?) (?P=quote)""",
+        re.IGNORECASE | re.DOTALL,
+    )
+
+    def __init__(self, text: str):
+        super().__init__(convert_charrefs=False)
+        self.line_offsets = [0]
+        for match in re.finditer("\\n", text):
+            self.line_offsets.append(match.end())
+        self.ids: list[str] = []
+        self.references: list[tuple[int, int, str, str]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        raw = self.get_starttag_text() or ""
+        line, column = self.getpos()
+        tag_offset = self.line_offsets[line - 1] + column
+
+        for match in self.ATTRIBUTE_VALUE_RE.finditer(raw):
+            name = match.group("name").lower()
+            value = match.group("value")
+            value_start = tag_offset + match.start("value")
+
+            if name == "id":
+                self.ids.append(value)
+                continue
+            if name not in self.REFERENCE_ATTRIBUTES:
+                continue
+
+            if name == "href":
+                if not value.startswith("#") or len(value) < 2:
+                    continue
+                fragment = unquote(value[1:])
+                if re.fullmatch(r"[A-Za-z][\\w:.-]*", fragment):
+                    self.references.append((
+                        value_start + 1,
+                        value_start + len(value),
+                        fragment,
+                        name,
+                    ))
+                continue
+
+            tokens = list(re.finditer(r"\\S+", value))
+            if name == "for" and len(tokens) != 1:
+                continue
+            for token in tokens:
+                raw_token = token.group(0)
+                if re.fullmatch(r"[A-Za-z][\\w:.-]*", raw_token):
+                    self.references.append((
+                        value_start + token.start(),
+                        value_start + token.end(),
+                        raw_token,
+                        name,
+                    ))
+
+
+def repair_html_id_references(
+    path: Path, root: Path, dry_run: bool = False
+) -> list[dict[str, str]]:
+    """Correct case-only broken local ID references when the target is unique.
+
+    This is limited to same-page fragment links, label-for references, and
+    accessibility IDREF/IDREFS attributes. It never guesses a destination.
+    """
+    _require_safe_regular_file(path, root)
+    source = path.read_text(encoding="utf-8")
+    parser = _HTMLIdReferences(source)
+    parser.feed(source)
+    parser.close()
+
+    by_casefold: dict[str, list[str]] = {}
+    for ident in parser.ids:
+        by_casefold.setdefault(ident.casefold(), []).append(ident)
+
+    replacements: list[tuple[int, int, str]] = []
+    report: list[dict[str, str]] = []
+    for start, end, old_ident, attribute in parser.references:
+        if old_ident in parser.ids:
+            continue
+        candidates = by_casefold.get(old_ident.casefold(), [])
+        if len(candidates) != 1:
+            continue
+        new_ident = candidates[0]
+        if new_ident == old_ident:
+            continue
+        replacements.append((start, end, new_ident))
+        report.append({
+            "file": path.relative_to(root).as_posix(),
+            "tag": f"html-id-reference:{attribute}",
+            "from": old_ident,
+            "to": new_ident,
+        })
+
+    if replacements and not dry_run:
+        updated = source
+        for start, end, replacement in sorted(replacements, reverse=True):
+            updated = updated[:start] + replacement + updated[end:]
+        _write_text_atomic(path, updated, root)
+    return report
+
+
 def _known_module_block_pattern(path: Path, script_id: str) -> re.Pattern[str]:
     """Locate one allow-listed module in legacy HTML or the extracted app bundle."""
     if path.name == "gc-app-v1.js" and path.suffix.lower() == ".js":
