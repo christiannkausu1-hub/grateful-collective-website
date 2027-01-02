@@ -120,6 +120,9 @@ jobs:
       - name: Test unified working-capital snapshot calculations
         run: node tests/working-capital-snapshot.mjs
 
+      - name: Test receivable payment transaction-area integrity
+        run: node tests/receivables-payment.mjs
+
       - name: Start local website for browser smoke test
         shell: bash
         run: |
