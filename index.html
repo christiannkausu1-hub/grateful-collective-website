@@ -8666,5 +8666,78 @@ html body .gc-form-modal-close{flex:0 0 38px!important;width:38px!important;heig
 <link href="gc-mobile-native.css?v=6" rel="stylesheet"/>
 
 
+
+<style id="gc-laptop-sidebar-height-density-v1">
+/* Keep the complete navigation visible on ordinary laptop-height screens. */
+@media screen and (min-width:651px) and (max-height:900px) {
+  html[data-gc-device="laptop"] body #app #side {
+    gap:8px!important;
+    padding:10px 12px 8px!important;
+    overflow-y:auto!important;
+    overscroll-behavior:contain!important;
+  }
+  html[data-gc-device="laptop"] body #app #side .logo {
+    min-height:38px!important;
+    gap:8px!important;
+    padding:0 3px!important;
+  }
+  html[data-gc-device="laptop"] body #app #side .gc-mark {
+    flex:0 0 32px!important;
+    width:32px!important;
+    height:32px!important;
+  }
+  html[data-gc-device="laptop"] body #app #side .gc-logo-text {
+    font-size:10px!important;
+    line-height:1.12!important;
+    letter-spacing:.06em!important;
+  }
+  html[data-gc-device="laptop"] body #app #side .nav {
+    gap:2px!important;
+    margin:0!important;
+    flex:1 1 auto!important;
+  }
+  html[data-gc-device="laptop"] body #app #side .nav>button,
+  html[data-gc-device="laptop"] body #app #side .nav-sub button {
+    min-height:31px!important;
+    padding:5px 9px!important;
+    gap:8px!important;
+    font-size:11px!important;
+    line-height:1.15!important;
+  }
+  html[data-gc-device="laptop"] body #app #side .gc-side-icon {
+    flex:0 0 18px!important;
+    width:18px!important;
+    min-width:18px!important;
+    font-size:15px!important;
+  }
+  html[data-gc-device="laptop"] body #app #side .navgroup {
+    margin-top:3px!important;
+    padding-top:4px!important;
+  }
+  html[data-gc-device="laptop"] body #app #side .gc-school-toggle {
+    min-height:31px!important;
+    padding:5px 8px!important;
+    gap:7px!important;
+    font-size:11px!important;
+    line-height:1.15!important;
+  }
+  html[data-gc-device="laptop"] body #app #side #gcSchoolNavItems {
+    margin-top:2px!important;
+  }
+  html[data-gc-device="laptop"] body #app #side .nav-sub {
+    gap:1px!important;
+    margin-left:6px!important;
+    padding-left:6px!important;
+  }
+  html[data-gc-device="laptop"] body #app #side .nav-sub button {
+    min-height:27px!important;
+    padding:4px 7px!important;
+    font-size:10px!important;
+  }
+  html[data-gc-device="laptop"] body #app #side #signout {
+    margin-top:4px!important;
+  }
+}
+</style>
 </body>
 </html>
