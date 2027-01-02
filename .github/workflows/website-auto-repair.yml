@@ -57,7 +57,6 @@ jobs:
     permissions:
       contents: write
       issues: write
-      pull-requests: write
     if: (github.event_name != 'push' || github.actor != 'github-actions[bot]') && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -602,7 +601,7 @@ jobs:
                   '',
                   'No database schema, credentials or authenticated records were modified.',
                 ];
-                const repairBody = repairLines.join('\\n');
+                const repairBody = repairLines.join('\n');
                 if (existing) {
                   await github.rest.issues.createComment({
                     owner, repo, issue_number: existing.number,
@@ -636,8 +635,19 @@ jobs:
                 await core.summary
                   .addHeading('Verified repairs published')
                   .addLink('Open repair branch', repairBranchUrl)
-                  .addRaw('\\n')
+                  .addRaw('\n')
                   .addLink('Create protected pull request', repairCompareUrl)
+                  .write();
+                return;
+              }
+              if (existing && String(existing.body || '').includes('## Verified automatic repairs are ready for review')) {
+                await github.rest.issues.createComment({
+                  owner, repo, issue_number: existing.number,
+                  body: `The latest repair/audit cycle completed cleanly in [run #${context.runNumber}](${runUrl}), but the previously verified repair branch has not yet reached main. Keeping this tracking issue open until that branch is merged.`
+                });
+                await core.summary
+                  .addHeading('Verified repair still awaiting merge')
+                  .addLink('Open recovery tracking issue', `${context.serverUrl}/${owner}/${repo}/issues/${existing.number}`)
                   .write();
                 return;
               }
