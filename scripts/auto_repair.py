@@ -1041,10 +1041,18 @@ def run(root: Path, dry_run: bool = False) -> dict[str, Any]:
         else:
             fixes.extend(repair_html_file(path, root))
 
+        fixes.extend(repair_html_id_references(path, root, dry_run=dry_run))
         fixes.extend(repair_expense_escape_helper(path, root, dry_run=dry_run))
         fixes.extend(repair_known_liability_module_markup(path, root, dry_run=dry_run))
         fixes.extend(repair_login_password_toggle_hit_area(path, root, dry_run=dry_run))
         fixes.extend(repair_login_form_label_associations(path, root, dry_run=dry_run))
+
+    # Script modules are bundled into gc-app-v1.js on the production site.
+    # Continue applying only the exact module-ID allow-list to those preserved blocks.
+    app_bundle = root / "gc-app-v1.js"
+    if _is_safe_regular_file(app_bundle, root):
+        fixes.extend(repair_expense_escape_helper(app_bundle, root, dry_run=dry_run))
+        fixes.extend(repair_known_liability_module_markup(app_bundle, root, dry_run=dry_run))
 
     for path in iter_website_sources(root, ".css"):
         if dry_run:
@@ -1090,6 +1098,12 @@ def run(root: Path, dry_run: bool = False) -> dict[str, Any]:
             repair_service_worker_file(service_worker, root, dry_run=dry_run)
         )
 
+    index = root / "index.html"
+    if _is_safe_regular_file(index, root) and _is_safe_regular_file(service_worker, root):
+        fixes.extend(
+            repair_app_bundle_precache(index, service_worker, root, dry_run=dry_run)
+        )
+
     return {
         "mode": "dry-run" if dry_run else "apply",
         "fixed_count": len(fixes),
@@ -1098,8 +1112,10 @@ def run(root: Path, dry_run: bool = False) -> dict[str, Any]:
             "unique case-only local asset reference corrections in HTML attributes, "
             "srcset image candidates, inline CSS, nested website CSS url() and quoted @import "
             "paths, manifest src assets and the static service-worker GC_ASSETS list, "
-            "plus restoration of known missing HTML-escaping helpers in the expenses, company-report, keyboard/print and bulk-record modules, "
-            "and explicit HTML closure plus icon restoration in the known liabilities module, "
+            "plus restoration of the current app-bundle URL in the service-worker precache, "
+            "plus correction of uniquely case-matched same-page links, form labels and accessibility ID references, "
+            "plus restoration of known missing HTML-escaping helpers in expenses, company-report, keyboard/print and bulk-record modules in HTML or the cached app bundle, "
+            "and explicit HTML closure plus icon restoration in the known liabilities module in HTML or the cached app bundle, "
             "and a 32px tap height for the exact SHOW PASSWORD label, "
             "plus explicit label associations for the login Email and Password fields"
         ),
