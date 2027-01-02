@@ -792,6 +792,248 @@ def repair_login_password_toggle_hit_area(
     }]
 
 
+IMAGE_DIMENSION_SCAN_LIMIT = 1024 * 1024
+JPEG_SOF_MARKERS = {
+    0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7,
+    0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF,
+}
+
+
+def _numeric_html_dimension(value: str | None) -> int | None:
+    if value is None or not re.fullmatch(r"\s*[1-9]\d*\s*", value):
+        return None
+    try:
+        return int(value.strip())
+    except ValueError:
+        return None
+
+
+def _image_dimensions(path: Path, root: Path) -> tuple[int, int] | None:
+    """Read intrinsic dimensions from safe local PNG, GIF or JPEG headers."""
+    if not _is_safe_regular_file(path, root):
+        return None
+    try:
+        with path.open("rb") as stream:
+            data = stream.read(IMAGE_DIMENSION_SCAN_LIMIT)
+    except OSError:
+        return None
+
+    if len(data) >= 24 and data[:8] == b"\x89PNG\r\n\x1a\n" and data[12:16] == b"IHDR":
+        width = int.from_bytes(data[16:20], "big")
+        height = int.from_bytes(data[20:24], "big")
+        return (width, height) if width and height else None
+
+    if len(data) >= 10 and data[:6] in (b"GIF87a", b"GIF89a"):
+        width = int.from_bytes(data[6:8], "little")
+        height = int.from_bytes(data[8:10], "little")
+        return (width, height) if width and height else None
+
+    if len(data) >= 30 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        chunk = data[12:16]
+        if chunk == b"VP8X":
+            width = 1 + int.from_bytes(data[24:27], "little")
+            height = 1 + int.from_bytes(data[27:30], "little")
+            return (width, height) if width and height else None
+        if chunk == b"VP8 " and data[23:26] == b"\x9d\x01\x2a":
+            width = int.from_bytes(data[26:28], "little") & 0x3FFF
+            height = int.from_bytes(data[28:30], "little") & 0x3FFF
+            return (width, height) if width and height else None
+        if chunk == b"VP8L" and data[20:21] == b"\x2f" and len(data) >= 25:
+            b1, b2, b3, b4 = data[21:25]
+            width = 1 + (((b2 & 0x3F) << 8) | b1)
+            height = 1 + (((b4 & 0x0F) << 10) | (b3 << 2) | ((b2 & 0xC0) >> 6))
+            return (width, height) if width and height else None
+
+    if len(data) >= 4 and data[:2] == b"\xff\xd8":
+        index = 2
+        while index + 4 <= len(data):
+            if data[index] != 0xFF:
+                index += 1
+                continue
+            while index < len(data) and data[index] == 0xFF:
+                index += 1
+            if index >= len(data):
+                break
+            marker = data[index]
+            index += 1
+            if marker in (0xD8, 0xD9, 0x01) or 0xD0 <= marker <= 0xD7:
+                continue
+            if index + 2 > len(data):
+                break
+            segment_length = int.from_bytes(data[index:index + 2], "big")
+            if segment_length < 2:
+                break
+            if marker in JPEG_SOF_MARKERS:
+                if index + 7 > len(data):
+                    break
+                height = int.from_bytes(data[index + 3:index + 5], "big")
+                width = int.from_bytes(data[index + 5:index + 7], "big")
+                return (width, height) if width and height else None
+            index += segment_length
+    return None
+
+
+def _local_image_path(raw_url: str, source: Path, root: Path) -> Path | None:
+    parts = urlsplit(raw_url.strip())
+    if parts.scheme or parts.netloc or parts.path.startswith("//") or not parts.path:
+        return None
+    decoded = unquote(parts.path)
+    candidate = root / decoded.lstrip("/") if decoded.startswith("/") else source.parent / decoded
+    if not _inside_root(candidate, root) or not _is_safe_regular_file(candidate, root):
+        return None
+    return candidate
+
+
+def repair_safe_markup_and_image_performance(
+    path: Path, root: Path, dry_run: bool = False
+) -> list[dict[str, str]]:
+    """Harden new-tab links and repair safe image metadata in existing HTML.
+
+    Only deterministic changes are made:
+    - add noopener/noreferrer to links explicitly opening a new tab;
+    - add empty alt text only to images explicitly marked decorative;
+    - populate missing intrinsic image dimensions from safe local PNG/GIF/JPEG files.
+
+    No descriptive alt text is invented and no remote resource is fetched.
+    """
+    _require_safe_regular_file(path, root)
+    source = path.read_text(encoding="utf-8")
+
+    class SafeMarkupParser(HTMLParser):
+        def __init__(self, text: str):
+            super().__init__(convert_charrefs=False)
+            self.text = text
+            self.line_offsets = [0]
+            for line in text.splitlines(keepends=True):
+                self.line_offsets.append(self.line_offsets[-1] + len(line))
+            self.edits: list[tuple[int, int, str, list[dict[str, str]]]] = []
+
+        def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+            raw = self.get_starttag_text()
+            if not raw:
+                return
+            line, column = self.getpos()
+            if line < 1 or line > len(self.line_offsets):
+                return
+            start = self.line_offsets[line - 1] + column
+            end = start + len(raw)
+            if end > len(self.text):
+                return
+
+            values = {key.lower(): value for key, value in attrs if key}
+            updated_raw = raw
+            additions: list[str] = []
+            reports: list[dict[str, str]] = []
+
+            if tag.lower() == "a" and str(values.get("target") or "").strip().lower() == "_blank":
+                rel_match = re.search(
+                    r"""(?P<prefix>\brel\s*=\s*)(?:(?P<quote>["'])(?P<quoted>[^"']*)(?P=quote)|(?P<bare>[^\s>]+))""",
+                    updated_raw,
+                    re.IGNORECASE,
+                )
+                if rel_match:
+                    old_rel = rel_match.group("quoted") if rel_match.group("quote") else rel_match.group("bare")
+                    tokens = old_rel.split()
+                    normalized = {token.lower() for token in tokens}
+                    missing = [token for token in ("noopener", "noreferrer") if token not in normalized]
+                    if missing:
+                        new_rel = " ".join(tokens + missing)
+                        quote_char = rel_match.group("quote") or '"'
+                        replacement = rel_match.group("prefix") + quote_char + new_rel + quote_char
+                        updated_raw = (
+                            updated_raw[:rel_match.start()]
+                            + replacement
+                            + updated_raw[rel_match.end():]
+                        )
+                        reports.append({
+                            "file": path.relative_to(root).as_posix(),
+                            "tag": "external-new-tab-link-security",
+                            "from": f"rel={old_rel or '(empty)'}",
+                            "to": f"rel={new_rel}",
+                        })
+                else:
+                    additions.append('rel="noopener noreferrer"')
+                    reports.append({
+                        "file": path.relative_to(root).as_posix(),
+                        "tag": "external-new-tab-link-security",
+                        "from": "target=_blank without rel protection",
+                        "to": "target=_blank with rel=noopener noreferrer",
+                    })
+
+            if tag.lower() == "img":
+                role = str(values.get("role") or "").strip().lower()
+                aria_hidden = str(values.get("aria-hidden") or "").strip().lower()
+                if "alt" not in values and (aria_hidden == "true" or role in ("presentation", "none")):
+                    additions.append('alt=""')
+                    reports.append({
+                        "file": path.relative_to(root).as_posix(),
+                        "tag": "decorative-image-accessibility",
+                        "from": "explicitly decorative image without alt attribute",
+                        "to": 'alt=""',
+                    })
+
+                image_src = str(values.get("src") or "").strip()
+                width = _numeric_html_dimension(values.get("width"))
+                height = _numeric_html_dimension(values.get("height"))
+                missing_width = "width" not in values
+                missing_height = "height" not in values
+                if image_src and (missing_width or missing_height):
+                    image_path = _local_image_path(image_src, path, root)
+                    dimensions = _image_dimensions(image_path, root) if image_path else None
+                    if dimensions:
+                        intrinsic_width, intrinsic_height = dimensions
+                        new_width = width
+                        new_height = height
+                        if missing_width and missing_height:
+                            new_width, new_height = intrinsic_width, intrinsic_height
+                        elif missing_width and height:
+                            new_width = max(1, round(height * intrinsic_width / intrinsic_height))
+                        elif missing_height and width:
+                            new_height = max(1, round(width * intrinsic_height / intrinsic_width))
+
+                        if missing_width and new_width:
+                            additions.append(f'width="{new_width}"')
+                        if missing_height and new_height:
+                            additions.append(f'height="{new_height}"')
+                        if (missing_width and new_width) or (missing_height and new_height):
+                            reports.append({
+                                "file": path.relative_to(root).as_posix(),
+                                "tag": "image-intrinsic-dimensions",
+                                "from": f"missing {'width and height' if missing_width and missing_height else 'width' if missing_width else 'height'}",
+                                "to": f"width={new_width if missing_width else values.get('width')} height={new_height if missing_height else values.get('height')}",
+                            })
+
+            if additions:
+                insert_at = updated_raw.rfind(">")
+                if insert_at < 0:
+                    return
+                if insert_at > 0 and updated_raw[insert_at - 1] == "/":
+                    insert_at -= 1
+                updated_raw = updated_raw[:insert_at] + " " + " ".join(additions) + updated_raw[insert_at:]
+
+            if reports and updated_raw != raw:
+                self.edits.append((start, end, updated_raw, reports))
+
+        def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+            self.handle_starttag(tag, attrs)
+
+    parser = SafeMarkupParser(source)
+    parser.feed(source)
+    parser.close()
+    if not parser.edits:
+        return []
+
+    updated = source
+    reports: list[dict[str, str]] = []
+    for start, end, replacement, items in sorted(parser.edits, key=lambda item: item[0], reverse=True):
+        updated = updated[:start] + replacement + updated[end:]
+        reports.extend(items)
+
+    if not dry_run:
+        _write_text_atomic(path, updated, root)
+    return reports
+
+
 EXCLUDED_SOURCE_DIRS = {
     ".git", ".github", "node_modules", "vendor", "dist", "build",
     "coverage", "tests", "scripts", "supabase", "cloudflare",
@@ -837,6 +1079,7 @@ def run(root: Path, dry_run: bool = False) -> dict[str, Any]:
         fixes.extend(repair_known_liability_module_markup(path, root, dry_run=dry_run))
         fixes.extend(repair_login_password_toggle_hit_area(path, root, dry_run=dry_run))
         fixes.extend(repair_login_form_label_associations(path, root, dry_run=dry_run))
+        fixes.extend(repair_safe_markup_and_image_performance(path, root, dry_run=dry_run))
 
     for path in iter_website_sources(root, ".css"):
         if dry_run:
@@ -893,7 +1136,9 @@ def run(root: Path, dry_run: bool = False) -> dict[str, Any]:
             "plus restoration of known missing HTML-escaping helpers in the expenses, company-report, keyboard/print and bulk-record modules, "
             "and explicit HTML closure plus icon restoration in the known liabilities module, "
             "and a 32px tap height for the exact SHOW PASSWORD label, "
-            "plus explicit label associations for the login Email and Password fields"
+            "plus explicit label associations for the login Email and Password fields, "
+            "noopener/noreferrer protection for target=_blank links, empty alt text for explicitly decorative images, "
+            "and intrinsic dimensions recovered from local PNG/GIF/JPEG files"
         ),
         "changed_files": sorted({item["file"] for item in fixes}),
     }

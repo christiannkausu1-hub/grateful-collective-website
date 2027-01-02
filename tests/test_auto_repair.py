@@ -8,6 +8,7 @@ from pathlib import Path
 from scripts.auto_repair import (
     _is_safe_regular_file, _write_text_atomic, correct_reference, repair_css_file,
     repair_html_file, repair_manifest_file, repair_service_worker_file,
+    repair_safe_markup_and_image_performance, run,
 )
 
 
@@ -477,6 +478,134 @@ class CorrectReferenceTests(unittest.TestCase):
         self.assertEqual(len(fixes), 1)
         self.assertEqual(page.read_text(encoding="utf-8"), original)
 
+
+
+
+
+class SafeMarkupAndImagePerformanceRepairTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name).resolve()
+        self.page = self.root / "index.html"
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def write_png(self, name="hero.png", width=640, height=360):
+        data = (
+            b"\x89PNG\r\n\x1a\n"
+            + (13).to_bytes(4, "big")
+            + b"IHDR"
+            + width.to_bytes(4, "big")
+            + height.to_bytes(4, "big")
+            + b"\x08\x06\x00\x00\x00"
+        )
+        path = self.root / name
+        path.write_bytes(data)
+        return path
+
+    def test_repairs_new_tab_security_decorative_alt_and_intrinsic_dimensions(self):
+        self.write_png()
+        original = (
+            '<a href="https://example.test" target="_blank">Open</a>'
+            '<img src="hero.png" aria-hidden="true">'
+            '<img src="hero.png" role="presentation" width="320">'
+        )
+        self.page.write_text(original, encoding="utf-8")
+
+        fixes = repair_safe_markup_and_image_performance(self.page, self.root)
+        updated = self.page.read_text(encoding="utf-8")
+
+        self.assertIn('target="_blank" rel="noopener noreferrer"', updated)
+        self.assertIn('aria-hidden="true" alt="" width="640" height="360"', updated)
+        self.assertIn('role="presentation" width="320" alt="" height="180"', updated)
+        self.assertEqual(
+            {item["tag"] for item in fixes},
+            {
+                "external-new-tab-link-security",
+                "decorative-image-accessibility",
+                "image-intrinsic-dimensions",
+            },
+        )
+        self.assertEqual(repair_safe_markup_and_image_performance(self.page, self.root), [])
+
+    def test_reads_webp_intrinsic_dimensions(self):
+        payload = (
+            b"RIFF" + (22).to_bytes(4, "little") + b"WEBP"
+            + b"VP8X" + (10).to_bytes(4, "little")
+            + b"\x00\x00\x00\x00"
+            + (319).to_bytes(3, "little")
+            + (179).to_bytes(3, "little")
+        )
+        (self.root / "hero.webp").write_bytes(payload)
+        self.page.write_text('<img src="hero.webp">', encoding="utf-8")
+
+        fixes = repair_safe_markup_and_image_performance(self.page, self.root)
+
+        self.assertEqual(len(fixes), 1)
+        self.assertIn('width="320" height="180"', self.page.read_text(encoding="utf-8"))
+
+    def test_preserves_existing_rel_tokens_and_adds_only_missing_protection(self):
+        self.page.write_text(
+            '<a href="https://example.test" target="_blank" rel="external nofollow">Open</a>'
+            '<a href="/internal" target="_blank" rel="noopener">Internal</a>',
+            encoding="utf-8",
+        )
+
+        repair_safe_markup_and_image_performance(self.page, self.root)
+        updated = self.page.read_text(encoding="utf-8")
+
+        self.assertIn('rel="external nofollow noopener noreferrer"', updated)
+        self.assertIn('rel="noopener noreferrer"', updated)
+
+    def test_does_not_invent_alt_text_for_content_images_or_fetch_remote_dimensions(self):
+        original = (
+            '<img src="https://cdn.example.test/photo.jpg">'
+            '<img src="missing.png" alt="Existing description">'
+        )
+        self.page.write_text(original, encoding="utf-8")
+
+        fixes = repair_safe_markup_and_image_performance(self.page, self.root)
+
+        self.assertEqual(fixes, [])
+        self.assertEqual(self.page.read_text(encoding="utf-8"), original)
+
+    def test_dry_run_matches_apply_and_does_not_write(self):
+        self.write_png()
+        original = '<img src="hero.png" aria-hidden="true">'
+        self.page.write_text(original, encoding="utf-8")
+
+        preview = repair_safe_markup_and_image_performance(self.page, self.root, dry_run=True)
+        self.assertGreaterEqual(len(preview), 2)
+        self.assertEqual(self.page.read_text(encoding="utf-8"), original)
+
+        applied = repair_safe_markup_and_image_performance(self.page, self.root)
+        self.assertEqual(preview, applied)
+        self.assertNotEqual(self.page.read_text(encoding="utf-8"), original)
+
+    def test_root_repair_preview_and_apply_match_and_are_idempotent(self):
+        self.write_png()
+        original = (
+            '<a href="https://example.test" target="_blank">Open</a>'
+            '<img src="hero.png" aria-hidden="true">'
+        )
+        self.page.write_text(original, encoding="utf-8")
+
+        preview = run(self.root, dry_run=True)
+        self.assertEqual(self.page.read_text(encoding="utf-8"), original)
+
+        applied = run(self.root)
+        self.assertEqual(preview["fixes"], applied["fixes"])
+        self.assertGreater(applied["fixed_count"], 0)
+        self.assertEqual(run(self.root)["fixed_count"], 0)
+
+    def test_malformed_image_headers_are_left_unchanged(self):
+        (self.root / "broken.png").write_bytes(b"not an image")
+        original = '<img src="broken.png">'
+        self.page.write_text(original, encoding="utf-8")
+
+        self.assertEqual(repair_safe_markup_and_image_performance(self.page, self.root), [])
+        self.assertEqual(self.page.read_text(encoding="utf-8"), original)
 
 
 if __name__ == "__main__":
