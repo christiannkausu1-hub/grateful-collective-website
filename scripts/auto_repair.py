@@ -312,6 +312,23 @@ def repair_html_file(path: Path, root: Path) -> list[dict[str, str]]:
     return report
 
 
+def _known_module_block_pattern(path: Path, script_id: str) -> re.Pattern[str]:
+    """Locate one allow-listed module in legacy HTML or the extracted app bundle."""
+    if path.name == "gc-app-v1.js" and path.suffix.lower() == ".js":
+        return re.compile(
+            r"/\\*\\s*GC bundle script \\d+:\\s*"
+            + re.escape(script_id)
+            + r"\\s*\\*/(?P<body>[\\s\\S]*?)(?=/\\*\\s*GC bundle script \\d+:|$)",
+            re.IGNORECASE,
+        )
+    return re.compile(
+        r'<script\\b(?=[^>]*\\bid=["\\']'
+        + re.escape(script_id)
+        + r'["\\'])[^>]*>(?P<body>[\\s\\S]*?)</script\\s*>',
+        re.IGNORECASE,
+    )
+
+
 def repair_expense_escape_helper(
     path: Path, root: Path, dry_run: bool = False
 ) -> list[dict[str, str]]:
@@ -360,15 +377,11 @@ def repair_expense_escape_helper(
     fixes: list[dict[str, str]] = []
     for rule in rules:
         script_id = rule["script_id"]
-        pattern = re.compile(
-            r'<script\b(?=[^>]*\bid=["\']'
-            + re.escape(script_id)
-            + r'["\'])[^>]*>(?P<body>[\s\S]*?)</script\s*>',
-            re.IGNORECASE,
-        )
-        match = pattern.search(text)
-        if not match:
+        pattern = _known_module_block_pattern(path, script_id)
+        matches = list(pattern.finditer(text))
+        if len(matches) != 1:
             continue
+        match = matches[0]
 
         body = match.group("body")
         helper_name = rule["helper_name"]
@@ -618,7 +631,8 @@ def repair_known_liability_module_markup(
     """Repair only the known liabilities module's invalid textareas and erased nav icon."""
     _require_safe_regular_file(path, root)
     source = path.read_text(encoding="utf-8")
-    modules = list(LIABILITY_MODULE_SCRIPT_RE.finditer(source))
+    module_pattern = _known_module_block_pattern(path, "gc-liabilities-module-v1")
+    modules = list(module_pattern.finditer(source))
     if len(modules) != 1:
         return []
 
