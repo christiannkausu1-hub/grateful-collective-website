@@ -276,6 +276,28 @@ class WebsiteDiagnosticsTests(unittest.TestCase):
             finding = next(item for item in report["unresolved_findings"] if item["category"] == "workflow-check-failed")
             self.assertIn("unit-tests", finding["evidence"])
 
+    def test_blocked_auto_repair_pull_request_permission_has_exact_manual_fix(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "workflow-status.json").write_text(
+                json.dumps({"checks": [{"name": "commit-repairs", "outcome": "failure"}]}),
+                encoding="utf-8",
+            )
+            (root / "commit-repairs.txt").write_text(
+                "pull request create failed: GraphQL: GitHub Actions is not permitted to create or approve pull requests (createPullRequest)\\n",
+                encoding="utf-8",
+            )
+
+            report = diagnose(root)
+            finding = next(
+                item for item in report["unresolved_findings"]
+                if item["category"] == "repair-pull-request-permission"
+            )
+
+            self.assertIn("GITHUB_TOKEN", finding["probable_cause"])
+            self.assertIn("Settings > Actions > General > Workflow permissions", finding["recommended_action"])
+            self.assertIn("Allow GitHub Actions to create and approve pull requests", finding["recommended_action"])
+
     def test_failed_bundle_verification_includes_specific_log_evidence(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
