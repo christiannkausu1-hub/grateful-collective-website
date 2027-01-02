@@ -39,8 +39,8 @@ class AppBundleTests(unittest.TestCase):
             "/* GC bundle script 01: unnamed */",
             "/* GC bundle script 02: gc-related-section-panel */",
             "/* GC bundle script 03: gc-dashboard-upgrades-js */",
-            "/* GC bundle script 20: gc-phase3-search-notifications-reports-js */",
-            "/* GC bundle script 48: gc-liabilities-module-v1 */",
+            "/* GC bundle script 19: gc-phase3-search-notifications-reports-js */",
+            "/* GC bundle script 47: gc-liabilities-module-v1 */",
             "/* GC bundle script 50: unnamed */",
         ]
         positions = [self.bundle.index(marker) for marker in markers]
