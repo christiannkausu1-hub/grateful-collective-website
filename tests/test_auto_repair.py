@@ -926,4 +926,236 @@ class LoginCredentialLabelRepairTests(unittest.TestCase):
         self.assertEqual(applied["fixed_count"], 2)
         self.assertEqual(run(self.root)["fixed_count"], 0)
 
+class HTMLIdReferenceRepairTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name).resolve()
+        self.page = self.root / "index.html"
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_repairs_case_only_fragment_label_and_aria_id_references(self):
+        from scripts.auto_repair import repair_html_id_references
+
+        original = (
+            '<section id="Summary"></section>'
+            '<a href="#summary">Summary</a>'
+            '<label for="Email">Email</label><input id="email"/>'
+            '<div id="helpPanel"></div>'
+            '<button aria-controls="helppanel missingPanel">Open</button>'
+        )
+        self.page.write_text(original, encoding="utf-8")
+
+        fixes = repair_html_id_references(self.page, self.root)
+        updated = self.page.read_text(encoding="utf-8")
+
+        self.assertEqual(len(fixes), 3)
+        self.assertIn('href="#Summary"', updated)
+        self.assertIn('for="email"', updated)
+        self.assertIn('aria-controls="helpPanel missingPanel"', updated)
+        self.assertEqual(repair_html_id_references(self.page, self.root), [])
+
+    def test_dry_run_does_not_write_id_references(self):
+        from scripts.auto_repair import repair_html_id_references
+
+        original = '<div id="Reports"></div><a href="#reports">Reports</a>'
+        self.page.write_text(original, encoding="utf-8")
+
+        fixes = repair_html_id_references(self.page, self.root, dry_run=True)
+
+        self.assertEqual(len(fixes), 1)
+        self.assertEqual(self.page.read_text(encoding="utf-8"), original)
+
+    def test_ambiguous_casefold_targets_are_not_rewritten(self):
+        from scripts.auto_repair import repair_html_id_references
+
+        original = (
+            '<div id="Panel"></div><div id="PANEL"></div>'
+            '<a href="#panel">Open panel</a>'
+        )
+        self.page.write_text(original, encoding="utf-8")
+
+        fixes = repair_html_id_references(self.page, self.root)
+
+        self.assertEqual(fixes, [])
+        self.assertEqual(self.page.read_text(encoding="utf-8"), original)
+
+
+class CachedBundleRepairTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name).resolve()
+        self.bundle = self.root / "gc-app-v1.js"
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_repairs_known_missing_escape_helper_inside_bundle_marker(self):
+        from scripts.auto_repair import repair_expense_escape_helper
+
+        original = (
+            "/* GC bundle script 01: gc-expenses-upgrade */\n"
+            "(()=>{const $=id=>document.getElementById(id);"
+            "const html=escv('<expense>');})();\n"
+            "/* GC bundle script 02: next-module */\n"
+        )
+        self.bundle.write_text(original, encoding="utf-8")
+
+        preview = repair_expense_escape_helper(self.bundle, self.root, dry_run=True)
+        self.assertEqual(len(preview), 1)
+        self.assertEqual(self.bundle.read_text(encoding="utf-8"), original)
+
+        applied = repair_expense_escape_helper(self.bundle, self.root)
+        updated = self.bundle.read_text(encoding="utf-8")
+
+        self.assertEqual(preview, applied)
+        self.assertIn("const escv=v=>String(v??'')", updated)
+        self.assertLess(updated.index("const escv="), updated.index("const html=escv"))
+        self.assertIn("/* GC bundle script 02: next-module */", updated)
+        self.assertEqual(repair_expense_escape_helper(self.bundle, self.root), [])
+
+    def test_repairs_known_liabilities_markup_inside_bundle_marker(self):
+        from scripts.auto_repair import repair_known_liability_module_markup
+
+        original = (
+            "/* GC bundle script 47: gc-liabilities-module-v1 */\n"
+            "const form='<textarea id=\"gcLiabilityTerms\"/>"
+            "<textarea id=\"gcLiabilityNotes\"/>"
+            "<textarea id=\"gcLiabilityPaymentNotes\"/>';"
+            "nav.textContent='Liabilities';nav.removeAttribute('id');\n"
+            "/* GC bundle script 48: next-module */"
+        )
+        self.bundle.write_text(original, encoding="utf-8")
+
+        preview = repair_known_liability_module_markup(self.bundle, self.root, dry_run=True)
+        applied = repair_known_liability_module_markup(self.bundle, self.root)
+        updated = self.bundle.read_text(encoding="utf-8")
+
+        self.assertEqual(len(preview), 4)
+        self.assertEqual(preview, applied)
+        self.assertEqual(updated.count("</textarea>"), 3)
+        self.assertIn("gc-side-icon", updated)
+        self.assertIn("gc-side-label", updated)
+        self.assertIn("/* GC bundle script 48: next-module */", updated)
+        self.assertEqual(repair_known_liability_module_markup(self.bundle, self.root), [])
+
+    def test_bundle_module_matcher_fails_closed_when_marker_is_duplicated(self):
+        from scripts.auto_repair import repair_expense_escape_helper
+
+        original = (
+            "/* GC bundle script 01: gc-expenses-upgrade */"
+            "const $=id=>document.getElementById(id);const x=escv('x');"
+            "/* GC bundle script 02: gc-expenses-upgrade */"
+            "const $=id=>document.getElementById(id);const y=escv('y');"
+        )
+        self.bundle.write_text(original, encoding="utf-8")
+
+        self.assertEqual(repair_expense_escape_helper(self.bundle, self.root), [])
+        self.assertEqual(self.bundle.read_text(encoding="utf-8"), original)
+
+
+class AppBundlePrecacheRepairTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name).resolve()
+        self.index = self.root / "index.html"
+        self.bundle = self.root / "gc-app-v1.js"
+        self.worker = self.root / "service-worker.js"
+        self.index.write_text(
+            '<script src="./gc-app-v1.js?v=6"></script>',
+            encoding="utf-8",
+        )
+        self.bundle.write_text("// app bundle", encoding="utf-8")
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_missing_app_bundle_is_added_to_offline_precache(self):
+        from scripts.auto_repair import repair_app_bundle_precache
+
+        original = "const GC_ASSETS = [\n  './index.html',\n  './manifest.webmanifest'\n];\n"
+        self.worker.write_text(original, encoding="utf-8")
+
+        preview = repair_app_bundle_precache(
+            self.index, self.worker, self.root, dry_run=True
+        )
+        self.assertEqual(len(preview), 1)
+        self.assertEqual(self.worker.read_text(encoding="utf-8"), original)
+
+        applied = repair_app_bundle_precache(self.index, self.worker, self.root)
+        updated = self.worker.read_text(encoding="utf-8")
+
+        self.assertEqual(preview, applied)
+        self.assertIn("'./gc-app-v1.js?v=6'", updated)
+        self.assertEqual(
+            repair_app_bundle_precache(self.index, self.worker, self.root), []
+        )
+
+    def test_stale_app_bundle_version_is_updated_in_offline_precache(self):
+        from scripts.auto_repair import repair_app_bundle_precache
+
+        self.worker.write_text(
+            "const GC_ASSETS = ['./index.html', './gc-app-v1.js?v=5'];",
+            encoding="utf-8",
+        )
+
+        fixes = repair_app_bundle_precache(self.index, self.worker, self.root)
+
+        self.assertEqual(len(fixes), 1)
+        self.assertIn("./gc-app-v1.js?v=6", self.worker.read_text(encoding="utf-8"))
+        self.assertNotIn("./gc-app-v1.js?v=5", self.worker.read_text(encoding="utf-8"))
+
+    def test_duplicate_bundle_precache_entries_are_left_for_review(self):
+        from scripts.auto_repair import repair_app_bundle_precache
+
+        original = (
+            "const GC_ASSETS = ['./index.html', './gc-app-v1.js?v=5', "
+            "'./gc-app-v1.js?v=6'];"
+        )
+        self.worker.write_text(original, encoding="utf-8")
+
+        fixes = repair_app_bundle_precache(self.index, self.worker, self.root)
+
+        self.assertEqual(fixes, [])
+        self.assertEqual(self.worker.read_text(encoding="utf-8"), original)
+
+
+class ExpandedRepairRunIntegrationTests(unittest.TestCase):
+    def test_preview_apply_and_repeat_apply_match_for_bundle_html_and_precache_fixes(self):
+        from scripts.auto_repair import run
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            (root / "gc-app-v1.js").write_text(
+                "/* GC bundle script 01: gc-expenses-upgrade */\n"
+                "(()=>{const $=id=>document.getElementById(id);"
+                "const html=escv('<expense>');})();\n"
+                "/* GC bundle script 47: gc-liabilities-module-v1 */\n"
+                "const form='<textarea id=\"gcLiabilityTerms\"/>"
+                "<textarea id=\"gcLiabilityNotes\"/>"
+                "<textarea id=\"gcLiabilityPaymentNotes\"/>';"
+                "nav.textContent='Liabilities';nav.removeAttribute('id');\n"
+                "/* GC bundle script 48: next-module */",
+                encoding="utf-8",
+            )
+            (root / "index.html").write_text(
+                '<script src="./gc-app-v1.js?v=6"></script>'
+                '<div id="Dashboard"></div><a href="#dashboard">Home</a>',
+                encoding="utf-8",
+            )
+            (root / "service-worker.js").write_text(
+                "const GC_ASSETS = ['./index.html'];",
+                encoding="utf-8",
+            )
+
+            preview = run(root, dry_run=True)
+            applied = run(root)
+
+            self.assertEqual(preview["fixes"], applied["fixes"])
+            self.assertGreaterEqual(applied["fixed_count"], 7)
+            self.assertEqual(run(root)["fixed_count"], 0)
+            self.assertIn("const escv=", (root / "gc-app-v1.js").read_text(encoding="utf-8"))
+            self.assertIn('href="#Dashboard"', (root / "index.html").read_text(encoding="utf-8"))
+            self.assertIn("./gc-app-v1.js?v=6", (root / "service-worker.js").read_text(encoding="utf-8"))
 

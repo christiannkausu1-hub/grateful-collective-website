@@ -312,6 +312,131 @@ def repair_html_file(path: Path, root: Path) -> list[dict[str, str]]:
     return report
 
 
+class _HTMLIdReferences(HTMLParser):
+    """Collect literal ID definitions and same-page/accessibility ID references."""
+
+    REFERENCE_ATTRIBUTES = {
+        "href", "for", "aria-labelledby", "aria-describedby",
+        "aria-controls", "aria-owns", "aria-flowto", "aria-details",
+    }
+    ATTRIBUTE_VALUE_RE = re.compile(
+        r"""(?P<name>\b[a-z_:][-a-z0-9_:.]*?)\s*=\s*(?P<quote>["'])(?P<value>.*?)(?P=quote)""",
+        re.IGNORECASE | re.DOTALL,
+    )
+
+    def __init__(self, text: str):
+        super().__init__(convert_charrefs=False)
+        self.line_offsets = [0]
+        for match in re.finditer("\\n", text):
+            self.line_offsets.append(match.end())
+        self.ids: list[str] = []
+        self.references: list[tuple[int, int, str, str]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        raw = self.get_starttag_text() or ""
+        line, column = self.getpos()
+        tag_offset = self.line_offsets[line - 1] + column
+
+        for match in self.ATTRIBUTE_VALUE_RE.finditer(raw):
+            name = match.group("name").lower()
+            value = match.group("value")
+            value_start = tag_offset + match.start("value")
+
+            if name == "id":
+                self.ids.append(value)
+                continue
+            if name not in self.REFERENCE_ATTRIBUTES:
+                continue
+
+            if name == "href":
+                if not value.startswith("#") or len(value) < 2:
+                    continue
+                fragment = unquote(value[1:])
+                if re.fullmatch(r"[A-Za-z][\w:.-]*", fragment):
+                    self.references.append((
+                        value_start + 1,
+                        value_start + len(value),
+                        fragment,
+                        name,
+                    ))
+                continue
+
+            tokens = list(re.finditer(r"\S+", value))
+            if name == "for" and len(tokens) != 1:
+                continue
+            for token in tokens:
+                raw_token = token.group(0)
+                if re.fullmatch(r"[A-Za-z][\w:.-]*", raw_token):
+                    self.references.append((
+                        value_start + token.start(),
+                        value_start + token.end(),
+                        raw_token,
+                        name,
+                    ))
+
+
+def repair_html_id_references(
+    path: Path, root: Path, dry_run: bool = False
+) -> list[dict[str, str]]:
+    """Correct case-only broken local ID references when the target is unique.
+
+    This is limited to same-page fragment links, label-for references, and
+    accessibility IDREF/IDREFS attributes. It never guesses a destination.
+    """
+    _require_safe_regular_file(path, root)
+    source = path.read_text(encoding="utf-8")
+    parser = _HTMLIdReferences(source)
+    parser.feed(source)
+    parser.close()
+
+    by_casefold: dict[str, list[str]] = {}
+    for ident in parser.ids:
+        by_casefold.setdefault(ident.casefold(), []).append(ident)
+
+    replacements: list[tuple[int, int, str]] = []
+    report: list[dict[str, str]] = []
+    for start, end, old_ident, attribute in parser.references:
+        if old_ident in parser.ids:
+            continue
+        candidates = by_casefold.get(old_ident.casefold(), [])
+        if len(candidates) != 1:
+            continue
+        new_ident = candidates[0]
+        if new_ident == old_ident:
+            continue
+        replacements.append((start, end, new_ident))
+        report.append({
+            "file": path.relative_to(root).as_posix(),
+            "tag": f"html-id-reference:{attribute}",
+            "from": old_ident,
+            "to": new_ident,
+        })
+
+    if replacements and not dry_run:
+        updated = source
+        for start, end, replacement in sorted(replacements, reverse=True):
+            updated = updated[:start] + replacement + updated[end:]
+        _write_text_atomic(path, updated, root)
+    return report
+
+
+def _known_module_block_pattern(path: Path, script_id: str) -> re.Pattern[str]:
+    """Locate one allow-listed module in legacy HTML or the extracted app bundle."""
+    if path.name == "gc-app-v1.js" and path.suffix.lower() == ".js":
+        return re.compile(
+            r"/\*\s*GC bundle script \d+:\s*"
+            + re.escape(script_id)
+            + r"\s*\*/(?P<body>[\s\S]*?)(?=/\*\s*GC bundle script \d+:|$)",
+            re.IGNORECASE,
+        )
+    return re.compile(
+        r'<script\b(?=[^>]*\bid=["\']'
+        + re.escape(script_id)
+        + r'["\'])[^>]*>(?P<body>[\s\S]*?)</script\s*>',
+        re.IGNORECASE,
+    )
+
+
 def repair_expense_escape_helper(
     path: Path, root: Path, dry_run: bool = False
 ) -> list[dict[str, str]]:
@@ -360,15 +485,11 @@ def repair_expense_escape_helper(
     fixes: list[dict[str, str]] = []
     for rule in rules:
         script_id = rule["script_id"]
-        pattern = re.compile(
-            r'<script\b(?=[^>]*\bid=["\']'
-            + re.escape(script_id)
-            + r'["\'])[^>]*>(?P<body>[\s\S]*?)</script\s*>',
-            re.IGNORECASE,
-        )
-        match = pattern.search(text)
-        if not match:
+        pattern = _known_module_block_pattern(path, script_id)
+        matches = list(pattern.finditer(text))
+        if len(matches) != 1:
             continue
+        match = matches[0]
 
         body = match.group("body")
         helper_name = rule["helper_name"]
@@ -489,6 +610,92 @@ def repair_service_worker_file(
         _write_text_atomic(path, updated, root)
     return report
 
+
+
+SCRIPT_SRC_RE = re.compile(
+    r"""<script\b[^>]*\bsrc\s*=\s*(?P<quote>["'])(?P<url>.*?)(?P=quote)[^>]*>""",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def repair_app_bundle_precache(
+    index_path: Path, service_worker_path: Path, root: Path, dry_run: bool = False
+) -> list[dict[str, str]]:
+    """Keep the uniquely referenced cached app bundle in the service-worker precache.
+
+    The source URL is taken from the one local gc-app-v1.js script tag in index.html.
+    A missing entry is appended; a stale query/version for the same bundle path is
+    updated. Ambiguous references and unsafe/missing files are left untouched.
+    """
+    _require_safe_regular_file(index_path, root)
+    _require_safe_regular_file(service_worker_path, root)
+    html = index_path.read_text(encoding="utf-8")
+    script_urls = [
+        match.group("url")
+        for match in SCRIPT_SRC_RE.finditer(html)
+        if Path(urlsplit(match.group("url")).path).name == "gc-app-v1.js"
+    ]
+    if len(script_urls) != 1:
+        return []
+
+    app_url = script_urls[0]
+    parts = urlsplit(app_url)
+    if parts.scheme or parts.netloc or parts.path.startswith("//") or not parts.path:
+        return []
+    if Path(unquote(parts.path)).name != "gc-app-v1.js":
+        return []
+
+    app_path = (
+        root / unquote(parts.path).lstrip("/")
+        if parts.path.startswith("/")
+        else index_path.parent / unquote(parts.path)
+    )
+    if not _inside_root(app_path, root) or not _is_safe_regular_file(app_path, root):
+        return []
+
+    source = service_worker_path.read_text(encoding="utf-8")
+    declarations = list(GC_ASSETS_RE.finditer(source))
+    if len(declarations) != 1:
+        return []
+    declaration = declarations[0]
+    body = declaration.group("body")
+    bundle_entries = [
+        match for match in JS_STRING_RE.finditer(body)
+        if Path(urlsplit(match.group("url")).path).name == "gc-app-v1.js"
+    ]
+    if len(bundle_entries) > 1:
+        return []
+
+    if len(bundle_entries) == 1:
+        entry = bundle_entries[0]
+        old_url = entry.group("url")
+        if old_url == app_url:
+            return []
+        updated_body = (
+            body[:entry.start("url")] + app_url + body[entry.end("url"):]
+        )
+        old_description = old_url
+    else:
+        quote_char = JS_STRING_RE.search(body).group("quote") if JS_STRING_RE.search(body) else "'"
+        existing = body.rstrip()
+        separator = "" if not existing or existing.endswith(",") else ","
+        updated_body = existing + separator + "\n  " + quote_char + app_url + quote_char + "\n"
+        old_description = "gc-app-v1.js missing from GC_ASSETS"
+
+    if not dry_run:
+        updated = (
+            source[:declaration.start("body")]
+            + updated_body
+            + source[declaration.end("body"):]
+        )
+        _write_text_atomic(service_worker_path, updated, root)
+
+    return [{
+        "file": service_worker_path.relative_to(root).as_posix(),
+        "tag": "service-worker-app-bundle-precache",
+        "from": old_description,
+        "to": app_url,
+    }]
 
 
 def css_unmatched_open_braces(source: str) -> int | None:
@@ -618,7 +825,8 @@ def repair_known_liability_module_markup(
     """Repair only the known liabilities module's invalid textareas and erased nav icon."""
     _require_safe_regular_file(path, root)
     source = path.read_text(encoding="utf-8")
-    modules = list(LIABILITY_MODULE_SCRIPT_RE.finditer(source))
+    module_pattern = _known_module_block_pattern(path, "gc-liabilities-module-v1")
+    modules = list(module_pattern.finditer(source))
     if len(modules) != 1:
         return []
 
@@ -1075,11 +1283,19 @@ def run(root: Path, dry_run: bool = False) -> dict[str, Any]:
         else:
             fixes.extend(repair_html_file(path, root))
 
+        fixes.extend(repair_html_id_references(path, root, dry_run=dry_run))
         fixes.extend(repair_expense_escape_helper(path, root, dry_run=dry_run))
         fixes.extend(repair_known_liability_module_markup(path, root, dry_run=dry_run))
         fixes.extend(repair_login_password_toggle_hit_area(path, root, dry_run=dry_run))
         fixes.extend(repair_login_form_label_associations(path, root, dry_run=dry_run))
         fixes.extend(repair_safe_markup_and_image_performance(path, root, dry_run=dry_run))
+
+    # Script modules are bundled into gc-app-v1.js on the production site.
+    # Continue applying only the exact module-ID allow-list to those preserved blocks.
+    app_bundle = root / "gc-app-v1.js"
+    if _is_safe_regular_file(app_bundle, root):
+        fixes.extend(repair_expense_escape_helper(app_bundle, root, dry_run=dry_run))
+        fixes.extend(repair_known_liability_module_markup(app_bundle, root, dry_run=dry_run))
 
     for path in iter_website_sources(root, ".css"):
         if dry_run:
@@ -1125,6 +1341,12 @@ def run(root: Path, dry_run: bool = False) -> dict[str, Any]:
             repair_service_worker_file(service_worker, root, dry_run=dry_run)
         )
 
+    index = root / "index.html"
+    if _is_safe_regular_file(index, root) and _is_safe_regular_file(service_worker, root):
+        fixes.extend(
+            repair_app_bundle_precache(index, service_worker, root, dry_run=dry_run)
+        )
+
     return {
         "mode": "dry-run" if dry_run else "apply",
         "fixed_count": len(fixes),
@@ -1133,8 +1355,10 @@ def run(root: Path, dry_run: bool = False) -> dict[str, Any]:
             "unique case-only local asset reference corrections in HTML attributes, "
             "srcset image candidates, inline CSS, nested website CSS url() and quoted @import "
             "paths, manifest src assets and the static service-worker GC_ASSETS list, "
-            "plus restoration of known missing HTML-escaping helpers in the expenses, company-report, keyboard/print and bulk-record modules, "
-            "and explicit HTML closure plus icon restoration in the known liabilities module, "
+            "plus restoration of the current app-bundle URL in the service-worker precache, "
+            "plus correction of uniquely case-matched same-page links, form labels and accessibility ID references, "
+            "plus restoration of known missing HTML-escaping helpers in expenses, company-report, keyboard/print and bulk-record modules in HTML or the cached app bundle, "
+            "and explicit HTML closure plus icon restoration in the known liabilities module in HTML or the cached app bundle, "
             "and a 32px tap height for the exact SHOW PASSWORD label, "
             "plus explicit label associations for the login Email and Password fields, "
             "noopener/noreferrer protection for target=_blank links, empty alt text for explicitly decorative images, "
