@@ -5171,9 +5171,15 @@ async function gcSelectAll(table, orderColumn, pageSize=1000){
  const rows=[]; for(let from=0; ; from+=pageSize){let q=sb.from(table).select('*');if(orderColumn)q=q.order(orderColumn,{ascending:false});q=q.order('id',{ascending:true});const {data,error}=await q.range(from,from+pageSize-1);if(error)throw new Error(`${table}: ${error.message}`);const batch=data||[];rows.push(...batch);if(batch.length<pageSize)break;}return rows;
 }
 async function gcLoadExtra(){
- await gcLoadShopAdvanced();
  const specs=userRole==='administrator'?[['gc_transfers','transfer_date'],['gc_reconciliation','as_of_date'],['gc_shop_products','product_name'],['gc_shop_movements','movement_date'],['gc_audit_log','changed_at']]:[];
- let vals=[];try{vals=await Promise.all(specs.map(([t,o])=>gcSelectAll(t,o)));}catch(err){appAlert('Some shop/finance records could not be loaded: '+err.message);throw err;}
+ let vals=[];
+ try{
+  const [,extraRows]=await Promise.all([
+   gcLoadShopAdvanced(),
+   Promise.all(specs.map(([t,o])=>gcSelectAll(t,o)))
+  ]);
+  vals=extraRows;
+ }catch(err){appAlert('Some shop/finance records could not be loaded: '+err.message);throw err;}
  gcTransfers=[];gcReconciliations=[];gcProducts=[];gcMovements=[];gcAudit=[];gcProductCostHistory=[];
  if(userRole==='administrator'){[gcTransfers,gcReconciliations,gcProducts,gcMovements,gcAudit,gcProductCostHistory]=vals;}
 }
