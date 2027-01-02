@@ -284,7 +284,7 @@ class WebsiteDiagnosticsTests(unittest.TestCase):
                 encoding="utf-8",
             )
             (root / "source-verification.txt").write_text(
-                "WEBSITE VERIFICATION FAILED\\nFAIL: Liabilities module script is missing or duplicated.\\n",
+                "WEBSITE VERIFICATION FAILED\nFAIL: Liabilities module script is missing or duplicated.\n",
                 encoding="utf-8",
             )
 
@@ -306,7 +306,7 @@ class WebsiteDiagnosticsTests(unittest.TestCase):
                 encoding="utf-8",
             )
             (root / "receivables-tests.txt").write_text(
-                "AssertionError [ERR_ASSERTION]: Trade receivable payment must create its linked income transaction\\n",
+                "AssertionError [ERR_ASSERTION]: Trade receivable payment must create its linked income transaction\n",
                 encoding="utf-8",
             )
 
