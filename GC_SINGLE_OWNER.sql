@@ -90,7 +90,7 @@ end $$;
 
 -- Restrict the audit restore RPC, which runs with definer privileges.
 create or replace function public.gc_restore_audit_log(p_rows jsonb)
-returns integer language plpgsql security definer set search_path=public,pg_temp as $
+returns integer language plpgsql security definer set search_path=public,pg_temp as $$
 declare v_uid uuid:=auth.uid(); r jsonb; n integer:=0; v_table text; v_record text; v_action text; v_changed timestamptz;
 begin
  if v_uid is null then raise exception 'Authentication required'; end if;
@@ -111,6 +111,6 @@ begin
   end if;
  end loop;
  return n;
-end; $;
+end; $$;
 
 commit;
