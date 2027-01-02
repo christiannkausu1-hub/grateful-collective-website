@@ -56,6 +56,7 @@ jobs:
   verify-and-repair:
     permissions:
       contents: write
+      issues: write
     if: (github.event_name != 'push' || github.actor != 'github-actions[bot]') && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -81,6 +82,9 @@ jobs:
         with:
           python-version: "3.x"
 
+      - name: Prepare repair report workspace
+        run: mkdir -p "$RUNNER_TEMP/gc-repair"
+
       - name: Cache Playwright package
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -88,7 +92,12 @@ jobs:
           key: gc-playwright-npm-${{ runner.os }}-v1
 
       - name: Install pinned Playwright
-        run: npm install --no-save --no-package-lock playwright@1.56.1
+        id: playwright-install
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          npm install --no-save --no-package-lock playwright@1.56.1 2>&1 | tee "$RUNNER_TEMP/gc-repair/playwright-install.txt"
 
       - name: Cache Chromium
         id: chromium-cache
@@ -98,34 +107,79 @@ jobs:
           key: gc-playwright-chromium-${{ runner.os }}-1.56.1
 
       - name: Install Chromium system dependencies
-        run: npx playwright install-deps chromium
-
-      - name: Install Chromium browser
-        if: steps.chromium-cache.outputs.cache-hit != 'true'
-        run: npx playwright install chromium
-
-      - name: Run automatic repair unit tests
-        run: python -m unittest discover -s tests -v
-
-      - name: Apply only approved deterministic repairs
-        run: |
-          mkdir -p "$RUNNER_TEMP/gc-repair"
-          python scripts/auto_repair.py \
-            --root . \
-            --report "$RUNNER_TEMP/gc-repair/auto-repair.json"
-
-      - name: Verify the complete website source
-        run: python scripts/verify_website.py
-
-      - name: Test unified working-capital snapshot calculations
-        run: node tests/working-capital-snapshot.mjs
-
-      - name: Test receivable payment transaction-area integrity
-        run: node tests/receivables-payment.mjs
-
-      - name: Start local website for browser smoke test
+        id: chromium-deps
+        continue-on-error: true
         shell: bash
         run: |
+          set -o pipefail
+          npx playwright install-deps chromium 2>&1 | tee "$RUNNER_TEMP/gc-repair/chromium-dependencies.txt"
+
+      - name: Install Chromium browser
+        id: chromium-install
+        if: steps.chromium-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          npx playwright install chromium 2>&1 | tee "$RUNNER_TEMP/gc-repair/chromium-install.txt"
+
+      - name: Run automatic repair unit tests
+        id: unit-tests
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m unittest discover -s tests -v 2>&1 | tee "$RUNNER_TEMP/gc-repair/unit-tests.txt"
+
+      - name: Preview approved repairs without changing source files
+        id: repair-preview
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          python scripts/auto_repair.py --root . --dry-run \
+            --report "$RUNNER_TEMP/gc-repair/repair-preview.json" 2>&1 | tee "$RUNNER_TEMP/gc-repair/repair-preview.log"
+
+      - name: Apply only approved deterministic repairs
+        id: repair-apply
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          python scripts/auto_repair.py \
+            --root . \
+            --report "$RUNNER_TEMP/gc-repair/auto-repair.json" 2>&1 | tee "$RUNNER_TEMP/gc-repair/repair-apply.log"
+
+      - name: Verify the complete website source
+        id: verify-source
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          python scripts/verify_website.py 2>&1 | tee "$RUNNER_TEMP/gc-repair/source-verification.txt"
+
+      - name: Test unified working-capital snapshot calculations
+        id: working-capital
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          node tests/working-capital-snapshot.mjs 2>&1 | tee "$RUNNER_TEMP/gc-repair/working-capital-tests.txt"
+
+      - name: Test receivable payment transaction-area integrity
+        id: receivables
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          node tests/receivables-payment.mjs 2>&1 | tee "$RUNNER_TEMP/gc-repair/receivables-tests.txt"
+
+      - name: Start local website for browser smoke test
+        id: local-server
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
           python -m http.server 4173 --directory . \
             > "$RUNNER_TEMP/gc-http-server.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/gc-http-server.pid"
@@ -139,42 +193,52 @@ jobs:
           exit 1
 
       - name: Run unauthenticated browser smoke tests
-        run: node tests/browser-smoke.mjs
-
-      - name: Run responsive and keyboard browser coverage
+        id: local-browser
+        continue-on-error: true
         env:
           GC_DIAGNOSTIC_DIR: ${{ runner.temp }}/gc-repair
-        run: node tests/browser-deep-smoke.mjs
+        shell: bash
+        run: |
+          set -o pipefail
+          node tests/browser-smoke.mjs 2>&1 | tee "$RUNNER_TEMP/gc-repair/local-browser-smoke.txt"
+
+      - name: Run responsive and keyboard browser coverage
+        id: local-browser-deep
+        continue-on-error: true
+        env:
+          GC_DIAGNOSTIC_DIR: ${{ runner.temp }}/gc-repair
+        shell: bash
+        run: |
+          set -o pipefail
+          node tests/browser-deep-smoke.mjs 2>&1 | tee "$RUNNER_TEMP/gc-repair/local-browser-deep-smoke.txt"
 
       - name: Measure local page performance
+        id: local-performance
+        continue-on-error: true
         shell: bash
         run: |
           set -o pipefail
           node scripts/performance-audit.mjs 2>&1 | tee "$RUNNER_TEMP/gc-repair/local-performance.json"
 
-      - name: Record repair and verification report
-        if: always()
-        shell: bash
-        run: |
-          mkdir -p "$RUNNER_TEMP/gc-repair"
-          {
-            echo "GRATEFUL COLLECTIVE GUARDED AUTOMATIC REPAIR"
-            echo "Run: $GITHUB_RUN_NUMBER"
-            echo "Commit: $GITHUB_SHA"
-            echo "Event: $GITHUB_EVENT_NAME"
-            echo
-            if [ -f "$RUNNER_TEMP/gc-repair/auto-repair.json" ]; then
-              cat "$RUNNER_TEMP/gc-repair/auto-repair.json"
-            else
-              echo "Repair engine did not produce a report."
-            fi
-            echo
-            echo "Git changes:"
-            git status --short
-          } > "$RUNNER_TEMP/gc-repair/complete-report.txt"
-
       - name: Commit verified repairs to main
-        if: success() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        id: commit-repairs
+        if: >-
+          always() &&
+          steps.playwright-install.outcome == 'success' &&
+          steps.chromium-deps.outcome == 'success' &&
+          (steps.chromium-install.outcome == 'success' || steps.chromium-install.outcome == 'skipped') &&
+          steps.unit-tests.outcome == 'success' &&
+          steps.repair-preview.outcome == 'success' &&
+          steps.repair-apply.outcome == 'success' &&
+          steps.verify-source.outcome == 'success' &&
+          steps.working-capital.outcome == 'success' &&
+          steps.receivables.outcome == 'success' &&
+          steps.local-server.outcome == 'success' &&
+          steps.local-browser.outcome == 'success' &&
+          steps.local-browser-deep.outcome == 'success' &&
+          steps.local-performance.outcome == 'success' &&
+          github.event_name != 'pull_request' &&
+          github.ref == 'refs/heads/main'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -287,6 +351,7 @@ jobs:
           node scripts/performance-audit.mjs | tee "$RUNNER_TEMP/gc-repair/rollback-performance.json"
 
       - name: Mark the verified production commit as last-known-good
+        id: mark-last-known-good
         if: github.event_name == 'workflow_dispatch' && (steps.live-smoke.outcome == 'success' || steps.rollback-retest.outcome == 'success')
         env:
           GH_TOKEN: ${{ github.token }}
@@ -319,8 +384,91 @@ jobs:
             echo "Rollback browser retest: ${{ steps.rollback-retest.outcome }}"
           } > "$RUNNER_TEMP/gc-repair/live-browser-smoke-status.txt"
 
+      - name: Record every repair and verification outcome
+        if: always()
+        env:
+          GC_PLAYWRIGHT_INSTALL: ${{ steps.playwright-install.outcome || 'skipped' }}
+          GC_CHROMIUM_DEPS: ${{ steps.chromium-deps.outcome || 'skipped' }}
+          GC_CHROMIUM_INSTALL: ${{ steps.chromium-install.outcome || 'skipped' }}
+          GC_UNIT_TESTS: ${{ steps.unit-tests.outcome || 'skipped' }}
+          GC_REPAIR_PREVIEW: ${{ steps.repair-preview.outcome || 'skipped' }}
+          GC_REPAIR_APPLY: ${{ steps.repair-apply.outcome || 'skipped' }}
+          GC_SOURCE_VERIFY: ${{ steps.verify-source.outcome || 'skipped' }}
+          GC_WORKING_CAPITAL: ${{ steps.working-capital.outcome || 'skipped' }}
+          GC_RECEIVABLES: ${{ steps.receivables.outcome || 'skipped' }}
+          GC_LOCAL_SERVER: ${{ steps.local-server.outcome || 'skipped' }}
+          GC_LOCAL_BROWSER: ${{ steps.local-browser.outcome || 'skipped' }}
+          GC_LOCAL_DEEP: ${{ steps.local-browser-deep.outcome || 'skipped' }}
+          GC_LOCAL_PERFORMANCE: ${{ steps.local-performance.outcome || 'skipped' }}
+          GC_COMMIT_REPAIRS: ${{ steps.commit-repairs.outcome || 'skipped' }}
+          GC_LIVE_SMOKE: ${{ steps.live-smoke.outcome || 'skipped' }}
+          GC_ROLLBACK: ${{ steps.rollback.outcome || 'skipped' }}
+          GC_ROLLBACK_DEPLOY: ${{ steps.rollback-deploy.outcome || 'skipped' }}
+          GC_ROLLBACK_RETEST: ${{ steps.rollback-retest.outcome || 'skipped' }}
+          GC_MARK_LAST_KNOWN_GOOD: ${{ steps.mark-last-known-good.outcome || 'skipped' }}
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          names = {
+              "playwright-install": "GC_PLAYWRIGHT_INSTALL",
+              "chromium-deps": "GC_CHROMIUM_DEPS",
+              "chromium-install": "GC_CHROMIUM_INSTALL",
+              "unit-tests": "GC_UNIT_TESTS",
+              "repair-preview": "GC_REPAIR_PREVIEW",
+              "repair-apply": "GC_REPAIR_APPLY",
+              "verify-source": "GC_SOURCE_VERIFY",
+              "working-capital": "GC_WORKING_CAPITAL",
+              "receivables": "GC_RECEIVABLES",
+              "local-server": "GC_LOCAL_SERVER",
+              "local-browser": "GC_LOCAL_BROWSER",
+              "local-browser-deep": "GC_LOCAL_DEEP",
+              "local-performance": "GC_LOCAL_PERFORMANCE",
+              "commit-repairs": "GC_COMMIT_REPAIRS",
+              "live-smoke": "GC_LIVE_SMOKE",
+              "rollback": "GC_ROLLBACK",
+              "rollback-deploy": "GC_ROLLBACK_DEPLOY",
+              "rollback-retest": "GC_ROLLBACK_RETEST",
+              "mark-last-known-good": "GC_MARK_LAST_KNOWN_GOOD",
+          }
+          checks = [
+              {"name": name, "outcome": os.environ.get(variable, "skipped")}
+              for name, variable in names.items()
+          ]
+          failed = [
+              item for item in checks
+              if item["outcome"] in ("failure", "cancelled", "timed_out", "action_required")
+          ]
+          destination = Path(os.environ["RUNNER_TEMP"]) / "gc-repair" / "workflow-status.json"
+          destination.write_text(
+              json.dumps({"checks": checks, "failed_checks": failed}, indent=2) + "\\n",
+              encoding="utf-8",
+          )
+          print(f"Recorded {len(checks)} outcomes; {len(failed)} failed or interrupted.")
+          PY
+
+          {
+            echo "GRATEFUL COLLECTIVE GUARDED AUTOMATIC REPAIR"
+            echo "Run: $GITHUB_RUN_NUMBER"
+            echo "Commit: $GITHUB_SHA"
+            echo "Event: $GITHUB_EVENT_NAME"
+            echo
+            for file in "$RUNNER_TEMP"/gc-repair/*.txt "$RUNNER_TEMP"/gc-repair/*.log; do
+              [ -f "$file" ] || continue
+              echo "===== $(basename "$file") ====="
+              tail -n 160 "$file"
+              echo
+            done
+            echo "Git changes:"
+            git status --short
+          } > "$RUNNER_TEMP/gc-repair/complete-report.txt"
+
       - name: Build probable-cause diagnostics
         if: always()
+        continue-on-error: true
         shell: bash
         run: |
           python scripts/diagnose_website.py \
@@ -341,3 +489,197 @@ jobs:
           path: ${{ runner.temp }}/gc-repair/
           if-no-files-found: warn
           retention-days: 30
+
+      - name: Notify repository owner about unresolved repairs
+        id: unresolved-report
+        if: always()
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const title = `Automated recovery needed: ${context.workflow}`;
+            const labelName = 'automation-recovery';
+            const attentionLabel = 'repair-attention-required';
+            const reportPath = path.join(process.env.RUNNER_TEMP || '', 'gc-repair', 'diagnostics.json');
+            let report = null;
+            let reportError = '';
+            try {
+              report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
+              if (!report || typeof report !== 'object' || !Array.isArray(report.unresolved_findings)) {
+                throw new Error('diagnostics.json is missing the unresolved_findings array');
+              }
+            } catch (error) {
+              reportError = String(error && error.message ? error.message : error);
+            }
+
+            const findings = report && Array.isArray(report.unresolved_findings)
+              ? report.unresolved_findings
+              : [];
+            const failedChecks = report && Array.isArray(report.failed_checks)
+              ? report.failed_checks
+              : [];
+            const unresolved = Boolean(reportError) || findings.length > 0 || failedChecks.length > 0;
+
+            function safe(value, limit = 1200) {
+              return String(value == null ? '' : value)
+                .replace(/https?:\\/\\/[^\\s<>)]+/gi, raw => {
+                  try {
+                    const url = new URL(raw);
+                    url.search = '';
+                    url.hash = '';
+                    return url.toString();
+                  } catch (_) {
+                    return raw.split(/[?#]/, 1)[0];
+                  }
+                })
+                .replace(/\\b(password|access_token|refresh_token|api[_-]?key|authorization|secret|token)\\b(\\s*[:=]\\s*)[^\\s,;&]+/gi, '$1$2[REDACTED]')
+                .replace(/\\bBearer\\s+[A-Za-z0-9._~+\\/-]+=*/gi, 'Bearer [REDACTED]')
+                .slice(0, limit);
+            }
+
+            const signature = [
+              ...findings.map(item => `${item.severity || 'unknown'}:${item.category || 'unknown'}`),
+              ...failedChecks.map(item => `check:${item.name || 'unknown'}:${item.outcome || 'unknown'}`),
+              ...(reportError ? ['diagnostics:missing-or-invalid'] : []),
+            ].sort().join('|');
+            const safeSignature = Buffer.from(signature || 'clear').toString('base64').replace(/=+$/g, '');
+            const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+
+            const allIssues = await github.paginate(github.rest.issues.listForRepo, {
+              owner, repo, state: 'open', per_page: 100
+            });
+            const existing = allIssues.find(issue => !issue.pull_request && issue.title === title);
+
+            if (!unresolved) {
+              if (existing) {
+                await github.rest.issues.createComment({
+                  owner, repo, issue_number: existing.number,
+                  body: `The guarded repair cycle completed cleanly in [run #${context.runNumber}](${runUrl}). No unresolved findings or failed checks remain; closing this recovery alert.`
+                });
+                const labels = (existing.labels || []).map(label => typeof label === 'string' ? label : label.name);
+                if (labels.includes(attentionLabel)) {
+                  await github.rest.issues.removeLabel({
+                    owner, repo, issue_number: existing.number, name: attentionLabel
+                  }).catch(() => {});
+                }
+                await github.rest.issues.update({
+                  owner, repo, issue_number: existing.number, state: 'closed'
+                });
+                core.notice(`Closed recovered repair alert #${existing.number}.`);
+              } else {
+                core.info('Repair report is clear; there is no unresolved alert to close.');
+              }
+              await core.summary
+                .addHeading('Automatic repair report')
+                .addRaw('All available guarded repair checks completed without unresolved findings.\\n')
+                .addLink('Open workflow run', runUrl)
+                .write();
+              return;
+            }
+
+            const labels = await github.paginate(github.rest.issues.listLabelsForRepo, { owner, repo, per_page: 100 });
+            for (const [name, color, description] of [
+              [labelName, 'B60205', 'Automated website recovery failures requiring attention'],
+              [attentionLabel, 'D93F0B', 'Automatic repair found an issue it could not safely resolve'],
+            ]) {
+              if (!labels.some(label => label.name === name)) {
+                await github.rest.issues.createLabel({ owner, repo, name, color, description });
+              }
+            }
+
+            const lines = [
+              '## The automatic repairer needs attention',
+              '',
+              `**Workflow:** ${context.workflow}`,
+              `**Run:** [#${context.runNumber}](${runUrl})`,
+              `**Commit:** \`${context.sha}\``,
+              `**Event:** ${context.eventName}`,
+              `**Unresolved findings:** ${findings.length}`,
+              `**Failed or interrupted checks:** ${failedChecks.length}`,
+              '',
+            ];
+            if (reportError) lines.push('### Report-generation problem', safe(reportError), '');
+            if (failedChecks.length) {
+              lines.push('### Checks that did not complete', ...failedChecks.map(item =>
+                `- ${safe(item.name, 120)}: ${safe(item.outcome, 40)}`), '');
+            }
+            for (const finding of findings.slice(0, 30)) {
+              lines.push(
+                `### [${safe(finding.severity, 20).toUpperCase()}] ${safe(finding.category, 160)}`,
+                `**Evidence:** ${safe(finding.evidence)}`,
+                `**Probable cause:** ${safe(finding.probable_cause)}`,
+                `**Recommended action:** ${safe(finding.recommended_action)}`,
+                '',
+              );
+            }
+            const repair = report && report.repair_summary ? report.repair_summary : {};
+            lines.push(
+              '### Repair summary',
+              `- Preview candidates: ${repair.preview_count == null ? 'not recorded' : repair.preview_count}`,
+              `- Applied deterministic repairs: ${repair.fixed_count == null ? 'not recorded' : repair.fixed_count}`,
+              `- Changed files: ${Array.isArray(repair.changed_files) ? repair.changed_files.join(', ') || 'none' : 'not recorded'}`,
+              '',
+              'Only allow-listed deterministic changes are applied automatically. The report intentionally leaves ambiguous, high-risk, database, credential, and authenticated-data problems for manual review.',
+              '',
+              'The complete logs, screenshots, preview, applied-fix report, and diagnostics are attached to the workflow run for inspection.',
+              '',
+              `<!-- gc-repair-signature:${safeSignature} -->`,
+            );
+            const body = lines.join('\\n');
+            const previousBody = existing && existing.body ? existing.body : '';
+            const shouldNotify = !previousBody.includes(`<!-- gc-repair-signature:${safeSignature} -->`);
+
+            if (existing) {
+              if (shouldNotify) {
+                await github.rest.issues.createComment({
+                  owner, repo, issue_number: existing.number,
+                  body: `A new or changed unresolved condition was found in [run #${context.runNumber}](${runUrl}).\\n\\n${findings.length} unresolved finding(s), ${failedChecks.length} failed check(s). See the updated issue report.`
+                });
+              }
+              await github.rest.issues.update({
+                owner, repo, issue_number: existing.number, body
+              });
+              await github.rest.issues.addLabels({
+                owner, repo, issue_number: existing.number, labels: [labelName, attentionLabel]
+              });
+              core.warning(`Updated unresolved repair alert #${existing.number}.`);
+            } else {
+              const created = await github.rest.issues.create({
+                owner, repo, title, body, labels: [labelName, attentionLabel]
+              });
+              core.warning(`Opened unresolved repair alert #${created.data.number}.`);
+            }
+
+            await core.summary
+              .addHeading('Automatic repair needs attention')
+              .addRaw(`${findings.length} unresolved finding(s); ${failedChecks.length} failed check(s).\\n`)
+              .addLink('Open recovery report', `${context.serverUrl}/${owner}/${repo}/issues`)
+              .addRaw('\\n')
+              .addLink('Open workflow run and attached evidence', runUrl)
+              .write();
+
+      - name: Fail the run while unresolved findings remain
+        if: always()
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          report_path = Path(os.environ["RUNNER_TEMP"]) / "gc-repair" / "diagnostics.json"
+          try:
+              report = json.loads(report_path.read_text(encoding="utf-8"))
+          except (OSError, json.JSONDecodeError) as exc:
+              print(f"Automatic repair report is unavailable: {exc}")
+              raise SystemExit(1)
+          unresolved = int(report.get("unresolved_count", 0) or 0)
+          failed = report.get("failed_checks", [])
+          if unresolved or failed:
+              print(f"Automatic repair left {unresolved} unresolved finding(s) and {len(failed)} failed check(s).")
+              print("A GitHub recovery issue contains the evidence and recommended next action.")
+              raise SystemExit(1)
+          print("All reported issues are clear.")
+
