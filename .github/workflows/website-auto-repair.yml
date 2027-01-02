@@ -444,7 +444,7 @@ jobs:
           ]
           destination = Path(os.environ["RUNNER_TEMP"]) / "gc-repair" / "workflow-status.json"
           destination.write_text(
-              json.dumps({"checks": checks, "failed_checks": failed}, indent=2) + "\\n",
+              json.dumps({"checks": checks, "failed_checks": failed}, indent=2) + "\n",
               encoding="utf-8",
           )
           print(f"Recorded {len(checks)} outcomes; {len(failed)} failed or interrupted.")
@@ -525,7 +525,7 @@ jobs:
 
             function safe(value, limit = 1200) {
               return String(value == null ? '' : value)
-                .replace(/https?:\\/\\/[^\\s<>)]+/gi, raw => {
+                .replace(/https?:\/\/[^\s<>)]+/gi, raw => {
                   try {
                     const url = new URL(raw);
                     url.search = '';
@@ -535,8 +535,8 @@ jobs:
                     return raw.split(/[?#]/, 1)[0];
                   }
                 })
-                .replace(/\\b(password|access_token|refresh_token|api[_-]?key|authorization|secret|token)\\b(\\s*[:=]\\s*)[^\\s,;&]+/gi, '$1$2[REDACTED]')
-                .replace(/\\bBearer\\s+[A-Za-z0-9._~+\\/-]+=*/gi, 'Bearer [REDACTED]')
+                .replace(/\b(password|access_token|refresh_token|api[_-]?key|authorization|secret|token)\b(\s*[:=]\s*)[^\s,;&]+/gi, '$1$2[REDACTED]')
+                .replace(/\bBearer\s+[A-Za-z0-9._~+\/-]+=*/gi, 'Bearer [REDACTED]')
                 .slice(0, limit);
             }
 
@@ -574,7 +574,7 @@ jobs:
               }
               await core.summary
                 .addHeading('Automatic repair report')
-                .addRaw('All available guarded repair checks completed without unresolved findings.\\n')
+                .addRaw('All available guarded repair checks completed without unresolved findings.\n')
                 .addLink('Open workflow run', runUrl)
                 .write();
               return;
@@ -628,7 +628,7 @@ jobs:
               '',
               `<!-- gc-repair-signature:${safeSignature} -->`,
             );
-            const body = lines.join('\\n');
+            const body = lines.join('\n');
             const previousBody = existing && existing.body ? existing.body : '';
             const shouldNotify = !previousBody.includes(`<!-- gc-repair-signature:${safeSignature} -->`);
 
@@ -636,7 +636,7 @@ jobs:
               if (shouldNotify) {
                 await github.rest.issues.createComment({
                   owner, repo, issue_number: existing.number,
-                  body: `A new or changed unresolved condition was found in [run #${context.runNumber}](${runUrl}).\\n\\n${findings.length} unresolved finding(s), ${failedChecks.length} failed check(s). See the updated issue report.`
+                  body: `A new or changed unresolved condition was found in [run #${context.runNumber}](${runUrl}).\n\n${findings.length} unresolved finding(s), ${failedChecks.length} failed check(s). See the updated issue report.`
                 });
               }
               await github.rest.issues.update({
@@ -655,7 +655,7 @@ jobs:
 
             await core.summary
               .addHeading('Automatic repair needs attention')
-              .addRaw(`${findings.length} unresolved finding(s); ${failedChecks.length} failed check(s).\\n`)
+              .addRaw(`${findings.length} unresolved finding(s); ${failedChecks.length} failed check(s).\n`)
               .addLink('Open recovery report', `${context.serverUrl}/${owner}/${repo}/issues`)
               .addRaw('\\n')
               .addLink('Open workflow run and attached evidence', runUrl)
