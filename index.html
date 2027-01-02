@@ -8541,6 +8541,15 @@ html body #gcTeacherReturnForm :is(input,select,textarea){
 }
 html body #app .page form label,html body .gc-input-modal-field,html body .gc-rental-edit-dialog label,
 html body .gc-product-edit-grid label,html body #gcTeacherReturnForm label{color:var(--gc-form-navy)!important}
+/* Keep form labels and live calculation results; remove instructional copy from fill-in dialogs. */
+html body .gc-input-modal-description,
+html body .gc-input-modal-hint,
+html body #txForm .form-help,
+html body #txForm .help-text,
+html body #txForm .hint,
+html body #gcAutoDailyRepaymentHint,
+html body #gcTeacherReturnForm .form-help,
+html body #gcTeacherReturnForm .help-text{display:none!important}
 html body #app .page form input[type=checkbox],html body #app .page form input[type=radio]{accent-color:var(--gc-form-blue)!important}
 html body #app .page form :is(input,select,textarea):focus,html body .gc-input-modal :is(input,select,textarea):focus,
 html body .gc-rental-edit-dialog :is(input,select,textarea):focus,html body .gc-product-edit-panel :is(input,select,textarea):focus,
