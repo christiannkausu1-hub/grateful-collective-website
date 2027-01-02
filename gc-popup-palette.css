@@ -1,0 +1,107 @@
+/* Website palette for editable pop-ups and their form controls. */
+@media screen {
+  :root {
+    --gc-popup-surface: #eaf3ff;
+    --gc-popup-field: #f8fbff;
+    --gc-popup-border: #8bb8e8;
+    --gc-popup-ink: #003366;
+    --gc-popup-muted: #315b82;
+    --gc-popup-action: #00509e;
+  }
+
+  html body :is(#modal > .panel, #rentPayModal > .panel, #sectionPasswordModal > .panel,
+    .gc-input-modal, .gc-rental-edit-dialog, .gc-product-edit-panel,
+    .gc-payroll-modal, .gc-confirm-card, .gc-shortcut-dialog,
+    .gc-payment-history-dialog-v120, dialog) {
+    background-color: var(--gc-popup-surface) !important;
+    color: var(--gc-popup-ink) !important;
+    border-color: var(--gc-popup-border) !important;
+  }
+
+  html body :is(#modal, #rentPayModal, #sectionPasswordModal,
+    .gc-input-modal, .gc-rental-edit-dialog, .gc-product-edit-panel,
+    .gc-payroll-modal, .gc-confirm-card, .gc-shortcut-dialog,
+    .gc-payment-history-dialog-v120, dialog, [role="dialog"])
+    :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]) {
+    background-color: var(--gc-popup-field) !important;
+    color: var(--gc-popup-ink) !important;
+    border-color: var(--gc-popup-border) !important;
+    color-scheme: light !important;
+    accent-color: var(--gc-popup-action) !important;
+  }
+
+  html body :is(#modal, #rentPayModal, #sectionPasswordModal,
+    .gc-input-modal, .gc-rental-edit-dialog, .gc-product-edit-panel,
+    .gc-payroll-modal, .gc-confirm-card, .gc-shortcut-dialog,
+    .gc-payment-history-dialog-v120, dialog, [role="dialog"])
+    :is(input, select, textarea):focus {
+    outline: 2px solid var(--blue) !important;
+    outline-offset: 2px !important;
+    border-color: var(--gc-popup-action) !important;
+  }
+
+  html body :is(#modal, #rentPayModal, #sectionPasswordModal,
+    .gc-input-modal, .gc-rental-edit-dialog, .gc-product-edit-panel,
+    .gc-payroll-modal, dialog, [role="dialog"])
+    :is(input, textarea)::placeholder {
+    color: var(--gc-popup-muted) !important;
+    opacity: 1;
+  }
+
+  html body :is(#modal, #rentPayModal, #sectionPasswordModal,
+    .gc-input-modal, .gc-rental-edit-dialog, .gc-product-edit-panel,
+    .gc-payroll-modal, dialog, [role="dialog"]) label {
+    color: var(--gc-popup-ink) !important;
+  }
+
+  html body :is(#modal, #rentPayModal, #sectionPasswordModal,
+    .gc-input-modal, .gc-rental-edit-dialog, .gc-product-edit-panel,
+    .gc-payroll-modal, dialog, [role="dialog"])
+    :is(input, select, textarea):disabled {
+    background-color: #dce9f8 !important;
+    color: var(--gc-popup-muted) !important;
+  }
+
+  html body :is(.gc-rental-edit-dialog h3, .gc-product-edit-heading, .gc-shortcut-dialog-head) {
+    background-color: var(--navy) !important;
+    color: white !important;
+  }
+
+  html body :is(#modal, #rentPayModal, #sectionPasswordModal,
+    .gc-input-modal, .gc-rental-edit-dialog, .gc-product-edit-panel,
+    .gc-payroll-modal, dialog, [role="dialog"])
+    :is(button.primary, .gc-input-modal-submit) {
+    background-color: var(--gc-popup-action) !important;
+    color: white !important;
+    border-color: var(--gc-popup-action) !important;
+  }
+
+  html body :is(#modal, #rentPayModal, #sectionPasswordModal,
+    .gc-input-modal, .gc-rental-edit-dialog, .gc-product-edit-panel,
+    .gc-payroll-modal, dialog, [role="dialog"])
+    :is(button.soft, .gc-input-modal-cancel) {
+    background-color: var(--bg) !important;
+    color: var(--navy) !important;
+    border-color: var(--gc-popup-border) !important;
+  }
+
+  html body :is(#gcConfirmOverlay, .gc-input-modal-overlay, .gc-rental-edit-overlay,
+    .gc-product-edit-overlay, .gc-payroll-modal-overlay, .gc-shortcut-overlay,
+    .gc-payment-history-overlay-v120) {
+    background-color: rgba(0, 38, 77, .66) !important;
+  }
+
+  dialog::backdrop {
+    background-color: rgba(0, 38, 77, .66) !important;
+  }
+
+  html body :is(.gc-search-select-list, .gc-search-select-option) {
+    background-color: var(--gc-popup-field) !important;
+    color: var(--navy) !important;
+    border-color: var(--gc-popup-border) !important;
+  }
+  html body .gc-search-select-option:is(:hover, [aria-selected="true"]) {
+    background-color: var(--bg) !important;
+    color: var(--navy) !important;
+  }
+}
