@@ -320,7 +320,7 @@ class _HTMLIdReferences(HTMLParser):
         "aria-controls", "aria-owns", "aria-flowto", "aria-details",
     }
     ATTRIBUTE_VALUE_RE = re.compile(
-        r"""(?P<name>\\b[a-z_:][-a-z0-9_:.]*?)\\s*=\\s*(?P<quote>["'])(?P<value>.*?) (?P=quote)""",
+        r"""(?P<name>\b[a-z_:][-a-z0-9_:.]*?)\s*=\s*(?P<quote>["'])(?P<value>.*?)(?P=quote)""",
         re.IGNORECASE | re.DOTALL,
     )
 
@@ -352,7 +352,7 @@ class _HTMLIdReferences(HTMLParser):
                 if not value.startswith("#") or len(value) < 2:
                     continue
                 fragment = unquote(value[1:])
-                if re.fullmatch(r"[A-Za-z][\\w:.-]*", fragment):
+                if re.fullmatch(r"[A-Za-z][\w:.-]*", fragment):
                     self.references.append((
                         value_start + 1,
                         value_start + len(value),
@@ -361,12 +361,12 @@ class _HTMLIdReferences(HTMLParser):
                     ))
                 continue
 
-            tokens = list(re.finditer(r"\\S+", value))
+            tokens = list(re.finditer(r"\S+", value))
             if name == "for" and len(tokens) != 1:
                 continue
             for token in tokens:
                 raw_token = token.group(0)
-                if re.fullmatch(r"[A-Za-z][\\w:.-]*", raw_token):
+                if re.fullmatch(r"[A-Za-z][\w:.-]*", raw_token):
                     self.references.append((
                         value_start + token.start(),
                         value_start + token.end(),
@@ -424,15 +424,15 @@ def _known_module_block_pattern(path: Path, script_id: str) -> re.Pattern[str]:
     """Locate one allow-listed module in legacy HTML or the extracted app bundle."""
     if path.name == "gc-app-v1.js" and path.suffix.lower() == ".js":
         return re.compile(
-            r"/\\*\\s*GC bundle script \\d+:\\s*"
+            r"/\*\s*GC bundle script \d+:\s*"
             + re.escape(script_id)
-            + r"\\s*\\*/(?P<body>[\\s\\S]*?)(?=/\\*\\s*GC bundle script \\d+:|$)",
+            + r"\s*\*/(?P<body>[\s\S]*?)(?=/\*\s*GC bundle script \d+:|$)",
             re.IGNORECASE,
         )
     return re.compile(
-        r'<script\\b(?=[^>]*\\bid=["\\']'
+        r'<script\b(?=[^>]*\bid=["\']'
         + re.escape(script_id)
-        + r'["\\'])[^>]*>(?P<body>[\\s\\S]*?)</script\\s*>',
+        + r'["\'])[^>]*>(?P<body>[\s\S]*?)</script\s*>',
         re.IGNORECASE,
     )
 
