@@ -13,7 +13,7 @@ const scripts = [
     .map(match => [match[0], match[1]]),
   ...appScripts.map(({ id, code }) => [`<script id="${id}">${code}</script>`, code])
 ];
-const html = htmlDocument + '\\n' + bundle;
+const html = htmlDocument + '\n' + bundle;
 const source = scripts.map(match => match[1]).find(code =>
   code.includes('window.gcGetWorkingCapitalSnapshot=currentSnapshot;')
 );
