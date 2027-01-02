@@ -294,10 +294,10 @@ def diagnose(reports_dir: Path, repair_report: Path | None = None) -> dict:
             log_name = CHECK_LOGS.get(name)
             log_content = read_text(reports_dir / log_name) if log_name else ""
             useful_lines = [line.strip() for line in log_content.splitlines() if line.strip()]
-            log_excerpt = "\\n".join(useful_lines[-10:])[:900]
+            log_excerpt = "\n".join(useful_lines[-10:])[:900]
             evidence = f"{name} ended with outcome: {outcome}"
             if log_excerpt:
-                evidence += "\\nStep evidence: " + log_excerpt
+                evidence += "\nStep evidence: " + log_excerpt
 
             severity = "critical" if name in ("repair-apply", "rollback", "rollback-deploy", "rollback-retest") else "high"
             if name == "verify-source" and "Liabilities module script is missing or duplicated." in log_content:
