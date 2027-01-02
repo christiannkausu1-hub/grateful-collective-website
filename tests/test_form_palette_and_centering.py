@@ -45,7 +45,30 @@ class FormPaletteAndCenteringTests(unittest.TestCase):
 
     def test_mobile_dialogs_use_single_column_forms(self):
         self.assertIn("@media(max-width:650px)", self.html)
-        self.assertIn("html body .gc-product-edit-grid,html body .gc-rental-edit-grid{grid-template-columns:minmax(0,1fr)!important}", self.html)
+        self.assertIn("html body .gc-input-modal-fields,html body .gc-product-edit-grid,html body .gc-rental-edit-grid{grid-template-columns:minmax(0,1fr)!important}", self.html)
+
+
+    def test_explanatory_copy_is_removed_from_fill_in_forms(self):
+        for phrase in (
+            "Choose the actual account or channel that received the income",
+            "Automatic daily supplier repayments will be recorded against this selected account",
+            "Leave the rate at 0 for no daily increase",
+            "For daily repayment terms, the agreed amount is automatically recorded",
+            "Tick an item when it has been received",
+            "CSV must include full_name and class_name columns",
+        ):
+            self.assertNotIn(phrase, self.html)
+        self.assertNotIn("gc-input-modal-hint", self.bundle)
+        self.assertNotIn("hintNode", self.bundle)
+        self.assertNotIn("gc-input-modal-description", self.bundle)
+        self.assertIn('id="gcAutoDailyRepaymentHint"', self.html)
+
+    def test_calculated_previews_and_validation_are_preserved(self):
+        self.assertIn('id="gcSalePreview"', self.html)
+        self.assertIn('id="repaymentPreview"', self.html)
+        self.assertIn('id="receivablePreview"', self.html)
+        self.assertIn("Please check the information entered.", self.bundle)
+        self.assertIn("The payment amount cannot exceed the total invoice amount.", self.bundle)
 
 
 if __name__ == "__main__":
