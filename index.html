@@ -3582,11 +3582,13 @@ async function enter(u){
  if($('gcDashTo'))$('gcDashTo').value='';
  $('auth').style.display='none';$('app').style.display='block';
  $('who').textContent='ADMINISTRATOR';
- applyRoleNavigation();setupMobileNavigation();await loadRecords();
+ applyRoleNavigation();setupMobileNavigation();
+ // Show the dashboard shell before any remote data request can hold up navigation.
+ await page('dashboard');
+ await loadRecords();
  if(typeof window.gcRefreshPhase3Notifications==='function')window.gcRefreshPhase3Notifications();
  if($('gcDashPeriod'))$('gcDashPeriod').dispatchEvent(new Event('change',{bubbles:true}));
  if(typeof window.gcRefreshDashboardFinancials==='function')window.gcRefreshDashboardFinancials();
- await page('dashboard');
 }
 function leave(){closeMobileMenu();$('app').style.display='none';$('auth').style.display='grid';user=null;userRole=null;transactions=[];tenants=[];rentPayments=[];suppliers=[];payables=[];payablePayments=[];workers=[];payrollRecords=[];pupils=[];schoolTests=[];testPayments=[];gradeFees=[];gcPupilArrears=[];gcPupilArrearsError='';document.querySelectorAll('[data-page]').forEach(b=>b.classList.remove('hidden'));const transferForm=$('transferForm');if(transferForm){const panel=transferForm.closest('.panel');if(panel)panel.classList.remove('hidden');}}
 function allowedPages(){return userRole==='administrator'?new Set(['dashboard','pupils','tests','school-expenses','payroll','transactions','rentals','shops','payables','fixed-assets','reports']):new Set()}
@@ -3617,13 +3619,41 @@ async function loadRecords(){
   return {data:allRows,error:null,count:totalCount};
  };
  if(userRole!=='administrator')return;
- const [a,b,c,d,e,f,g,h,i,k,l]=await Promise.all([getAll('transactions','date'),getAll('rental_units','id',true),getAll('rental_payments','payment_date'),getAll('suppliers','name',true),getAll('trade_payables','due_date'),getAll('trade_payable_payments','payment_date'),getAll('workers','full_name',true),getAll('payroll_records','pay_period'),getAll('pupils','full_name',true),getAll('school_tests','test_date'),getAll('test_payments','payment_date')]);
+ const isPageVisible=id=>{const el=$(id);return !!el&&!el.classList.contains('hidden')};
+ const safeProgressPaint=(label,fn)=>{try{fn()}catch(error){console.error('Progressive '+label+' refresh failed:',error)}};
+ const refreshMainViews=()=>{
+  safeProgressPaint('dashboard',render);
+  if(isPageVisible('page-reports'))safeProgressPaint('reports',runReport);
+  if(isPageVisible('page-school-expenses'))safeProgressPaint('school expenses',renderSchoolExpenses);
+ };
+ const refreshVisible=(id,label,fn)=>{if(isPageVisible(id))safeProgressPaint(label,fn)};
+ const progressive=(promise,assign,refresh)=>promise.then(result=>{
+  if(!result.error&&Array.isArray(result.data)){
+   assign(result);
+   if(refresh)refresh();
+  }
+  return result;
+ });
+ const [a,b,c,d,e,f,g,h,i,k,l,gf]=await Promise.all([
+  progressive(getAll('transactions','date'),r=>{transactions=r.data},refreshMainViews),
+  progressive(getAll('rental_units','id',true),r=>{tenants=r.data;window.gcRentalUnitsTotalCount=Number.isFinite(Number(r.count))?Number(r.count):r.data.length},refreshMainViews),
+  progressive(getAll('rental_payments','payment_date'),r=>{rentPayments=r.data},refreshMainViews),
+  progressive(getAll('suppliers','name',true),r=>{suppliers=r.data},()=>{safeProgressPaint('supplier register',renderSupplierRegister);refreshMainViews()}),
+  progressive(getAll('trade_payables','due_date'),r=>{payables=r.data.map(gcHydrateInvoice)},refreshMainViews),
+  progressive(getAll('trade_payable_payments','payment_date'),r=>{payablePayments=r.data},refreshMainViews),
+  progressive(getAll('workers','full_name',true),r=>{workers=r.data},()=>refreshVisible('page-payroll','payroll',renderPayroll)),
+  progressive(getAll('payroll_records','pay_period'),r=>{payrollRecords=r.data},()=>{refreshVisible('page-payroll','payroll',renderPayroll);refreshMainViews()}),
+  progressive(getAll('pupils','full_name',true),r=>{pupils=r.data},()=>refreshVisible('page-pupils','pupils',renderPupils)),
+  progressive(getAll('school_tests','test_date'),r=>{schoolTests=r.data},()=>refreshVisible('page-tests','tests',renderTests)),
+  progressive(getAll('test_payments','payment_date'),r=>{testPayments=r.data.map(r=>({...r,amount:r.amount??r.amount_paid}))},()=>{refreshVisible('page-tests','tests',renderTests);refreshMainViews()}),
+  progressive(get('school_grade_fees','grade_name',true),r=>{gradeFees=r.data},()=>refreshVisible('page-pupils','pupils',renderPupils))
+ ]);;
  const results=[['transactions',a],['rental units',b],['rental payments',c],['suppliers',d],['trade payables',e],['trade payable payments',f],['workers',g],['payroll records',h],['pupils',i],['school tests',k],['test payments',l]];
  const failed=results.filter(([,r])=>r.error);window.gcSupplierLoadError=d.error?.message||'';
  // Keep the last known-good module data when a refresh fails; never disguise a query error as an empty register.
  for(const [name,r] of failed) console.error('Could not refresh '+name+'; retaining previous data:',r.error);
  const assignIfOk=(target,result)=>{if(!result.error&&Array.isArray(result.data))return result.data;return target};
- const gf=await get('school_grade_fees','grade_name',true);if(!gf.error&&Array.isArray(gf.data))gradeFees=gf.data;else console.error('Could not refresh school grade fees; retaining previous data:',gf.error);
+ if(gf.error||!Array.isArray(gf.data))console.error('Could not refresh school grade fees; retaining previous data:',gf.error);
  transactions=assignIfOk(transactions,a);tenants=assignIfOk(tenants,b);window.gcRentalUnitsTotalCount=(b.count!==null&&b.count!==undefined&&Number.isFinite(Number(b.count)))?Number(b.count):(Array.isArray(tenants)?tenants.length:null);rentPayments=assignIfOk(rentPayments,c);suppliers=assignIfOk(suppliers,d);payables=assignIfOk(payables,e).map(gcHydrateInvoice);payablePayments=assignIfOk(payablePayments,f);workers=assignIfOk(workers,g);payrollRecords=assignIfOk(payrollRecords,h);pupils=assignIfOk(pupils,i);schoolTests=assignIfOk(schoolTests,k);testPayments=assignIfOk(testPayments,l).map(r=>({...r,amount:r.amount??r.amount_paid}));
  if(failed.length||gf.error){const names=failed.map(([name])=>name);if(gf.error)names.push('school grade fees');window.gcLastRefreshErrors=names;}else window.gcLastRefreshErrors=[];if(window.gcLastRefreshErrors.length)console.warn('Some records could not be refreshed; last successfully loaded data remains visible:',window.gcLastRefreshErrors.join(', '));
  renderRentalTables();
