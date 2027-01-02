@@ -31,8 +31,8 @@ class AppBundleTests(unittest.TestCase):
         parser.feed(self.html)
         parser.close()
         self.assertEqual(parser.inline, ["gc-device-mode-detection-v64"])
-        self.assertIn("./gc-app-v1.js?v=2", parser.external)
-        self.assertIn("gc-app-v1.js?v=2", self.html)
+        self.assertIn("./gc-app-v1.js?v=3", parser.external)
+        self.assertIn("gc-app-v1.js?v=3", self.html)
 
     def test_bundle_preserves_core_and_later_feature_modules_in_original_order(self):
         markers = [
