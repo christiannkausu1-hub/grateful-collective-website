@@ -3249,9 +3249,9 @@ const gcOldPageForSchool=page;page=async function(p){if(p==='school-expenses'&&!
  document.addEventListener('DOMContentLoaded',draw);setTimeout(draw,0);
 })();
 
-// School-management add-ons: attendance, safe CSV import and fee-statement view.
-let gcAttendanceDraft=[],gcImportRows=[],gcLastStatement=[];
-function gcSchoolInit(){const d=$('gcAttendanceDate');if(d&&!d.value)d.value=today;const sel=$('gcFeeStatementPupil');if(sel){const old=sel.value;sel.innerHTML='<option value="">Choose pupil</option>'+pupils.filter(p=>!transactions.some(t=>String(t.category||'').toLowerCase()==='transfer'&&String(t.description||'').trim().toLowerCase()===String(p.full_name||'').trim().toLowerCase())).map(p=>`<option value="${p.id}">${esc(p.full_name)} — ${esc(p.class_name||'')}</option>`).join('');sel.value=old;}}
+// School-management add-ons: attendance and safe CSV pupil import.
+let gcAttendanceDraft=[],gcImportRows=[];
+function gcSchoolInit(){const d=$('gcAttendanceDate');if(d&&!d.value)d.value=today;}
 function gcAttendanceRender(){const cls=$('gcAttendanceClass')?.value||'';const list=pupils.filter(p=>!cls||p.class_name===cls);$('gcAttendanceRows').innerHTML=tbl([['Pupil','Class','Status'],...list.map(p=>[esc(p.full_name),esc(p.class_name||''),`<select data-gc-attendance="${p.id}" required><option value="" selected disabled>Select status</option><option>Present</option><option>Absent</option><option>Late</option><option>Excused</option></select>`])],'No pupils found for this class.');}
 $('gcLoadAttendance')?.addEventListener('click',()=>{gcAttendanceDraft=[];gcAttendanceRender()});$('gcAttendanceClass')?.addEventListener('change',gcAttendanceRender);
 $('gcSaveAttendance')?.addEventListener('click',async()=>{const date=$('gcAttendanceDate').value;if(!date){appAlert('Choose an attendance date.');return}const inputs=[...document.querySelectorAll('[data-gc-attendance]')];if(!inputs.length){appAlert('Load the attendance register first.');return}const unmarked=inputs.filter(i=>!['Present','Absent','Late','Excused'].includes(i.value));if(unmarked.length){appAlert(`Select an attendance status for all ${unmarked.length} unmarked pupil(s).`);unmarked[0].focus();return}const rows=inputs.map(i=>({user_id:user.id,pupil_id:Number(i.dataset.gcAttendance),attendance_date:date,status:i.value}));const saveButton=$('gcSaveAttendance');if(saveButton?.dataset.busy==='1')return;if(saveButton){saveButton.dataset.busy='1';saveButton.disabled=true}try{const {error}=await sb.from('school_attendance').upsert(rows,{onConflict:'user_id,pupil_id,attendance_date'});if(error){appAlert('Attendance could not be saved. '+error.message);return}toast(`Attendance saved for ${rows.length} pupil(s).`)}finally{if(saveButton){saveButton.dataset.busy='';saveButton.disabled=false}}});
@@ -3260,8 +3260,6 @@ function gcParseCsv(text){const rows=[];let row=[],field='',quoted=false;for(let
 const gcNormPupil=(name,cls)=>`${String(name||'').trim().replace(/\s+/g,' ').toLocaleLowerCase()}|${String(cls||'').trim().replace(/\s+/g,' ').toLocaleLowerCase()}`;
 $('gcPreviewImport')?.addEventListener('click',async()=>{const f=$('gcPupilCsv').files?.[0];if(!f){appAlert('Choose a CSV file first.');return}try{gcCsvText=await f.text();const parsed=gcParseCsv(gcCsvText.replace(/^\uFEFF/,''));if(!parsed.length)throw new Error('The CSV file is empty.');const heads=parsed.shift().map(x=>x.trim().toLowerCase());if(!heads.includes('full_name')||!heads.includes('class_name'))throw new Error('CSV must contain full_name and class_name columns.');const seen=new Set(pupils.map(p=>gcNormPupil(p.full_name,p.class_name))),admissions=new Set(pupils.map(p=>String(p.admission_number||'').trim().toLowerCase()).filter(Boolean));gcImportRows=parsed.map(a=>{const o={};heads.forEach((h,i)=>o[h]=a[i]||'');return o}).filter(r=>r.full_name&&r.class_name).map(r=>{const key=gcNormPupil(r.full_name,r.class_name),adm=String(r.admission_number||'').trim().toLowerCase(),duplicate=seen.has(key)||!!(adm&&admissions.has(adm)),badDate=!!r.date_of_birth&&!/^\d{4}-\d{2}-\d{2}$/.test(r.date_of_birth),valid=!duplicate&&!badDate;if(!duplicate)seen.add(key);if(adm)admissions.add(adm);return {...r,_valid:valid,_reason:duplicate?'Duplicate pupil name/class or admission number':badDate?'Date of birth must use YYYY-MM-DD':''}});if(!gcImportRows.length)throw new Error('No rows with both full_name and class_name were found.');$('gcImportPreview').innerHTML=tbl([['Name','Class','Guardian phone','Validation'],...gcImportRows.slice(0,200).map(r=>[esc(r.full_name),esc(r.class_name),esc(r.guardian_phone||''),r._valid?'Ready':esc(r._reason)])], 'No import rows.');$('gcImportPreview').insertAdjacentHTML('beforeend',`<p class="hint">Showing up to 200 of ${gcImportRows.length} rows. ${gcImportRows.filter(r=>r._valid).length} ready; ${gcImportRows.filter(r=>!r._valid).length} skipped.</p>`);$('gcRunImport').disabled=!gcImportRows.some(r=>r._valid);}catch(err){gcImportRows=[];$('gcRunImport').disabled=true;appAlert('CSV preview failed: '+err.message);}});
 $('gcRunImport')?.addEventListener('click',async()=>{const valid=gcImportRows.filter(r=>r._valid);if(!valid.length)return;if(!await themedConfirm(`Import ${valid.length} pupil records? This will add new records only.`))return;const rows=valid.map(r=>({user_id:user.id,full_name:r.full_name,class_name:r.class_name,guardian_phone:r.guardian_phone||null,admission_number:r.admission_number||null,guardian_name:r.guardian_name||null,guardian_email:r.guardian_email||null,date_of_birth:r.date_of_birth||null,home_address:r.address||null,amount_paid:0,payment_status:'Paid',enrollment_date:today,term:`TERM ${gcSchoolTermNumberForMonth(Number(String(today).slice(5,7)))||1}`,pupil_type:'NOT NEW',requirements_checklist:[]}));const {error}=await sb.from('pupils').insert(rows);if(error){appAlert('Import failed. Confirm profile columns exist in the migration. '+error.message);return}gcImportRows=[];$('gcRunImport').disabled=true;$('gcImportPreview').innerHTML='';$('gcPupilCsv').value='';await loadRecords();toast(`${rows.length} pupils imported`)});
-$('gcBuildFeeStatement')?.addEventListener('click',()=>{const p=pupils.find(x=>String(x.id)===$('gcFeeStatementPupil').value);if(!p){appAlert('Choose a pupil.');return}const schoolFeeSummary=typeof window.gcGetSchoolFeeArrearsForPupil==='function'?window.gcGetSchoolFeeArrearsForPupil(p):null,fee=Number(schoolFeeSummary?.fee??gradeFees.find(f=>String(f.grade_name||'').toLowerCase()===String(p.class_name||'').toLowerCase())?.fee_amount??0),paid=Number(schoolFeeSummary?.paid??p.amount_paid??0),balance=Number(schoolFeeSummary?.balance??Math.max(0,fee-paid)),formFee=gcPupilFormFeeFromRow(p),requirementFees=gcPupilRequirementFeesFromRow(p),totalReceived=paid+formFee+requirementFees,tests=testPayments.filter(r=>String(r.pupil_id)===String(p.id)&&String(r.payment_status||'Paid').toLowerCase()==='paid').reduce((a,r)=>a+Number(r.amount||0),0);gcLastStatement=[['Pupil',p.full_name],['Class',p.class_name||''],['Configured tuition fee',fee],['Tuition fees paid',paid],['Form fee received (separate from tuition)',formFee],['Requirement payments received (separate from tuition)',requirementFees],...Object.entries(gcPupilRequirementPayments(p)).filter(([,v])=>Number(v)>0).map(([name,value])=>['Paid instead of '+name,Number(value)]),['Total amount received',totalReceived],['Outstanding tuition balance',balance],['Test payments recorded',tests]];$('gcFeeStatementRows').innerHTML=tbl([['Item','Value'],...gcLastStatement.map(([k,v])=>[esc(k),typeof v==='number'&&k!=='Class'?money(v):esc(v)])]);});
-$('gcExportFeeStatement')?.addEventListener('click',()=>{if(!gcLastStatement.length){appAlert('View a pupil statement first.');return}const csv=gcLastStatement.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const a=document.createElement('a'),u=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.href=u;a.download='pupil-fee-statement.csv';void 0;setTimeout(()=>URL.revokeObjectURL(u),1000)});
 const gcOldRenderPupils=renderPupils;renderPupils=function(){gcOldRenderPupils();gcSchoolInit()};
 ;
 /* GC bundle script 11: unnamed */
@@ -5578,28 +5576,38 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
   if(visible('TYPE / REQUIREMENTS'))profileFields.push(['PUPIL TYPE',pupil.pupil_type||'NOT NEW']);
   let rendered=appendDetailSection(body,'PUPIL INFORMATION',profileFields);
 
-  if(visible('FEE POSITION')){
-   const feeRows=typeof gradeFees!=='undefined'&&Array.isArray(gradeFees)?gradeFees:[];
-   const gradeFee=feeRows.find(item=>String(item.grade_name||'').trim().toLowerCase()===String(pupil.class_name||'').trim().toLowerCase());
-   const schoolFeeSummary=typeof window.gcGetSchoolFeeArrearsForPupil==='function'?window.gcGetSchoolFeeArrearsForPupil(pupil):null;
-   const paid=Number(schoolFeeSummary?.paid??pupil.amount_paid??0);
-   const formFee=typeof gcPupilFormFeeFromRow==='function'?gcPupilFormFeeFromRow(pupil):0;
-   const requirementFees=typeof gcPupilRequirementFeesFromRow==='function'?gcPupilRequirementFeesFromRow(pupil):0;
-   const totalReceived=paid+formFee+requirementFees;
-   const fee=gradeFee?Number(schoolFeeSummary?.fee??gradeFee.fee_amount??0):null;
-   const balance=fee===null?null:Number(schoolFeeSummary?.balance??Math.max(0,fee-paid));
-   const feeFields=[
-    ['FULL TUITION FEES',gradeFee?pupilMoney(fee):'Not set for this class'],
-    ['TUITION FEES PAID',pupilMoney(paid)],
-    ['FORM FEE RECEIVED (SEPARATE)',pupilMoney(formFee)],
-    ['REQUIREMENT PAYMENTS (SEPARATE)',pupilMoney(requirementFees)],
-    ['TOTAL AMOUNT RECEIVED',pupilMoney(totalReceived)],
-    ['OUTSTANDING TUITION BALANCE',balance===null?'Unavailable until fees are set':pupilMoney(balance)],
-    ['PAYMENT STATUS',pupil.payment_status||'—'],
-    ['METHOD OF PAYMENT',pupil.payment_method||'—']
-   ];
-   rendered=appendDetailSection(body,'SCHOOL FEE POSITION',feeFields)||rendered;
-  }
+  // Keep the complete fee statement with the pupil's own register details.
+  // This is intentionally independent of visible/customised table columns.
+  const feeRows=typeof gradeFees!=='undefined'&&Array.isArray(gradeFees)?gradeFees:[];
+  const gradeFee=feeRows.find(item=>String(item.grade_name||'').trim().toLowerCase()===String(pupil.class_name||'').trim().toLowerCase());
+  const schoolFeeSummary=typeof window.gcGetSchoolFeeArrearsForPupil==='function'?window.gcGetSchoolFeeArrearsForPupil(pupil):null;
+  const paid=Number(schoolFeeSummary?.paid??pupil.amount_paid??0);
+  const formFee=typeof gcPupilFormFeeFromRow==='function'?gcPupilFormFeeFromRow(pupil):0;
+  const requirementFees=typeof gcPupilRequirementFeesFromRow==='function'?gcPupilRequirementFeesFromRow(pupil):0;
+  const totalReceived=paid+formFee+requirementFees;
+  const feeSource=schoolFeeSummary?.fee??gradeFee?.fee_amount;
+  const fee=feeSource===undefined||feeSource===null||feeSource===''?null:Number(feeSource);
+  const balance=fee===null?null:Number(schoolFeeSummary?.balance??Math.max(0,fee-paid));
+  const testPaymentsTotal=(typeof testPayments!=='undefined'&&Array.isArray(testPayments)?testPayments:[])
+   .filter(record=>String(record.pupil_id)===String(pupil.id)&&String(record.payment_status||'Paid').toLowerCase()==='paid')
+   .reduce((sum,record)=>sum+Number(record.amount||0),0);
+  const requirementPayments=typeof gcPupilRequirementPayments==='function'?gcPupilRequirementPayments(pupil):{};
+  const requirementPaymentFields=Object.entries(requirementPayments)
+   .filter(([name,value])=>String(name).toLowerCase()!=='form'&&Number.isFinite(Number(value))&&Number(value)>0)
+   .map(([name,value])=>['PAID INSTEAD OF '+String(name).toUpperCase(),pupilMoney(value)]);
+  const feeFields=[
+   ['FULL TUITION FEES',fee===null?'Not set for this class':pupilMoney(fee)],
+   ['TUITION FEES PAID',pupilMoney(paid)],
+   ['FORM FEE RECEIVED (SEPARATE FROM TUITION)',pupilMoney(formFee)],
+   ['REQUIREMENT PAYMENTS RECEIVED (SEPARATE FROM TUITION)',pupilMoney(requirementFees)],
+   ...requirementPaymentFields,
+   ['TOTAL AMOUNT RECEIVED',pupilMoney(totalReceived)],
+   ['OUTSTANDING TUITION BALANCE',balance===null?'Unavailable until fees are set':pupilMoney(balance)],
+   ['PAYMENT STATUS',pupil.payment_status||'—'],
+   ['METHOD OF PAYMENT',pupil.payment_method||'—'],
+   ['TEST PAYMENTS RECORDED',pupilMoney(testPaymentsTotal)]
+  ];
+  rendered=appendDetailSection(body,'SCHOOL FEE POSITION',feeFields)||rendered;
 
   if(visible('CONTACT / SCHOOL TERM')){
    const termInfo=typeof gcPupilTermInfo==='function'?gcPupilTermInfo(pupil):null;
@@ -5630,12 +5638,12 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
    const list=document.createElement('ul');list.className='gc-record-detail-requirements';
    required.forEach(name=>{
     const item=document.createElement('li');item.className='gc-record-detail-requirement';
-    const paidInstead=typeof gcPupilRequirementAmount==='function'?gcPupilRequirementAmount(pupil,name):0;const done=received.has(name)||paidInstead>0;
+    const paidInstead=typeof gcPupilRequirementAmount==='function'?gcPupilRequirementAmount(pupil,name):0;
+    const done=received.has(name)||paidInstead>0;
     const status=document.createElement('span');status.className='gc-record-detail-requirement-status';status.textContent=received.has(name)?'RECEIVED':paidInstead>0?'PAID INSTEAD · '+pupilMoney(paidInstead):'PENDING';
     const label=document.createElement('span');label.className='gc-record-detail-requirement-name';label.textContent=name;
     item.append(status,label);list.appendChild(item);
    });
-   // Preserve any saved requirement values added outside the standard checklist.
    [...received].filter(name=>!required.includes(name)).forEach(name=>{
     const item=document.createElement('li');item.className='gc-record-detail-requirement';
     const status=document.createElement('span');status.className='gc-record-detail-requirement-status';status.textContent='RECEIVED';
