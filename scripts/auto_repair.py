@@ -612,6 +612,92 @@ def repair_service_worker_file(
 
 
 
+SCRIPT_SRC_RE = re.compile(
+    r"""<script\\b[^>]*\\bsrc\\s*=\\s*(?P<quote>["'])(?P<url>.*?)(?P=quote)[^>]*>""",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def repair_app_bundle_precache(
+    index_path: Path, service_worker_path: Path, root: Path, dry_run: bool = False
+) -> list[dict[str, str]]:
+    """Keep the uniquely referenced cached app bundle in the service-worker precache.
+
+    The source URL is taken from the one local gc-app-v1.js script tag in index.html.
+    A missing entry is appended; a stale query/version for the same bundle path is
+    updated. Ambiguous references and unsafe/missing files are left untouched.
+    """
+    _require_safe_regular_file(index_path, root)
+    _require_safe_regular_file(service_worker_path, root)
+    html = index_path.read_text(encoding="utf-8")
+    script_urls = [
+        match.group("url")
+        for match in SCRIPT_SRC_RE.finditer(html)
+        if Path(urlsplit(match.group("url")).path).name == "gc-app-v1.js"
+    ]
+    if len(script_urls) != 1:
+        return []
+
+    app_url = script_urls[0]
+    parts = urlsplit(app_url)
+    if parts.scheme or parts.netloc or parts.path.startswith("//") or not parts.path:
+        return []
+    if Path(unquote(parts.path)).name != "gc-app-v1.js":
+        return []
+
+    app_path = (
+        root / unquote(parts.path).lstrip("/")
+        if parts.path.startswith("/")
+        else index_path.parent / unquote(parts.path)
+    )
+    if not _inside_root(app_path, root) or not _is_safe_regular_file(app_path, root):
+        return []
+
+    source = service_worker_path.read_text(encoding="utf-8")
+    declarations = list(GC_ASSETS_RE.finditer(source))
+    if len(declarations) != 1:
+        return []
+    declaration = declarations[0]
+    body = declaration.group("body")
+    bundle_entries = [
+        match for match in JS_STRING_RE.finditer(body)
+        if Path(urlsplit(match.group("url")).path).name == "gc-app-v1.js"
+    ]
+    if len(bundle_entries) > 1:
+        return []
+
+    if len(bundle_entries) == 1:
+        entry = bundle_entries[0]
+        old_url = entry.group("url")
+        if old_url == app_url:
+            return []
+        updated_body = (
+            body[:entry.start("url")] + app_url + body[entry.end("url"):]
+        )
+        old_description = old_url
+    else:
+        quote_char = JS_STRING_RE.search(body).group("quote") if JS_STRING_RE.search(body) else "'"
+        existing = body.rstrip()
+        separator = "" if not existing or existing.endswith(",") else ","
+        updated_body = existing + separator + "\\n  " + quote_char + app_url + quote_char + "\\n"
+        old_description = "gc-app-v1.js missing from GC_ASSETS"
+
+    if not dry_run:
+        updated = (
+            source[:declaration.start("body")]
+            + updated_body
+            + source[declaration.end("body"):]
+        )
+        _write_text_atomic(service_worker_path, updated, root)
+
+    return [{
+        "file": service_worker_path.relative_to(root).as_posix(),
+        "tag": "service-worker-app-bundle-precache",
+        "from": old_description,
+        "to": app_url,
+    }]
+
+
 def css_unmatched_open_braces(source: str) -> int | None:
     """Count safe trailing CSS block closures, ignoring strings and comments.
 
