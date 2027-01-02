@@ -25,6 +25,14 @@ class ResponsiveRefreshTests(unittest.TestCase):
         self.assertIn("if(progressivePaint&&refresh)refresh();", self.bundle)
         self.assertIn("const pageSize=1000,maxRows=25000;", self.bundle)
 
+    def test_routine_register_refreshes_avoid_expensive_exact_row_counts(self):
+        start = self.bundle.index("const getAll=async(table,order,ascending=false)=>{")
+        end = self.bundle.index("\n };", start)
+        loader = self.bundle[start:end]
+        self.assertNotIn("count:'exact'", loader)
+        self.assertIn("range(maxRows,maxRows)", loader)
+        self.assertIn("count:allRows.length", loader)
+
     def test_pupil_arrears_sync_does_not_block_navigation_or_general_refresh(self):
         self.assertIn("if(p==='pupils'){renderPupils();renderPupilArrears();schedulePupilArrearsSync();}", self.bundle)
         self.assertNotIn("await gcSyncPupilTermArrears(false);render();", self.bundle)
