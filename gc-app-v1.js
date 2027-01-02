@@ -5557,7 +5557,6 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
   try{return typeof money==='function'?money(amount):'ZMW '+new Intl.NumberFormat('en-ZM',{maximumFractionDigits:0}).format(amount)}catch(_){return 'ZMW '+new Intl.NumberFormat('en-ZM',{maximumFractionDigits:0}).format(amount)}
  }
  function renderPupilRecordDetails(body,pupil,columns){
-  const visible=label=>columns.some(column=>String(column.label||'').trim().toUpperCase()===label);
   const shownName=String(pupil.full_name||'Selected pupil');
   const profileFields=[['PUPIL NAME',shownName],['CLASS / GRADE',pupil.class_name||'—'],['PUPIL TYPE',pupil.pupil_type||'NOT NEW']];
   let rendered=appendDetailSection(body,'PUPIL INFORMATION',profileFields);
@@ -5595,15 +5594,13 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
   ];
   rendered=appendDetailSection(body,'SCHOOL FEE POSITION',feeFields)||rendered;
 
-  {
-   const termInfo=typeof gcPupilTermInfo==='function'?gcPupilTermInfo(pupil):null;
+  const termInfo=typeof gcPupilTermInfo==='function'?gcPupilTermInfo(pupil):null;
    const termLabel=termInfo?.term||(typeof gcSchoolTermDisplay==='function'?gcSchoolTermDisplay(pupil.term):pupil.term||'—');
    const enrollment=String(pupil.enrollment_date||pupil.created_at||'').slice(0,10);
    const year=termInfo?.year||pupil.school_year||'';
    rendered=appendDetailSection(body,'ENROLMENT & REGISTER CONTACT',[
     ['DATE ENROLLED',enrollment],['SCHOOL TERM',termLabel],['SCHOOL YEAR',year],['GUARDIAN PHONE',pupil.guardian_phone]
    ])||rendered;
-  }
 
   const optionalProfile=[
    ['ADMISSION NUMBER',pupil.admission_number],
