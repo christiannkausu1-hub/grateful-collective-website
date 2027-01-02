@@ -2,8 +2,18 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const scripts = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script\s*>/gi)];
+const htmlDocument = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const bundle = fs.readFileSync(new URL('../gc-app-v1.js', import.meta.url), 'utf8');
+const appScripts = bundle.split(/\n;\n(?=\/\* GC bundle script \d+:)/).map(block => ({
+  id: (block.match(/^\/\* GC bundle script \d+: ([^\n]+) \*\//) || [])[1] || '',
+  code: block.replace(/^\/\* GC bundle script \d+: [^\n]+ \*\/\n/, '')
+}));
+const scripts = [
+  ...[...htmlDocument.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script\s*>/gi)]
+    .map(match => [match[0], match[1]]),
+  ...appScripts.map(({ id, code }) => [`<script id="${id}">${code}</script>`, code])
+];
+const html = htmlDocument + '\\n' + bundle;
 const workingCapital = scripts.map(match => match[1]).find(code => code.includes('window.gcGetWorkingCapitalSnapshot=currentSnapshot;'));
 const liabilitiesMatch = scripts.find(match => match[0].includes('id="gc-liabilities-module-v1"'));
 const liabilities = liabilitiesMatch?.[1];
