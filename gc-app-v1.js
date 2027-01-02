@@ -578,17 +578,42 @@ async function enter(u){
  if($('gcDashPeriod'))$('gcDashPeriod').dispatchEvent(new Event('change',{bubbles:true}));
  if(typeof window.gcRefreshDashboardFinancials==='function')window.gcRefreshDashboardFinancials();
 }
-function leave(){closeMobileMenu();$('app').style.display='none';$('auth').style.display='grid';user=null;userRole=null;transactions=[];tenants=[];rentPayments=[];suppliers=[];payables=[];payablePayments=[];workers=[];payrollRecords=[];pupils=[];schoolTests=[];testPayments=[];gradeFees=[];gcPupilArrears=[];gcPupilArrearsError='';document.querySelectorAll('[data-page]').forEach(b=>b.classList.remove('hidden'));const transferForm=$('transferForm');if(transferForm){const panel=transferForm.closest('.panel');if(panel)panel.classList.remove('hidden');}}
+function leave(){gcRecordsLoadGeneration++;gcRecordsLoadedOnce=false;gcRecordsRefreshPromise=null;gcRecordsRefreshAgain=false;window.gcPupilArrearsSyncQueued=false;closeMobileMenu();$('app').style.display='none';$('auth').style.display='grid';user=null;userRole=null;transactions=[];tenants=[];rentPayments=[];suppliers=[];payables=[];payablePayments=[];workers=[];payrollRecords=[];pupils=[];schoolTests=[];testPayments=[];gradeFees=[];gcPupilArrears=[];gcPupilArrearsError='';document.querySelectorAll('[data-page]').forEach(b=>b.classList.remove('hidden'));const transferForm=$('transferForm');if(transferForm){const panel=transferForm.closest('.panel');if(panel)panel.classList.remove('hidden');}}
 function allowedPages(){return userRole==='administrator'?new Set(['dashboard','pupils','tests','school-expenses','payroll','transactions','rentals','shops','payables','fixed-assets','reports']):new Set()}
 function applyRoleNavigation(){const allowed=allowedPages();document.querySelectorAll('[data-page]').forEach(b=>{b.classList.toggle('hidden',!allowed.has(b.dataset.page));});const schoolGroup=document.querySelector('.navgroup');if(schoolGroup)schoolGroup.classList.toggle('hidden',userRole!=='administrator');const transferForm=$('transferForm');if(transferForm){const transferPanel=transferForm.closest('.panel');if(transferPanel)transferPanel.classList.toggle('hidden',userRole!=='administrator');}const layout=document.querySelector('.layout');if(layout){layout.classList.remove('sidebar-collapsed','nav-only');layout.classList.add('section-only');}}
 $('signout').onclick=async()=>{if(sb)await sb.auth.signOut();leave()};
+let gcRecordsLoadedOnce=false,gcRecordsRefreshPromise=null,gcRecordsRefreshAgain=false,gcRecordsLoadGeneration=0;
 async function loadRecords(){
  if(!sb||!user)return;
+ if(gcRecordsRefreshPromise){gcRecordsRefreshAgain=true;return}
+ const initial=!gcRecordsLoadedOnce;
+ window.gcLastRefreshErrors=[];
+ window.gcSupplierLoadError='';
+ const pending=gcPerformRecordsRefresh(initial);
+ gcRecordsRefreshPromise=pending;
+ const finish=()=>{
+  if(gcRecordsRefreshPromise!==pending)return;
+  gcRecordsRefreshPromise=null;
+  if(initial)gcRecordsLoadedOnce=true;
+  if(gcRecordsRefreshAgain&&sb&&user){
+   gcRecordsRefreshAgain=false;
+   void loadRecords();
+  }
+ };
+ if(initial){try{await pending}finally{finish()}return}
+ pending.catch(error=>{
+  console.error('Background records refresh failed:',error);
+  appAlert('The saved action is complete, but some registers could not refresh automatically. Refresh the page before repeating any action.');
+ }).finally(finish);
+}
+async function gcPerformRecordsRefresh(progressivePaint=true){
+ if(!sb||!user)return;
+ const requestGeneration=gcRecordsLoadGeneration;
  // Load only tables permitted for the signed-in role. Fetching unrelated tables
  // makes Supabase RLS return permission errors and can block the whole screen.
  const get=(table,order,ascending=false)=>{let q=sb.from(table).select('*');if(order)q=q.order(order,{ascending});return q};
  const getAll=async(table,order,ascending=false)=>{
-  const pageSize=500,maxRows=25000;let offset=0,allRows=[],totalCount=null;
+  const pageSize=1000,maxRows=25000;let offset=0,allRows=[],totalCount=null;
   while(offset<maxRows){
    let q=sb.from(table).select('*',{count:'exact'});
    if(order)q=q.order(order,{ascending});
@@ -616,9 +641,10 @@ async function loadRecords(){
  };
  const refreshVisible=(id,label,fn)=>{if(isPageVisible(id))safeProgressPaint(label,fn)};
  const progressive=(promise,assign,refresh)=>promise.then(result=>{
+  if(requestGeneration!==gcRecordsLoadGeneration)return result;
   if(!result.error&&Array.isArray(result.data)){
    assign(result);
-   if(refresh)refresh();
+   if(progressivePaint&&refresh)refresh();
   }
   return result;
  });
@@ -636,6 +662,7 @@ async function loadRecords(){
   progressive(getAll('test_payments','payment_date'),r=>{testPayments=r.data.map(r=>({...r,amount:r.amount??r.amount_paid}))},()=>{refreshVisible('page-tests','tests',renderTests);refreshMainViews()}),
   progressive(get('school_grade_fees','grade_name',true),r=>{gradeFees=r.data},()=>refreshVisible('page-pupils','pupils',renderPupils))
  ]);
+ if(requestGeneration!==gcRecordsLoadGeneration)return;
  const results=[['transactions',a],['rental units',b],['rental payments',c],['suppliers',d],['trade payables',e],['trade payable payments',f],['workers',g],['payroll records',h],['pupils',i],['school tests',k],['test payments',l]];
  const failed=results.filter(([,r])=>r.error);window.gcSupplierLoadError=d.error?.message||'';
  // Keep the last known-good module data when a refresh fails; never disguise a query error as an empty register.
@@ -647,7 +674,10 @@ async function loadRecords(){
  renderRentalTables();
  // Keep supplier register independent from other dashboard renderers.
  try{renderSupplierRegister();}catch(supplierRenderError){console.error('Supplier register rendering failed:',supplierRenderError);const node=$('supplierRows');if(node)node.textContent='Supplier register could not be displayed: '+supplierRenderError.message;}
- await gcSyncPupilTermArrears(false);render();renderPayroll();renderPupils();renderPupilArrears();renderTests();
+ render();renderPayroll();renderPupils();renderPupilArrears();renderTests();
+ if(isPageVisible('page-reports'))safeProgressPaint('reports',runReport);
+ if(isPageVisible('page-school-expenses'))safeProgressPaint('school expenses',renderSchoolExpenses);
+ if(isPageVisible('page-pupils'))schedulePupilArrearsSync();
  // Refresh dashboard positives, negatives, chart and outstanding obligations from the same loaded company records.
  if(typeof renderDashExtras==='function'){try{renderDashExtras()}catch(dashError){console.error('Dashboard totals refresh failed:',dashError)}}
  if(failed.length) appAlert('Some records could not refresh. '+failed.map(([name,r])=>name+': '+r.error.message).join(' | '));
@@ -834,7 +864,7 @@ window.delRentPayment=async id=>{
   await loadRecords();toast('Rent payment and linked income deleted');
  }catch(error){appAlert('Rent payment could not be deleted: '+(error?.message||String(error)))}
 };
-async function page(p){if(!allowedPages().has(p)){appAlert('Your account does not have access to this section.');return}window.gcOpenSchoolNavigation?.(p);document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));$('page-'+p).classList.remove('hidden');document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===p));document.querySelector('.layout')?.classList.remove('nav-only','sidebar-collapsed');document.querySelector('.layout')?.classList.add('section-only');$('pageTitle').textContent=({dashboard:'Dashboard',transactions:'Expenses',rentals:'Rentals',shops:'Shops',payables:'TRADE PAYABLES',receivables:'TRADE RECEIVABLES',payroll:'Workers & payroll',pupils:'Pupils',tests:'Tests & test payments','school-expenses':'School expenses',reports:'Reports','fixed-assets':'Fixed assets'})[p];closeMobileMenu();if(p==='reports')runReport();if(p==='payroll')renderPayroll();if(p==='pupils'){await gcSyncPupilTermArrears(false);renderPupils();renderPupilArrears();}if(p==='tests')renderTests();if(p==='school-expenses')renderSchoolExpenses();if(p==='fixed-assets'&&typeof gcRenderFixedAssets==='function')gcRenderFixedAssets(true);updateMobileNavigation()}
+async function page(p){if(!allowedPages().has(p)){appAlert('Your account does not have access to this section.');return}window.gcOpenSchoolNavigation?.(p);document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));$('page-'+p).classList.remove('hidden');document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===p));document.querySelector('.layout')?.classList.remove('nav-only','sidebar-collapsed');document.querySelector('.layout')?.classList.add('section-only');$('pageTitle').textContent=({dashboard:'Dashboard',transactions:'Expenses',rentals:'Rentals',shops:'Shops',payables:'TRADE PAYABLES',receivables:'TRADE RECEIVABLES',payroll:'Workers & payroll',pupils:'Pupils',tests:'Tests & test payments','school-expenses':'School expenses',reports:'Reports','fixed-assets':'Fixed assets'})[p];closeMobileMenu();if(p==='reports')runReport();if(p==='payroll')renderPayroll();if(p==='pupils'){renderPupils();renderPupilArrears();schedulePupilArrearsSync();}if(p==='tests')renderTests();if(p==='school-expenses')renderSchoolExpenses();if(p==='fixed-assets'&&typeof gcRenderFixedAssets==='function')gcRenderFixedAssets(true);updateMobileNavigation()}
 document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>page(b.dataset.page));$('sideToggle').setAttribute('aria-expanded','false');$('sideToggle').onclick=()=>{const layout=document.querySelector('.layout');if(!layout)return;const opening=!layout.classList.contains('nav-only');layout.classList.toggle('nav-only',opening);layout.classList.toggle('section-only',!opening);layout.classList.remove('sidebar-collapsed');$('sideToggle').setAttribute('aria-expanded',String(opening));const quick=document.querySelector('[data-quick-page="menu"]');if(quick)quick.setAttribute('aria-expanded',String(opening));if(opening){const active=$('side')?.querySelector('button[data-page]:not(.hidden)');active?.focus({preventScroll:true})}};document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMobileMenu()});
 function openModal(area='School'){$('txForm').reset();if($('txFrequency'))$('txFrequency').value='';$('txDate').value=today;const expensePage=!$('page-transactions').classList.contains('hidden');if(expensePage){area='Other';$('txType').value='Expense';}if($('txFrequencyWrap'))$('txFrequencyWrap').style.display=(expensePage||area==='School')?'':'none';$('txArea').value=area;$('txCat').value=expensePage?'Other':area==='Rent'?'Rent received':area==='Shop'?'Sales':'School fees';const areaField=$('txArea').closest('div');if(areaField)areaField.style.display=area==='Shop'?'none':'';$('shopTypeWrap').style.display=area==='Shop'?'':'none';if(area==='Shop')$('txType').value='Income';$('modal').classList.remove('hidden');$('modal').style.display='grid'}
 function closeModal(){$('modal').classList.add('hidden');$('modal').style.display='none';const areaField=$('txArea').closest('div');if(areaField)areaField.style.display=''}
@@ -1103,6 +1133,17 @@ function gcBuildClosedPupilArrearsRows(manual=false){
   });
  }
  return captured;
+}
+function schedulePupilArrearsSync(){
+ if(window.gcPupilArrearsSyncQueued)return;
+ window.gcPupilArrearsSyncQueued=true;
+ const run=()=>{
+  window.gcPupilArrearsSyncQueued=false;
+  if(!$('page-pupils')||$('page-pupils').classList.contains('hidden')||!sb||!user)return;
+  Promise.resolve(gcSyncPupilTermArrears(false)).catch(error=>console.warn('Pupil term arrears background refresh failed:',error));
+ };
+ if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(run,{timeout:900});
+ else setTimeout(run,0);
 }
 async function gcSyncPupilTermArrears(manual=false){
  const status=$('gcPupilArrearsStatus');
