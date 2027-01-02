@@ -866,10 +866,10 @@ class CachedBundleRepairTests(unittest.TestCase):
         from scripts.auto_repair import repair_expense_escape_helper
 
         original = (
-            "/* GC bundle script 01: gc-expenses-upgrade */\\n"
+            "/* GC bundle script 01: gc-expenses-upgrade */\n"
             "(()=>{const $=id=>document.getElementById(id);"
-            "const html=escv('<expense>');})();\\n"
-            "/* GC bundle script 02: next-module */\\n"
+            "const html=escv('<expense>');})();\n"
+            "/* GC bundle script 02: next-module */\n"
         )
         self.bundle.write_text(original, encoding="utf-8")
 
@@ -890,11 +890,11 @@ class CachedBundleRepairTests(unittest.TestCase):
         from scripts.auto_repair import repair_known_liability_module_markup
 
         original = (
-            "/* GC bundle script 47: gc-liabilities-module-v1 */\\n"
+            "/* GC bundle script 47: gc-liabilities-module-v1 */\n"
             "const form='<textarea id=\"gcLiabilityTerms\"/>"
             "<textarea id=\"gcLiabilityNotes\"/>"
             "<textarea id=\"gcLiabilityPaymentNotes\"/>';"
-            "nav.textContent='Liabilities';nav.removeAttribute('id');\\n"
+            "nav.textContent='Liabilities';nav.removeAttribute('id');\n"
             "/* GC bundle script 48: next-module */"
         )
         self.bundle.write_text(original, encoding="utf-8")
@@ -945,7 +945,7 @@ class AppBundlePrecacheRepairTests(unittest.TestCase):
     def test_missing_app_bundle_is_added_to_offline_precache(self):
         from scripts.auto_repair import repair_app_bundle_precache
 
-        original = "const GC_ASSETS = [\\n  './index.html',\\n  './manifest.webmanifest'\\n];\\n"
+        original = "const GC_ASSETS = [\n  './index.html',\n  './manifest.webmanifest'\n];\n"
         self.worker.write_text(original, encoding="utf-8")
 
         preview = repair_app_bundle_precache(
@@ -999,14 +999,14 @@ class ExpandedRepairRunIntegrationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
             (root / "gc-app-v1.js").write_text(
-                "/* GC bundle script 01: gc-expenses-upgrade */\\n"
+                "/* GC bundle script 01: gc-expenses-upgrade */\n"
                 "(()=>{const $=id=>document.getElementById(id);"
-                "const html=escv('<expense>');})();\\n"
-                "/* GC bundle script 47: gc-liabilities-module-v1 */\\n"
+                "const html=escv('<expense>');})();\n"
+                "/* GC bundle script 47: gc-liabilities-module-v1 */\n"
                 "const form='<textarea id=\"gcLiabilityTerms\"/>"
                 "<textarea id=\"gcLiabilityNotes\"/>"
                 "<textarea id=\"gcLiabilityPaymentNotes\"/>';"
-                "nav.textContent='Liabilities';nav.removeAttribute('id');\\n"
+                "nav.textContent='Liabilities';nav.removeAttribute('id');\n"
                 "/* GC bundle script 48: next-module */",
                 encoding="utf-8",
             )
