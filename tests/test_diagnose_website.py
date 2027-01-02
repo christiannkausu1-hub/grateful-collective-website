@@ -252,3 +252,75 @@ class WebsiteDiagnosticsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_failed_workflow_checks_become_unresolved_findings(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "workflow-status.json").write_text(
+                json.dumps({
+                    "checks": [
+                        {"name": "unit-tests", "outcome": "failure"},
+                        {"name": "local-browser", "outcome": "skipped"},
+                    ]
+                }),
+                encoding="utf-8",
+            )
+            repair = root / "auto-repair.json"
+            repair.write_text(json.dumps({"fixed_count": 0, "fixes": []}), encoding="utf-8")
+            (root / "repair-preview.json").write_text(
+                json.dumps({"fixed_count": 0, "fixes": []}), encoding="utf-8"
+            )
+
+            report = diagnose(root, repair)
+
+            self.assertEqual(report["status"], "findings")
+            self.assertEqual(report["unresolved_count"], 1)
+            self.assertEqual(report["failed_checks"], [{"name": "unit-tests", "outcome": "failure"}])
+            finding = next(item for item in report["unresolved_findings"] if item["category"] == "workflow-check-failed")
+            self.assertIn("unit-tests", finding["evidence"])
+
+    def test_missing_preview_and_repair_reports_are_explicit(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            report = diagnose(root, root / "auto-repair.json")
+            categories = {item["category"] for item in report["unresolved_findings"]}
+
+            self.assertIn("repair-preview-missing", categories)
+            self.assertIn("repair-report-missing", categories)
+            self.assertEqual(report["unresolved_count"], 2)
+
+    def test_preview_and_apply_must_report_identical_fix_sets(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "repair-preview.json").write_text(
+                json.dumps({"fixes": [{"file": "index.html", "tag": "safe-fix"}]}),
+                encoding="utf-8",
+            )
+            repair = root / "auto-repair.json"
+            repair.write_text(
+                json.dumps({"fixed_count": 0, "fixes": [], "changed_files": []}),
+                encoding="utf-8",
+            )
+
+            report = diagnose(root, repair)
+            finding = next(
+                item for item in report["unresolved_findings"]
+                if item["category"] == "repair-preview-apply-mismatch"
+            )
+
+            self.assertEqual(finding["severity"], "critical")
+            self.assertEqual(report["repair_summary"]["preview_count"], 1)
+
+    def test_information_only_repairs_do_not_trigger_unresolved_alerts(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "live-site.json").write_text(
+                json.dumps({"success": True, "errors": [], "assets_checked": 12}),
+                encoding="utf-8",
+            )
+
+            report = diagnose(root)
+
+            self.assertEqual(report["status"], "clear")
+            self.assertEqual(report["unresolved_count"], 0)
