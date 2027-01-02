@@ -613,24 +613,28 @@ async function gcPerformRecordsRefresh(progressivePaint=true){
  // makes Supabase RLS return permission errors and can block the whole screen.
  const get=(table,order,ascending=false)=>{let q=sb.from(table).select('*');if(order)q=q.order(order,{ascending});return q};
  const getAll=async(table,order,ascending=false)=>{
-  const pageSize=1000,maxRows=25000;let offset=0,allRows=[],totalCount=null;
+  const pageSize=1000,maxRows=25000;let offset=0,allRows=[];
   while(offset<maxRows){
-   let q=sb.from(table).select('*',{count:'exact'});
+   let q=sb.from(table).select('*');
    if(order)q=q.order(order,{ascending});
-   q=q.order('id',{ascending:true}).range(offset,offset+pageSize-1);
+   q=q.order('id',{ascending:true}).range(offset,Math.min(offset+pageSize,maxRows)-1);
    const result=await q;
    if(result.error)return result;
-   if(totalCount===null&&result.count!==null&&result.count!==undefined&&Number.isFinite(Number(result.count)))totalCount=Number(result.count);
-   if(totalCount!==null&&totalCount>maxRows)return {data:null,error:{message:`${table} contains ${totalCount} rows, which exceeds the safe loading limit of ${maxRows}. No partial totals were loaded.`},count:totalCount};
    const page=Array.isArray(result.data)?result.data:[];
    if(!page.length)break;
    allRows.push(...page);offset+=page.length;
-   if(totalCount!==null&&allRows.length>=totalCount)break;
-   if(totalCount===null&&page.length<pageSize)break;
+   if(page.length<pageSize)break;
   }
-  if(totalCount!==null&&allRows.length<totalCount)return {data:null,error:{message:`Only ${allRows.length} of ${totalCount} rows were loaded from ${table}. No partial totals were accepted.`},count:totalCount};
-  return {data:allRows,error:null,count:totalCount};
- };
+  if(allRows.length===maxRows){
+   let probe=sb.from(table).select('id');
+   if(order)probe=probe.order(order,{ascending});
+   probe=probe.order('id',{ascending:true}).range(maxRows,maxRows);
+   const result=await probe;
+   if(result.error)return result;
+   if(Array.isArray(result.data)&&result.data.length)return {data:null,error:{message:table+' exceeds the safe loading limit of '+maxRows+' rows. No partial totals were accepted.'},count:null};
+  }
+  return {data:allRows,error:null,count:allRows.length};
+ };;
  if(userRole!=='administrator')return;
  const isPageVisible=id=>{const el=$(id);return !!el&&!el.classList.contains('hidden')};
  const safeProgressPaint=(label,fn)=>{try{fn()}catch(error){console.error('Progressive '+label+' refresh failed:',error)}};
