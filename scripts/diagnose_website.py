@@ -306,7 +306,19 @@ def diagnose(reports_dir: Path, repair_report: Path | None = None) -> dict:
                 evidence += "\nStep evidence: " + log_excerpt
 
             severity = "critical" if name in ("repair-apply", "rollback", "rollback-deploy", "rollback-retest") else "high"
-            if name == "verify-source" and "Liabilities module script is missing or duplicated." in log_content:
+            if name == "commit-repairs" and re.search(
+                r"GitHub Actions is not permitted to create or approve pull requests|createPullRequest",
+                log_content,
+                re.I,
+            ):
+                add(
+                    severity,
+                    "repair-pull-request-permission",
+                    evidence,
+                    "The guarded repair passed its preview and verification stages, but GitHub rejected the pull-request creation request because repository Actions settings do not allow the GITHUB_TOKEN to create pull requests. The repair branch may already have been pushed, but it cannot be submitted automatically under the current repository permission setting.",
+                    "In the repository, open Settings > Actions > General > Workflow permissions and enable \"Allow GitHub Actions to create and approve pull requests\". Keep the existing branch-protection and required status checks enabled. Then rerun the guarded repair workflow; it will open a repair PR and request auto-merge only after the required checks pass.",
+                )
+            elif name == "verify-source" and "Liabilities module script is missing or duplicated." in log_content:
                 add(
                     severity,
                     "liability-module-bundle-validation",

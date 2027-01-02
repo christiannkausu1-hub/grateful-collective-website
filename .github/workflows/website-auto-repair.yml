@@ -244,6 +244,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          exec > >(tee -a "$RUNNER_TEMP/gc-repair/commit-repairs.txt") 2>&1
           changed="$(git status --short --untracked-files=no)"
           if [ -z "$changed" ]; then
             echo "No eligible repair was needed."
