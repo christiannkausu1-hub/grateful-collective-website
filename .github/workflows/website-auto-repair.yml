@@ -57,6 +57,7 @@ jobs:
     permissions:
       contents: write
       issues: write
+      pull-requests: write
     if: (github.event_name != 'push' || github.actor != 'github-actions[bot]') && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -220,7 +221,7 @@ jobs:
           set -o pipefail
           node scripts/performance-audit.mjs 2>&1 | tee "$RUNNER_TEMP/gc-repair/local-performance.json"
 
-      - name: Commit verified repairs to main
+      - name: Create pull request for verified automatic repairs
         id: commit-repairs
         if: >-
           always() &&
@@ -261,18 +262,66 @@ jobs:
             git add -- "$path"
           done < <(git status --short --untracked-files=no | sed -E 's/^...//')
 
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if git diff --cached --quiet; then
             echo "No eligible changes to commit."
             exit 0
           fi
+
+          repair_branch="auto-repair/run-${GITHUB_RUN_NUMBER}-attempt-${GITHUB_RUN_ATTEMPT}"
+          git switch -c "$repair_branch"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "fix(auto-repair): apply verified deterministic website repairs"
+
           auth_header="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
           export GIT_CONFIG_COUNT=1
           export GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
           export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth_header}"
-          git push origin HEAD:main
+          git push --set-upstream origin "$repair_branch"
+
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          report_path = Path(os.environ["RUNNER_TEMP"]) / "gc-repair" / "auto-repair.json"
+          report = json.loads(report_path.read_text(encoding="utf-8"))
+          fixes = report.get("fixes", [])
+          tags = sorted({str(item.get("tag", "deterministic-repair")) for item in fixes if isinstance(item, dict)})
+          files = sorted({str(item.get("file", "")) for item in fixes if isinstance(item, dict) and item.get("file")})
+          lines = [
+              "This pull request contains allow-listed, deterministic website repairs.",
+              "",
+              f"- Source workflow run: {os.environ.get('GITHUB_SERVER_URL')}/{os.environ.get('GITHUB_REPOSITORY')}/actions/runs/{os.environ.get('GITHUB_RUN_ID')}",
+              f"- Repairs proposed and applied: {len(fixes)}",
+              f"- Repair categories: {', '.join(tags) if tags else 'none recorded'}",
+              f"- Changed files: {', '.join(files) if files else 'none recorded'}",
+              "",
+              "The repair was previewed before application. Unit tests, static verification, business-logic tests, browser smoke tests, responsive/keyboard checks and the local performance audit all passed before this PR was created.",
+              "",
+              "GitHub branch protection remains in force: this PR must satisfy all required status checks before it can merge.",
+              "",
+              "No database schema, credentials, authenticated records, or ambiguous application logic are changed by this repair workflow.",
+          ]
+          destination = Path(os.environ["RUNNER_TEMP"]) / "gc-repair" / "repair-pr-body.md"
+          destination.write_text("\n".join(lines) + "\n", encoding="utf-8")
+          PY
+
+          pr_url="$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$repair_branch" --title "Automatic website repairs (run #$GITHUB_RUN_NUMBER)" --body-file "$RUNNER_TEMP/gc-repair/repair-pr-body.md")"
+          echo "repair_pr_url=$pr_url" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Verified automatic repairs"
+            echo
+            echo "A pull request was created: $pr_url"
+            echo
+            echo "GitHub branch protection will require the configured status checks before merge."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if gh pr merge "$pr_url" --auto --squash --delete-branch; then
+            echo "GitHub automatic merge was requested; it will merge after all required checks pass."
+          else
+            echo "::warning::The repair PR was created, but GitHub did not accept the automatic-merge request. It remains open for required checks and merge: $pr_url"
+          fi
 
 
       - name: Smoke test deployed public website
