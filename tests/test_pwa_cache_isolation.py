@@ -11,11 +11,13 @@ class PwaCacheIsolationTests(unittest.TestCase):
         self.package_workflow = (ROOT / ".github/workflows/website-pages-package.yml").read_text(encoding="utf-8")
 
     def test_service_worker_uses_a_new_grateful_collective_cache_namespace(self):
-        self.assertIn("grateful-collective-v157-origin-isolated", self.worker)
+        self.assertIn("grateful-collective-v158-origin-isolated", self.worker)
 
     def test_versioned_stylesheets_are_precached_and_cache_first(self):
         self.assertIn("'./gc-mobile-compact.css?v=2'", self.worker)
         self.assertIn("'./gc-mobile-native.css?v=6'", self.worker)
+        self.assertIn("'./gc-app-v1.js?v=1'", self.worker)
+        self.assertIn("'/gc-app-v1.js'", self.worker)
         self.assertIn("GC_CACHE_FIRST_PATHS.has(url.pathname)", self.worker)
         self.assertIn("const cached = await cache.match(request)", self.worker)
 
@@ -38,7 +40,7 @@ class PwaCacheIsolationTests(unittest.TestCase):
                 self.assertIn("Cache-Control: no-store, no-cache, must-revalidate", section)
 
     def test_versioned_mobile_stylesheets_use_long_lived_immutable_http_cache(self):
-        for path in ("/gc-mobile-compact.css", "/gc-mobile-native.css"):
+        for path in ("/gc-mobile-compact.css", "/gc-mobile-native.css", "/gc-app-v1.js"):
             with self.subTest(path=path):
                 section = self.headers.split(path + chr(10), 1)[1].split(chr(10) + chr(10), 1)[0]
                 self.assertIn("Cache-Control: public, max-age=31536000, immutable", section)
@@ -46,6 +48,7 @@ class PwaCacheIsolationTests(unittest.TestCase):
     def test_clean_pages_package_includes_the_cache_headers_file(self):
         self.assertIn('      - "_headers"', self.package_workflow)
         self.assertIn("service-worker.js search-bar-repair.js _headers deploy/", self.package_workflow)
+        self.assertIn("gc-app-v1.js", self.package_workflow)
         self.assertIn("test -s deploy/_headers", self.package_workflow)
 
 
