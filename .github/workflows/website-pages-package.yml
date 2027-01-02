@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "index.html"
+      - "gc-app-v1.js"
       - "gc-mobile-compact.css"
       - "gc-mobile-native.css"
       - "manifest.webmanifest"
@@ -41,10 +42,11 @@ jobs:
           set -euo pipefail
           rm -rf deploy
           mkdir -p deploy
-          cp index.html manifest.webmanifest service-worker.js search-bar-repair.js _headers deploy/
+          cp index.html gc-app-v1.js manifest.webmanifest service-worker.js search-bar-repair.js _headers deploy/
           cp gc-192.png gc-512.png gc-business-logo.png school-logo.jpg deploy/
           cp gc-mobile-compact.css gc-mobile-native.css deploy/
           test -s deploy/index.html
+          test -s deploy/gc-app-v1.js
           test -s deploy/manifest.webmanifest
           test -s deploy/service-worker.js
           test -s deploy/_headers
