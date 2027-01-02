@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - "index.html"
+      - "gc-mobile-compact.css"
+      - "gc-mobile-native.css"
       - "manifest.webmanifest"
       - "service-worker.js"
       - "_headers"
@@ -41,6 +43,7 @@ jobs:
           mkdir -p deploy
           cp index.html manifest.webmanifest service-worker.js search-bar-repair.js _headers deploy/
           cp gc-192.png gc-512.png gc-business-logo.png school-logo.jpg deploy/
+          cp gc-mobile-compact.css gc-mobile-native.css deploy/
           test -s deploy/index.html
           test -s deploy/manifest.webmanifest
           test -s deploy/service-worker.js
@@ -69,3 +72,22 @@ jobs:
           path: deploy/*
           if-no-files-found: error
           retention-days: 7
+
+      - name: Check Cloudflare deployment credentials
+        if: github.ref == 'refs/heads/main'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Cloudflare deployment requires CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets."
+            exit 1
+          fi
+
+      - name: Deploy website to Cloudflare Pages
+        if: github.ref == 'refs/heads/main'
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy deploy --project-name=grateful-collective-website --branch=main
