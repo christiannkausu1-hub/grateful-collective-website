@@ -613,7 +613,7 @@ def repair_service_worker_file(
 
 
 SCRIPT_SRC_RE = re.compile(
-    r"""<script\\b[^>]*\\bsrc\\s*=\\s*(?P<quote>["'])(?P<url>.*?)(?P=quote)[^>]*>""",
+    r"""<script\b[^>]*\bsrc\s*=\s*(?P<quote>["'])(?P<url>.*?)(?P=quote)[^>]*>""",
     re.IGNORECASE | re.DOTALL,
 )
 
@@ -679,7 +679,7 @@ def repair_app_bundle_precache(
         quote_char = JS_STRING_RE.search(body).group("quote") if JS_STRING_RE.search(body) else "'"
         existing = body.rstrip()
         separator = "" if not existing or existing.endswith(",") else ","
-        updated_body = existing + separator + "\\n  " + quote_char + app_url + quote_char + "\\n"
+        updated_body = existing + separator + "\n  " + quote_char + app_url + quote_char + "\n"
         old_description = "gc-app-v1.js missing from GC_ASSETS"
 
     if not dry_run:
