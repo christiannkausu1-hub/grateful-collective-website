@@ -657,7 +657,7 @@ jobs:
               .addHeading('Automatic repair needs attention')
               .addRaw(`${findings.length} unresolved finding(s); ${failedChecks.length} failed check(s).\n`)
               .addLink('Open recovery report', `${context.serverUrl}/${owner}/${repo}/issues`)
-              .addRaw('\\n')
+              .addRaw('\n')
               .addLink('Open workflow run and attached evidence', runUrl)
               .write();
 
