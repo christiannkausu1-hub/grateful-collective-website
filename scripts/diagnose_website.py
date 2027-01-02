@@ -263,7 +263,53 @@ def diagnose(reports_dir: Path, repair_report: Path | None = None) -> dict:
                     "Some static responses may not be using an explicit browser caching policy.",
                     "Review Cloudflare Pages _headers; use moderate caching for unversioned assets and avoid immutable caching unless filenames are versioned.")
 
+    workflow_status = read_json(reports_dir / "workflow-status.json")
+    failed_checks: list[dict[str, str]] = []
+    if isinstance(workflow_status, dict):
+        for check in workflow_status.get("checks", []):
+            if not isinstance(check, dict):
+                continue
+            outcome = str(check.get("outcome") or "unknown").lower()
+            if outcome not in ("failure", "cancelled", "timed_out", "action_required"):
+                continue
+            name = str(check.get("name") or "unnamed-check")
+            failed_checks.append({"name": name, "outcome": outcome})
+            severity = "critical" if name in ("repair-apply", "rollback", "rollback-deploy", "rollback-retest") else "high"
+            add(
+                severity,
+                "workflow-check-failed",
+                f"{name} ended with outcome: {outcome}",
+                "A required automatic-repair or verification stage did not complete successfully.",
+                "Open the linked workflow run, inspect this step's log and attached diagnostics, fix the underlying issue, and rerun the guarded repair cycle. Do not bypass failed verification.",
+            )
+
+    preview = read_json(reports_dir / "repair-preview.json")
     repair = read_json(repair_report) if repair_report else None
+    if repair_report is not None and not isinstance(preview, dict):
+        add(
+            "high",
+            "repair-preview-missing",
+            "The automatic repair dry-run did not produce repair-preview.json.",
+            "The repair engine could not complete its no-write preview stage or the report was not saved.",
+            "Inspect the repair-preview step log and resolve the preview failure before allowing any repair to be committed.",
+        )
+    if repair_report is not None and not isinstance(repair, dict):
+        add(
+            "high",
+            "repair-report-missing",
+            "The automatic repair apply stage did not produce auto-repair.json.",
+            "The guarded repair engine failed before it could write its completion report.",
+            "Inspect the repair-apply step log. Do not assume any partial file edit is safe; review the working-tree diff and rerun all checks.",
+        )
+    if isinstance(preview, dict) and isinstance(repair, dict):
+        if preview.get("fixes") != repair.get("fixes"):
+            add(
+                "critical",
+                "repair-preview-apply-mismatch",
+                "The fixes proposed by the no-write preview differ from the fixes reported by the apply stage.",
+                "The source changed between preview and apply, or the two repair passes did not produce the same deterministic result.",
+                "Do not commit the automatic changes. Review both JSON reports, restore the pre-repair source if needed, and correct the repair engine so preview and apply produce identical results.",
+            )
     if isinstance(repair, dict) and repair.get("fixed_count", 0):
         add("info", "automatic-repairs-applied",
             f"{repair.get('fixed_count')} deterministic repair(s): {repair.get('fixes', [])}",
@@ -271,9 +317,19 @@ def diagnose(reports_dir: Path, repair_report: Path | None = None) -> dict:
             "Review the repair list and confirm the post-repair browser and static checks passed.")
 
     findings.sort(key=lambda item: ({"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}.get(item["severity"], 5), item["category"]))
+    unresolved_findings = [item for item in findings if item["severity"] != "info"]
+    repair_summary = {
+        "preview_count": len(preview.get("fixes", [])) if isinstance(preview, dict) else None,
+        "fixed_count": int(repair.get("fixed_count", 0) or 0) if isinstance(repair, dict) else None,
+        "changed_files": repair.get("changed_files", []) if isinstance(repair, dict) else [],
+    }
     return {
-        "status": "findings" if any(x["severity"] in ("critical", "high", "medium") for x in findings) else "clear",
+        "status": "findings" if unresolved_findings else "clear",
         "finding_count": len(findings),
+        "unresolved_count": len(unresolved_findings),
+        "unresolved_findings": unresolved_findings,
+        "failed_checks": failed_checks,
+        "repair_summary": repair_summary,
         "findings": findings,
         "limitations": [
             "Diagnostics infer likely causes from available test evidence; they do not prove root cause.",
@@ -295,7 +351,7 @@ def main() -> int:
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
-    lines = ["GRATEFUL COLLECTIVE PROBABLE-CAUSE DIAGNOSTICS", "", f"Status: {report['status']}", f"Findings: {report['finding_count']}", ""]
+    lines = ["GRATEFUL COLLECTIVE PROBABLE-CAUSE DIAGNOSTICS", "", f"Status: {report['status']}", f"Findings: {report['finding_count']}", f"Unresolved: {report['unresolved_count']}", ""]
     for finding in report["findings"]:
         lines.extend([
             f"[{finding['severity'].upper()}] {finding['category']}",
