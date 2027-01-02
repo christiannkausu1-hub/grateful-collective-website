@@ -85,7 +85,7 @@
     border-color: var(--gc-popup-border) !important;
   }
 
-  html body :is(#gcConfirmOverlay, .gc-input-modal-overlay, .gc-rental-edit-overlay,
+  html body :is(#modal, #rentPayModal, #sectionPasswordModal, #gcConfirmOverlay, .gc-input-modal-overlay, .gc-rental-edit-overlay,
     .gc-product-edit-overlay, .gc-payroll-modal-overlay, .gc-shortcut-overlay,
     .gc-payment-history-overlay-v120) {
     background-color: rgba(0, 38, 77, .66) !important;
