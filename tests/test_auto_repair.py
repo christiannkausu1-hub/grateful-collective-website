@@ -8,7 +8,7 @@ from pathlib import Path
 from scripts.auto_repair import (
     _is_safe_regular_file, _write_text_atomic, correct_reference, repair_css_file,
     repair_html_file, repair_manifest_file, repair_service_worker_file,
-    repair_safe_markup_and_image_performance,
+    repair_safe_markup_and_image_performance, run,
 )
 
 
