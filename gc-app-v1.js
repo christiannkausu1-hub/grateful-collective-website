@@ -142,11 +142,11 @@ window.gcRefreshRentalRegister=async function(){
 let gcTableCounter=0;
 function gcLaptopGroupedTable(rows){
  if(!Array.isArray(rows)||!rows.length)return {rows,kind:''};
- const headers=(rows[0]||[]).map(v=>String(v??'').replace(/<[^>]*>/g,'').trim().toLowerCase());
+ const headers=(rows[0]||[]).map(v=>gcTableDecodeSearchText(v).trim().toLowerCase());
  const body=rows.slice(1);const index=(...names)=>headers.findIndex(h=>names.some(n=>h===n||h.includes(n)));
  const make=(kind,groups)=>({kind,rows:[groups.map(g=>g.label),...body.map(row=>groups.map(g=>{
   if(g.indices.length===1)return row[g.indices[0]]??'—';
-  return `<div class="gc-table-stack">${g.indices.map(i=>{const original=String(rows[0][i]??'').replace(/<[^>]*>/g,'').trim();const pupilShortLabels={'Tuition paid':'PAID','Form fee':'FORM','Total received':'TOTAL','Tuition fees due':'DUE','Tuition balance':'BALANCE'};const shortLabel=kind==='pupils'&&(g.label==='PAYMENT RECEIVED'||g.label==='TUITION POSITION')?(pupilShortLabels[original]||original):original;return `<div class="gc-table-stack-item"><span class="gc-table-stack-label">${esc(shortLabel)}</span><span class="gc-table-stack-value">${row[i]??'—'}</span></div>`}).join('')}</div>`;
+  return `<div class="gc-table-stack">${g.indices.map(i=>{const original=gcTableDecodeSearchText(rows[0][i]).trim();const pupilShortLabels={'Tuition paid':'PAID','Form fee':'FORM','Total received':'TOTAL','Tuition fees due':'DUE','Tuition balance':'BALANCE'};const shortLabel=kind==='pupils'&&(g.label==='PAYMENT RECEIVED'||g.label==='TUITION POSITION')?(pupilShortLabels[original]||original):original;return `<div class="gc-table-stack-item"><span class="gc-table-stack-label">${esc(shortLabel)}</span><span class="gc-table-stack-value">${row[i]??'—'}</span></div>`}).join('')}</div>`;
  }))]});
  const has=(...names)=>names.every(n=>headers.some(h=>h===n||h.includes(n)));
  /* Pupil register: keep one pupil per row; group the three fee figures and the
@@ -234,17 +234,10 @@ function gcLaptopGroupedTable(rows){
  return {rows,kind:''};
 }
 function gcTableDecodeSearchText(value){
- return String(value??'')
-  .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,' ')
-  .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi,' ')
-  .replace(/<br\s*\/?\s*>/gi,' ')
-  .replace(/<[^>]*>/g,' ')
-  .replace(/&nbsp;|&#160;/gi,' ')
-  .replace(/&amp;/gi,'&').replace(/&quot;/gi,'"')
-  .replace(/&#39;|&apos;/gi,"'").replace(/&lt;/gi,'<').replace(/&gt;/gi,'>')
-  .replace(/&#(\d+);/g,(_,n)=>{try{return String.fromCodePoint(Number(n))}catch{return ' '}})
-  .replace(/&#x([0-9a-f]+);/gi,(_,n)=>{try{return String.fromCodePoint(parseInt(n,16))}catch{return ' '}})
-  .replace(/\s+/g,' ').trim();
+ const parsed=new DOMParser().parseFromString(String(value??''),'text/html');
+ parsed.querySelectorAll('script,style,template').forEach(node=>node.remove());
+ parsed.querySelectorAll('br').forEach(node=>node.replaceWith(parsed.createTextNode(' ')));
+ return String(parsed.body?.textContent??'').replace(/\s+/g,' ').trim();
 }
 function gcTableRowSearchText(values){
  const parts=[];
@@ -284,8 +277,8 @@ function tbl(rows,empty='No records yet.'){
  const groupedCandidate=gcLaptopGroupedTable(rows);
  const grouped=(isLaptop||groupedCandidate.kind==='pupils')?groupedCandidate:{rows,kind:''};rows=grouped.rows;
  const headers=Array.isArray(rows[0])?rows[0]:[],body=rows.slice(1),tableId='gcTable'+(++gcTableCounter);
- const labels=headers.map(v=>String(v??'Details').replace(/<[^>]*>/g,'').trim()||'Details');
- const colRole=label=>{const x=String(label||'').toLowerCase().replace(/\s+/g,' ').trim();if(/^(actions?|action|go to|view|record details|details action|manage|select|tools|options)$/.test(x))return 'actions';if(/date|period|month|year|time|created|updated|due date|paid on|payment date|sale date|invoice date|enrol?ment date|birth date|registered on|start date|end date/.test(x))return 'date';if(/phone|mobile|telephone|barcode|code|reference|invoice no|receipt no|account no|nrc|national id|\bid\b|email/.test(x))return 'description';if(/amount|balance|rent due|paid|outstanding|total|cost|price|salary|value|difference|income|expense|fee|arrears|payable|receivable|profit|loss|net pay|gross pay|opening balance|closing balance|revenue|expenditure|discount|tax|commission|rate|percentage|debit|credit|turnover|wage|stipend/.test(x))return 'amount';if(/status|state/.test(x))return 'status';if(/quantity|qty|count|number of|days|stock|units|items|pupils|workers|records|visits|hours|age|attendance|duration|no\.?$/.test(x))return 'quantity';if(/notes|previous values|new values|narrative|comments|remarks/.test(x))return 'notes';if(/description|particulars|details|information|address|contact|reason|purpose|account|person|tenant|supplier|property|pupil|worker|product|name|record|reference|shop|class|grade|category|method|type|term|period name/.test(x))return 'description';return 'compact'};
+ const labels=headers.map(v=>gcTableDecodeSearchText(v??'Details').trim()||'Details');
+ const colRole=label=>{const x=String(label||'').toLowerCase().replace(/\s+/g,' ').trim();if(/^(actions?|action|go to|view|record details|details action|manage|select|tools|options)$/.test(x))return 'actions';if(/date|period|month|year|time|created|updated|due date|paid on|payment date|sale date|invoice date|enrol?ment date|birth date|registered on|start date|end date/.test(x))return 'date';if(/phone|mobile|telephone|barcode|code|reference|invoice no|receipt no|account no|nrc|national id|\bid\b|email/.test(x))return 'description';if(/amount|balance|rent due|paid|outstanding|total|cost|price|salary|value|difference|income|expense|fee|arrears|payable|receivable|profit|loss|net pay|gross pay|opening balance|closing balance|revenue|expenditure|discount|tax|commission|rate|percentage|debit|credit|turnover|wage|stipend/.test(x))return 'amount';if(/status|state/.test(x))return 'status';if(/(?:quantity|qty|count|number of|days|stock|units|items|pupils|workers|records|visits|hours|age|attendance|duration|no\.?)$/.test(x))return 'quantity';if(/notes|previous values|new values|narrative|comments|remarks/.test(x))return 'notes';if(/description|particulars|details|information|address|contact|reason|purpose|account|person|tenant|supplier|property|pupil|worker|product|name|record|reference|shop|class|grade|category|method|type|term|period name/.test(x))return 'description';return 'compact'};
  const colRoles=labels.map(colRole);
  const colWeights={description:2.5,notes:1.45,actions:1.3,date:1.05,amount:1.4,status:1,quantity:.85,compact:1.1};
  const totalColWeight=colRoles.reduce((sum,role)=>sum+(colWeights[role]||.85),0)||1;
