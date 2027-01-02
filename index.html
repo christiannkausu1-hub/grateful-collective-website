@@ -2830,10 +2830,9 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
 <main class="main"><header class="top"><div class="gc-top-left"><button aria-controls="side" aria-expanded="true" aria-label="Toggle sidebar" class="soft desktoggle" id="sideToggle" title="Collapse navigation">☰</button><div class="gc-top-title"><h1 id="pageTitle">Dashboard</h1><span class="gc-top-context">THE GRATEFUL COLLECTIVE WORKSPACE</span></div>
 </div><div class="gc-top-right">
 <div class="gc-global-search-wrap" data-gc-app-scope="the-grateful-collective" id="gcGlobalSearchWrap">
-<label class="gc-visually-hidden" for="gcGlobalSearchInput">Search THE GRATEFUL COLLECTIVE records</label>
+<label class="gc-visually-hidden" for="gcGlobalSearchInput">Search</label>
 <span aria-hidden="true" class="gc-search-symbol"><svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.7 15.7 21 21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
-<input aria-autocomplete="list" aria-controls="gcGlobalSearchResults" aria-expanded="false" autocomplete="off" data-gc-app-scope="the-grateful-collective" id="gcGlobalSearchInput" placeholder="Search Grateful Collective records…" role="combobox" spellcheck="false" type="search"/>
-<kbd class="gc-search-shortcut">Ctrl K</kbd>
+<input aria-autocomplete="list" aria-controls="gcGlobalSearchResults" aria-expanded="false" autocomplete="off" data-gc-app-scope="the-grateful-collective" id="gcGlobalSearchInput" placeholder="Search" role="combobox" spellcheck="false" type="search"/>
 <div aria-label="Grateful Collective search results" class="gc-global-search-results" data-gc-app-scope="the-grateful-collective" hidden="" id="gcGlobalSearchResults" role="listbox"></div>
 </div>
 <div class="gc-notification-wrap" id="gcNotificationWrap">
@@ -3582,7 +3581,7 @@ async function enter(u){
  if($('gcDashFrom'))$('gcDashFrom').value='';
  if($('gcDashTo'))$('gcDashTo').value='';
  $('auth').style.display='none';$('app').style.display='block';
- $('who').textContent=u.email||'Owner';
+ $('who').textContent='ADMINISTRATOR';
  applyRoleNavigation();setupMobileNavigation();await loadRecords();
  if(typeof window.gcRefreshPhase3Notifications==='function')window.gcRefreshPhase3Notifications();
  if($('gcDashPeriod'))$('gcDashPeriod').dispatchEvent(new Event('change',{bubbles:true}));
