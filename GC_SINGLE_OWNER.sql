@@ -67,7 +67,7 @@ begin
       and (left(tablename, 3) = 'gc_' or tablename in (
         'transactions', 'rental_units', 'rental_payments', 'suppliers',
         'trade_payables', 'trade_payable_payments', 'workers', 'payroll_records',
-        'pupils', 'school_tests', 'test_payments', 'school_grade_fees',
+        'pupils', 'school_tests', 'test_payments', 'lunch_payments', 'school_grade_fees',
         'school_attendance', 'trade_receivables', 'trade_receivable_payments'
       ))
   loop
