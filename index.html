@@ -3636,7 +3636,7 @@ async function loadRecords(){
  });
  const [a,b,c,d,e,f,g,h,i,k,l,gf]=await Promise.all([
   progressive(getAll('transactions','date'),r=>{transactions=r.data},refreshMainViews),
-  progressive(getAll('rental_units','id',true),r=>{tenants=r.data;window.gcRentalUnitsTotalCount=Number.isFinite(Number(r.count))?Number(r.count):r.data.length},refreshMainViews),
+  progressive(getAll('rental_units','id',true),r=>{tenants=r.data;window.gcRentalUnitsTotalCount=(r.count!==null&&r.count!==undefined&&Number.isFinite(Number(r.count)))?Number(r.count):r.data.length},refreshMainViews),
   progressive(getAll('rental_payments','payment_date'),r=>{rentPayments=r.data},refreshMainViews),
   progressive(getAll('suppliers','name',true),r=>{suppliers=r.data},()=>{safeProgressPaint('supplier register',renderSupplierRegister);refreshMainViews()}),
   progressive(getAll('trade_payables','due_date'),r=>{payables=r.data.map(gcHydrateInvoice)},refreshMainViews),
@@ -3647,7 +3647,7 @@ async function loadRecords(){
   progressive(getAll('school_tests','test_date'),r=>{schoolTests=r.data},()=>refreshVisible('page-tests','tests',renderTests)),
   progressive(getAll('test_payments','payment_date'),r=>{testPayments=r.data.map(r=>({...r,amount:r.amount??r.amount_paid}))},()=>{refreshVisible('page-tests','tests',renderTests);refreshMainViews()}),
   progressive(get('school_grade_fees','grade_name',true),r=>{gradeFees=r.data},()=>refreshVisible('page-pupils','pupils',renderPupils))
- ]);;
+ ]);
  const results=[['transactions',a],['rental units',b],['rental payments',c],['suppliers',d],['trade payables',e],['trade payable payments',f],['workers',g],['payroll records',h],['pupils',i],['school tests',k],['test payments',l]];
  const failed=results.filter(([,r])=>r.error);window.gcSupplierLoadError=d.error?.message||'';
  // Keep the last known-good module data when a refresh fails; never disguise a query error as an empty register.
