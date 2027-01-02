@@ -1,6 +1,18 @@
 /* THE GRATEFUL COLLECTIVE: origin-isolated, network-first app worker. */
-const GC_CACHE = 'grateful-collective-v156-origin-isolated';
-const GC_ASSETS = ['./index.html', './manifest.webmanifest', './gc-192.png', './gc-512.png'];
+const GC_CACHE = 'grateful-collective-v157-origin-isolated';
+// Keep these versioned CSS URLs in sync with index.html when either stylesheet changes.
+const GC_ASSETS = [
+  './index.html',
+  './manifest.webmanifest',
+  './gc-192.png',
+  './gc-512.png',
+  './gc-mobile-compact.css?v=2',
+  './gc-mobile-native.css?v=6'
+];
+const GC_CACHE_FIRST_PATHS = new Set([
+  '/gc-mobile-compact.css',
+  '/gc-mobile-native.css'
+]);
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -28,6 +40,17 @@ self.addEventListener('fetch', event => {
 
   event.respondWith((async () => {
     const cache = await caches.open(GC_CACHE);
+
+    // The two CSS files have versioned URLs in index.html. Serve the cached
+    // response immediately on repeat visits instead of waiting for the network.
+    if (GC_CACHE_FIRST_PATHS.has(url.pathname)) {
+      const cached = await cache.match(request);
+      if (cached) return cached;
+      const response = await fetch(request);
+      if (response && response.ok) await cache.put(request, response.clone());
+      return response;
+    }
+
     try {
       // Always go to the network for page navigations. Do not reuse a browser
       // HTTP-cache copy of a previous app's login page.
