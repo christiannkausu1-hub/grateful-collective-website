@@ -43,6 +43,13 @@ jobs:
 
             if (run.conclusion === 'success') {
               if (existing) {
+                const labels = (existing.labels || []).map(label =>
+                  typeof label === 'string' ? label : label.name
+                );
+                if (labels.includes('repair-attention-required')) {
+                  core.info(`Keeping repair issue #${existing.number} open: the repair report still contains unresolved findings.`);
+                  return;
+                }
                 await github.rest.issues.createComment({
                   owner, repo, issue_number: existing.number,
                   body: `Recovery confirmed by successful run [#${run.run_number}](${run.html_url}) on commit \`${run.head_sha}\`. The scheduled audit/repair cycle is healthy again; closing this alert.`
@@ -55,6 +62,16 @@ jobs:
                 core.info('Successful run; no open recovery issue to close.');
               }
               return;
+            }
+
+            if (existing) {
+              const labels = (existing.labels || []).map(label =>
+                typeof label === 'string' ? label : label.name
+              );
+              if (labels.includes('repair-attention-required')) {
+                core.info(`Keeping detailed repair report #${existing.number}; the repair workflow already documented this failure.`);
+                return;
+              }
             }
 
             const labels = await github.paginate(github.rest.issues.listLabelsForRepo, { owner, repo, per_page: 100 });
