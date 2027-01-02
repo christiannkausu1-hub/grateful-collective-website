@@ -9,6 +9,7 @@ class PwaCacheIsolationTests(unittest.TestCase):
         self.worker = (ROOT / "service-worker.js").read_text(encoding="utf-8")
         self.headers = (ROOT / "_headers").read_text(encoding="utf-8")
         self.package_workflow = (ROOT / ".github/workflows/website-pages-package.yml").read_text(encoding="utf-8")
+        self.audit_workflow = (ROOT / ".github/workflows/website-audit-loop.yml").read_text(encoding="utf-8")
 
     def test_service_worker_uses_a_new_grateful_collective_cache_namespace(self):
         self.assertIn("grateful-collective-v158-origin-isolated", self.worker)
@@ -44,6 +45,11 @@ class PwaCacheIsolationTests(unittest.TestCase):
             with self.subTest(path=path):
                 section = self.headers.split(path + chr(10), 1)[1].split(chr(10) + chr(10), 1)[0]
                 self.assertIn("Cache-Control: public, max-age=31536000, immutable", section)
+
+    def test_recovery_zip_includes_the_external_bundle_and_runtime_stylesheets(self):
+        self.assertIn('"gc-app-v1.js"', self.audit_workflow)
+        self.assertIn("index.html gc-app-v1.js service-worker.js", self.audit_workflow)
+        self.assertIn("gc-mobile-compact.css gc-mobile-native.css _headers", self.audit_workflow)
 
     def test_clean_pages_package_includes_the_cache_headers_file(self):
         self.assertIn('      - "_headers"', self.package_workflow)
