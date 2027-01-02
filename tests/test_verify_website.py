@@ -156,6 +156,23 @@ class LiabilityEmbeddedMarkupTests(unittest.TestCase):
         self.assertIn("Liabilities navigation is missing its dedicated section icon or label.", issues)
         self.assertIn("Liabilities navigation uses textContent and would erase its section icon.", issues)
 
+    def test_accepts_the_liabilities_module_in_the_extracted_app_bundle(self):
+        bundle = """/* GC bundle script 47: gc-liabilities-module-v1 */
+        const form = '<textarea id="gcLiabilityTerms"></textarea>'
+          + '<textarea id="gcLiabilityNotes"></textarea>'
+          + '<textarea id="gcLiabilityPaymentNotes"></textarea>';
+        nav.innerHTML='<span class="gc-side-icon">⚖</span><span class="gc-side-label">Liabilities</span>';
+        /* GC bundle script 48: next-module */
+        """
+        self.assertEqual(liability_module_markup_issues("", bundle), [])
+
+    def test_detects_duplicate_liabilities_module_markers_in_app_bundle(self):
+        module = "/* GC bundle script 47: gc-liabilities-module-v1 */"
+        self.assertEqual(
+            liability_module_markup_issues("", module + "const a=1;" + module + "const b=2;"),
+            ["Liabilities module script is missing or duplicated."],
+        )
+
     def test_detects_missing_required_form_control_and_module(self):
         self.assertIn(
             "Liabilities module script is missing or duplicated.",
