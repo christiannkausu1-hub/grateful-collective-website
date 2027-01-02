@@ -13,7 +13,7 @@ const scripts = [
     .map(match => [match[0], match[1]]),
   ...appScripts.map(({ id, code }) => [`<script id="${id}">${code}</script>`, code])
 ];
-const html = htmlDocument + '\\n' + bundle;
+const html = htmlDocument + '\n' + bundle;
 const workingCapital = scripts.map(match => match[1]).find(code => code.includes('window.gcGetWorkingCapitalSnapshot=currentSnapshot;'));
 const liabilitiesMatch = scripts.find(match => match[0].includes('id="gc-liabilities-module-v1"'));
 const liabilities = liabilitiesMatch?.[1];
