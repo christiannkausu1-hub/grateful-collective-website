@@ -518,7 +518,7 @@ class SafeMarkupAndImagePerformanceRepairTests(unittest.TestCase):
 
         self.assertIn('target="_blank" rel="noopener noreferrer"', updated)
         self.assertIn('aria-hidden="true" alt="" width="640" height="360"', updated)
-        self.assertIn('role="presentation" width="320" height="180" alt=""', updated)
+        self.assertIn('role="presentation" width="320" alt="" height="180"', updated)
         self.assertEqual(
             {item["tag"] for item in fixes},
             {
