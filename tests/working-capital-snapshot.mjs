@@ -171,6 +171,8 @@ const pupilTermScript = allInlineScripts.find(code => code.includes('function gc
 const pupilRegisterScript = allInlineScripts.find(code => code.includes('function renderPupils()')) || '';
 assert.ok(pupilTermScript.includes('gcGetSchoolFeeArrearsForPupil(p,term.termEndDate)'), 'Closed-term arrears use tuition receipts dated by term end');
 assert.ok(pupilRegisterScript.includes('gcGetSchoolFeeArrearsByPupil'), 'Pupil register uses the canonical tuition paid/balance breakdown');
+assert.ok(pupilRegisterScript.includes("const rows=[['Pupil name','Class / grade','Tuition paid','Total received','Action']]"), 'Pupil register keeps only the pupil, class, editable tuition paid, total received and action columns');
+assert.ok(!pupilRegisterScript.includes('Tuition fees due') && !pupilRegisterScript.includes('Requirements received') && !pupilRegisterScript.includes('DATE / SCHOOL TERM / YEAR'), 'Secondary pupil fee, requirements and enrolment columns are not shown in the register');
 assert.ok(pupilRegisterScript.includes('summary?.balance??Math.max(0,fee-paid)'), 'Printed class lists use canonical tuition balances too');
 
 const pupilExportScript = allInlineScripts.find(code => code.includes('grateful-collective-pupils.csv')) || '';
@@ -181,7 +183,10 @@ assert.ok(pupilDetailsScript.includes('gcGetSchoolFeeArrearsForPupil'), 'Pupil r
 assert.ok(pupilDetailsScript.includes('schoolFeeSummary?.balance'), 'Pupil register record details show the canonical outstanding tuition balance');
 assert.ok(pupilDetailsScript.includes('TEST PAYMENTS RECORDED'), 'Pupil register record details retain the test-payment amount from the former fee statement');
 assert.ok(pupilDetailsScript.includes('requirementPaymentFields'), 'Pupil register record details show itemised paid-instead requirement amounts');
-assert.ok(pupilDetailsScript.includes("rendered=appendDetailSection(body,'SCHOOL FEE POSITION',feeFields)"), 'The full fee breakdown is always attached to pupil record details'); 
+assert.ok(pupilDetailsScript.includes("rendered=appendDetailSection(body,'SCHOOL FEE POSITION',feeFields)"), 'The full fee breakdown is always attached to pupil record details');
+assert.ok(pupilDetailsScript.includes("const profileFields=[['PUPIL NAME',shownName],['CLASS / GRADE',pupil.class_name||'—'],['PUPIL TYPE',pupil.pupil_type||'NOT NEW']]"), 'Pupil name, class and type are shown in record details independently of register columns');
+assert.ok(pupilDetailsScript.includes("appendDetailSection(body,'ENROLMENT & REGISTER CONTACT'"), 'Enrolment date, school term, year and guardian phone are retained in record details');
+assert.ok(pupilDetailsScript.includes("if(['NEW','NEWCOMER'].includes(String(pupil.pupil_type||'').trim().toUpperCase()))"), 'Newcomer checklist details remain available even after their register column is removed'); 
 assert.ok(!html.includes('Pupil fee statement') && !html.includes('gcFeeStatementPupil'), 'The separate pupil fee statement card has been removed');
 const calculationHelpScript = allInlineScripts.find(code => code.includes('gcDashOutstanding:{')) || '';
 assert.ok(calculationHelpScript.includes('matched tuition receipts through today'), 'Dashboard calculation help accurately describes matched tuition receipts');
