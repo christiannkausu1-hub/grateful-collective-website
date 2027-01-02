@@ -53,6 +53,20 @@ jobs:
           queries: security-extended
 
       - name: Analyze source code
+        id: analyze
         uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: "/language:${{ matrix.language }}"
+          output: ${{ runner.temp }}/codeql-results/${{ matrix.language }}
+          post-processed-sarif-path: ${{ runner.temp }}/codeql-post-processed/${{ matrix.language }}
+
+      - name: Preserve SARIF report for security triage
+        if: always() && steps.analyze.outputs.sarif-output != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: codeql-sarif-${{ matrix.language }}
+          path: |
+            ${{ steps.analyze.outputs.sarif-output }}
+            ${{ runner.temp }}/codeql-post-processed/${{ matrix.language }}
+          if-no-files-found: warn
+          retention-days: 7
