@@ -250,10 +250,6 @@ class WebsiteDiagnosticsTests(unittest.TestCase):
 
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_failed_workflow_checks_become_unresolved_findings(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -324,3 +320,6 @@ if __name__ == "__main__":
 
             self.assertEqual(report["status"], "clear")
             self.assertEqual(report["unresolved_count"], 0)
+
+if __name__ == "__main__":
+    unittest.main()
