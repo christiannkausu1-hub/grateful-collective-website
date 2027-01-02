@@ -139,7 +139,9 @@ assert.ok(globalSearch.includes('item.appScope!==GC_SEARCH_APP_SCOPE'), 'Search-
 assert.ok(globalSearch.includes('b.dataset.gcAppScope=GC_SEARCH_APP_SCOPE'), 'Rendered result buttons retain the Grateful Collective namespace');
 assert.ok(globalSearch.includes('searchInput.dataset.gcAppScope!==GC_SEARCH_APP_SCOPE'), 'The search handler refuses markup outside the Grateful Collective namespace');
 assert.match(html, /data-gc-app-scope="the-grateful-collective" id="gcGlobalSearchWrap"/, 'The search bar is explicitly tagged as Grateful Collective');
-assert.match(html, /placeholder="Search Grateful Collective records…"/, 'The visible search prompt identifies the application');
+assert.match(html, /id="gcGlobalSearchInput" placeholder="Search"/, 'The global search shows the requested short prompt');
+assert.ok(html.includes("$('who').textContent='ADMINISTRATOR'"), 'The header shows the administrator title');
+assert.ok(!html.includes('id="page-users"'), 'User Management is removed');
 assert.match(html, /aria-label="Grateful Collective search results"/, 'The results list is explicitly scoped to Grateful Collective');
 for (const marker of ['MY FINANCES','my-finances','my_finances','rc-192.png','rc-512.png']) {
   assert.equal(html.toLowerCase().includes(marker.toLowerCase()), false, 'Grateful Collective search page must not contain the separate Finance app marker: '+marker);
