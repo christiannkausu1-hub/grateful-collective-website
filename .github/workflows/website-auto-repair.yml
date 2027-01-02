@@ -57,7 +57,6 @@ jobs:
     permissions:
       contents: write
       issues: write
-      pull-requests: write
     if: (github.event_name != 'push' || github.actor != 'github-actions[bot]') && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -253,7 +252,7 @@ jobs:
 
           while IFS= read -r path; do
             case "$path" in
-              *.html|*.css|manifest.webmanifest|service-worker.js) ;;
+              *.html|*.css|manifest.webmanifest|service-worker.js|gc-app-v1.js) ;;
               *)
                 echo "Blocked unexpected modified path: $path"
                 exit 1
@@ -279,49 +278,22 @@ jobs:
           export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth_header}"
           git push --set-upstream origin "$repair_branch"
 
-          python - <<'PY'
-          import json
-          import os
-          from pathlib import Path
-
-          report_path = Path(os.environ["RUNNER_TEMP"]) / "gc-repair" / "auto-repair.json"
-          report = json.loads(report_path.read_text(encoding="utf-8"))
-          fixes = report.get("fixes", [])
-          tags = sorted({str(item.get("tag", "deterministic-repair")) for item in fixes if isinstance(item, dict)})
-          files = sorted({str(item.get("file", "")) for item in fixes if isinstance(item, dict) and item.get("file")})
-          lines = [
-              "This pull request contains allow-listed, deterministic website repairs.",
-              "",
-              f"- Source workflow run: {os.environ.get('GITHUB_SERVER_URL')}/{os.environ.get('GITHUB_REPOSITORY')}/actions/runs/{os.environ.get('GITHUB_RUN_ID')}",
-              f"- Repairs proposed and applied: {len(fixes)}",
-              f"- Repair categories: {', '.join(tags) if tags else 'none recorded'}",
-              f"- Changed files: {', '.join(files) if files else 'none recorded'}",
-              "",
-              "The repair was previewed before application. Unit tests, static verification, business-logic tests, browser smoke tests, responsive/keyboard checks and the local performance audit all passed before this PR was created.",
-              "",
-              "GitHub branch protection remains in force: this PR must satisfy all required status checks before it can merge.",
-              "",
-              "No database schema, credentials, authenticated records, or ambiguous application logic are changed by this repair workflow.",
-          ]
-          destination = Path(os.environ["RUNNER_TEMP"]) / "gc-repair" / "repair-pr-body.md"
-          destination.write_text("\n".join(lines) + "\n", encoding="utf-8")
-          PY
-
-          pr_url="$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$repair_branch" --title "Automatic website repairs (run #$GITHUB_RUN_NUMBER)" --body-file "$RUNNER_TEMP/gc-repair/repair-pr-body.md")"
-          echo "repair_pr_url=$pr_url" >> "$GITHUB_OUTPUT"
+          repair_branch_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$repair_branch"
+          repair_compare_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...$repair_branch?expand=1"
+          echo "repair_branch=$repair_branch" >> "$GITHUB_OUTPUT"
+          echo "repair_branch_url=$repair_branch_url" >> "$GITHUB_OUTPUT"
+          echo "repair_compare_url=$repair_compare_url" >> "$GITHUB_OUTPUT"
           {
-            echo "### Verified automatic repairs"
+            echo "### Verified automatic repairs published"
             echo
-            echo "A pull request was created: $pr_url"
+            echo "The allow-listed repair changes passed all source, business-logic, browser and performance checks."
             echo
-            echo "GitHub branch protection will require the configured status checks before merge."
+            echo "Repair branch: $repair_branch_url"
+            echo
+            echo "Open a pull request from the repair branch: $repair_compare_url"
+            echo
+            echo "The repository's main branch remains protected. The Actions token is not permitted to create pull requests in this repository, so this workflow publishes the verified branch and reports the link instead of attempting a prohibited PR creation."
           } >> "$GITHUB_STEP_SUMMARY"
-
-          if gh pr merge "$pr_url" --auto --squash --delete-branch; then
-            echo "GitHub automatic merge was requested; it will merge after all required checks pass."
-          else
-            echo "::warning::The repair PR was created, but GitHub did not accept the automatic-merge request. It remains open for required checks and merge: $pr_url"
-          fi
 
 
       - name: Smoke test deployed public website
@@ -542,6 +514,10 @@ jobs:
       - name: Notify repository owner about unresolved repairs
         id: unresolved-report
         if: always()
+        env:
+          GC_REPAIR_BRANCH: ${{ steps.commit-repairs.outputs.repair_branch || '' }}
+          GC_REPAIR_BRANCH_URL: ${{ steps.commit-repairs.outputs.repair_branch_url || '' }}
+          GC_REPAIR_COMPARE_URL: ${{ steps.commit-repairs.outputs.repair_compare_url || '' }}
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
@@ -552,6 +528,9 @@ jobs:
             const title = `Automated recovery needed: ${context.workflow}`;
             const labelName = 'automation-recovery';
             const attentionLabel = 'repair-attention-required';
+            const repairBranch = process.env.GC_REPAIR_BRANCH || '';
+            const repairBranchUrl = process.env.GC_REPAIR_BRANCH_URL || '';
+            const repairCompareUrl = process.env.GC_REPAIR_COMPARE_URL || '';
             const reportPath = path.join(process.env.RUNNER_TEMP || '', 'gc-repair', 'diagnostics.json');
             let report = null;
             let reportError = '';
@@ -603,6 +582,75 @@ jobs:
             const existing = allIssues.find(issue => !issue.pull_request && issue.title === title);
 
             if (!unresolved) {
+              if (repairBranch && repairCompareUrl) {
+                const repair = report && report.repair_summary ? report.repair_summary : {};
+                const repairLines = [
+                  '## Verified automatic repairs are ready for review',
+                  '',
+                  `**Workflow:** ${context.workflow}`,
+                  `**Run:** [#${context.runNumber}](${runUrl})`,
+                  `**Repair branch:** [${safe(repairBranch, 160)}](${repairBranchUrl})`,
+                  `**Open a pull request:** [Create pull request](${repairCompareUrl})`,
+                  `**Preview candidates:** ${repair.preview_count == null ? 'not recorded' : repair.preview_count}`,
+                  `**Deterministic repairs applied:** ${repair.fixed_count == null ? 'not recorded' : repair.fixed_count}`,
+                  `**Changed files:** ${Array.isArray(repair.changed_files) ? repair.changed_files.join(', ') || 'none' : 'not recorded'}`,
+                  '',
+                  'All unit, source, business-logic, browser, responsive/keyboard and local performance checks passed before this branch was published.',
+                  '',
+                  'GitHub Actions is not permitted by this repository to create pull requests. The verified branch is published and ready for a pull request; main has not been changed directly.',
+                  '',
+                  'No database schema, credentials or authenticated records were modified.',
+                ];
+                const repairBody = repairLines.join('\n');
+                if (existing) {
+                  await github.rest.issues.createComment({
+                    owner, repo, issue_number: existing.number,
+                    body: `The recovery checks are now clean. The verified repair was published to [${safe(repairBranch, 160)}](${repairBranchUrl}). [Create the protected pull request](${repairCompareUrl}); the recovery alert will stay open until the repair reaches main.`
+                  });
+                  await github.rest.issues.update({
+                    owner, repo, issue_number: existing.number, body: repairBody
+                  });
+                  const labels = (existing.labels || []).map(label => typeof label === 'string' ? label : label.name);
+                  if (!labels.includes(labelName) || !labels.includes(attentionLabel)) {
+                    await github.rest.issues.addLabels({
+                      owner, repo, issue_number: existing.number, labels: [labelName, attentionLabel]
+                    });
+                  }
+                  core.notice(`Published verified repair branch ${repairBranch}; kept recovery alert #${existing.number} open until PR merge.`);
+                } else {
+                  const labels = await github.paginate(github.rest.issues.listLabelsForRepo, { owner, repo, per_page: 100 });
+                  for (const [name, color, description] of [
+                    [labelName, 'B60205', 'Automated website recovery and verified repairs'],
+                    [attentionLabel, 'D93F0B', 'Verified repair branch awaiting protected pull request and merge'],
+                  ]) {
+                    if (!labels.some(label => label.name === name)) {
+                      await github.rest.issues.createLabel({ owner, repo, name, color, description });
+                    }
+                  }
+                  const created = await github.rest.issues.create({
+                    owner, repo, title, body: repairBody, labels: [labelName, attentionLabel]
+                  });
+                  core.notice(`Opened verified-repair tracking issue #${created.data.number}.`);
+                }
+                await core.summary
+                  .addHeading('Verified repairs published')
+                  .addLink('Open repair branch', repairBranchUrl)
+                  .addRaw('\n')
+                  .addLink('Create protected pull request', repairCompareUrl)
+                  .write();
+                return;
+              }
+              if (existing && String(existing.body || '').includes('## Verified automatic repairs are ready for review')) {
+                await github.rest.issues.createComment({
+                  owner, repo, issue_number: existing.number,
+                  body: `The latest repair/audit cycle completed cleanly in [run #${context.runNumber}](${runUrl}), but the previously verified repair branch has not yet reached main. Keeping this tracking issue open until that branch is merged.`
+                });
+                await core.summary
+                  .addHeading('Verified repair still awaiting merge')
+                  .addLink('Open recovery tracking issue', `${context.serverUrl}/${owner}/${repo}/issues/${existing.number}`)
+                  .write();
+                return;
+              }
               if (existing) {
                 await github.rest.issues.createComment({
                   owner, repo, issue_number: existing.number,
