@@ -5170,7 +5170,18 @@ $('run').onclick=runReport;
 let gcTransfers=[],gcReconciliations=[],gcProducts=[],gcMovements=[],gcAudit=[],gcProductCostHistory=[],gcShopSales=[],gcShopSaleItems=[],gcShopCustomers=[],gcShopCustomerPayments=[];
 const gcChannels=['Bank','Cash','Airtel Money','MTN MoMo'];
 const gcOrigLoadRecords=loadRecords;
-loadRecords=async function(){await gcOrigLoadRecords();if(sb&&user){await gcLoadExtra();gcRenderExtra();renderMoneyChannels();window.dispatchEvent(new Event('gcWorkingCapitalSourcesUpdated'))}};
+loadRecords=async function(){
+ if(!sb||!user){await gcOrigLoadRecords();return;}
+ // Main registers and the independent Shop/stock/audit datasets do not depend on
+ // one another. Start both groups together so neither group adds a full network wait.
+ const coreLoad=gcOrigLoadRecords();
+ const extraLoad=gcLoadExtra();
+ const [coreResult,extraResult]=await Promise.allSettled([coreLoad,extraLoad]);
+ if(coreResult.status==='rejected')throw coreResult.reason;
+ if(extraResult.status==='rejected')throw extraResult.reason;
+ gcRenderExtra();renderMoneyChannels();
+ window.dispatchEvent(new Event('gcWorkingCapitalSourcesUpdated'));
+};
 async function gcSelectAll(table, orderColumn, pageSize=1000){
  const rows=[]; for(let from=0; ; from+=pageSize){let q=sb.from(table).select('*');if(orderColumn)q=q.order(orderColumn,{ascending:false});q=q.order('id',{ascending:true});const {data,error}=await q.range(from,from+pageSize-1);if(error)throw new Error(`${table}: ${error.message}`);const batch=data||[];rows.push(...batch);if(batch.length<pageSize)break;}return rows;
 }
