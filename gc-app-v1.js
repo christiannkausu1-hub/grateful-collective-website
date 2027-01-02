@@ -578,11 +578,11 @@ async function enter(u){
  if($('gcDashPeriod'))$('gcDashPeriod').dispatchEvent(new Event('change',{bubbles:true}));
  if(typeof window.gcRefreshDashboardFinancials==='function')window.gcRefreshDashboardFinancials();
 }
-function leave(){gcRecordsLoadGeneration++;gcRecordsLoadedOnce=false;gcRecordsRefreshPromise=null;gcRecordsRefreshAgain=false;window.gcPupilArrearsSyncQueued=false;closeMobileMenu();$('app').style.display='none';$('auth').style.display='grid';user=null;userRole=null;transactions=[];tenants=[];rentPayments=[];suppliers=[];payables=[];payablePayments=[];workers=[];payrollRecords=[];pupils=[];schoolTests=[];testPayments=[];gradeFees=[];gcPupilArrears=[];gcPupilArrearsError='';document.querySelectorAll('[data-page]').forEach(b=>b.classList.remove('hidden'));const transferForm=$('transferForm');if(transferForm){const panel=transferForm.closest('.panel');if(panel)panel.classList.remove('hidden');}}
+function leave(){gcRecordsLoadGeneration++;gcRecordsLoadedOnce=false;window.gcRecordsInitialLoadComplete=false;gcRecordsRefreshPromise=null;gcRecordsRefreshAgain=false;window.gcPupilArrearsSyncQueued=false;closeMobileMenu();$('app').style.display='none';$('auth').style.display='grid';user=null;userRole=null;transactions=[];tenants=[];rentPayments=[];suppliers=[];payables=[];payablePayments=[];workers=[];payrollRecords=[];pupils=[];schoolTests=[];testPayments=[];gradeFees=[];gcPupilArrears=[];gcPupilArrearsError='';document.querySelectorAll('[data-page]').forEach(b=>b.classList.remove('hidden'));const transferForm=$('transferForm');if(transferForm){const panel=transferForm.closest('.panel');if(panel)panel.classList.remove('hidden');}}
 function allowedPages(){return userRole==='administrator'?new Set(['dashboard','pupils','tests','school-expenses','payroll','transactions','rentals','shops','payables','fixed-assets','reports']):new Set()}
 function applyRoleNavigation(){const allowed=allowedPages();document.querySelectorAll('[data-page]').forEach(b=>{b.classList.toggle('hidden',!allowed.has(b.dataset.page));});const schoolGroup=document.querySelector('.navgroup');if(schoolGroup)schoolGroup.classList.toggle('hidden',userRole!=='administrator');const transferForm=$('transferForm');if(transferForm){const transferPanel=transferForm.closest('.panel');if(transferPanel)transferPanel.classList.toggle('hidden',userRole!=='administrator');}const layout=document.querySelector('.layout');if(layout){layout.classList.remove('sidebar-collapsed','nav-only');layout.classList.add('section-only');}}
 $('signout').onclick=async()=>{if(sb)await sb.auth.signOut();leave()};
-let gcRecordsLoadedOnce=false,gcRecordsRefreshPromise=null,gcRecordsRefreshAgain=false,gcRecordsLoadGeneration=0;
+let gcRecordsLoadedOnce=false,gcRecordsRefreshPromise=null,gcRecordsRefreshAgain=false,gcRecordsLoadGeneration=0;window.gcRecordsInitialLoadComplete=false;
 async function loadRecords(){
  if(!sb||!user)return;
  if(gcRecordsRefreshPromise){gcRecordsRefreshAgain=true;return}
@@ -594,7 +594,7 @@ async function loadRecords(){
  const finish=()=>{
   if(gcRecordsRefreshPromise!==pending)return;
   gcRecordsRefreshPromise=null;
-  if(initial)gcRecordsLoadedOnce=true;
+  if(initial){gcRecordsLoadedOnce=true;window.gcRecordsInitialLoadComplete=true;}
   if(gcRecordsRefreshAgain&&sb&&user){
    gcRecordsRefreshAgain=false;
    void loadRecords();
@@ -8272,7 +8272,7 @@ window.gcDownloadCsv=function(filename,rows){
  const prevRefresh=window.gcRefreshDashboardFinancials;
  if(typeof prevRefresh==='function'&&!prevRefresh.__gcWorkingCapitalWrapped){const wrapped=function(...args){const result=prevRefresh.apply(this,args);try{renderDetails()}catch(e){console.warn('Working-capital summary could not refresh:',e)}return result};wrapped.__gcWorkingCapitalWrapped=true;window.gcRefreshDashboardFinancials=wrapped}
  async function loadWorkingCapitalSidecars(){if(!sb||!user?.id||userRole!=='administrator')return;const safe=async(table,order)=>{try{const q=sb.from(table).select('*').eq('user_id',user.id);const result=order?await q.order(order,{ascending:true}):await q;if(result.error)return {ok:false,rows:[]};return {ok:true,rows:result.data||[]}}catch(_){return {ok:false,rows:[]}}};const [petty,advances,assets]=await Promise.all([safe('gc_petty_cash','entry_date'),safe('gc_payroll_advances','advance_date'),safe('gc_fixed_assets','purchase_date')]);window.gcPettyCashRows=petty.rows;window.gcPettyCashLoaded=petty.ok;window.gcPayrollAdvances=advances.rows;window.gcPayrollAdvancesLoaded=advances.ok;if(typeof gcFixedAssetRows!=='undefined'){gcFixedAssetRows=assets.rows;gcFixedAssetRowsLoaded=assets.ok;window.gcFixedAssetRows=gcFixedAssetRows;window.gcFixedAssetRowsLoaded=assets.ok}window.dispatchEvent(new Event('gcWorkingCapitalSourcesUpdated'))}
- const oldLoad=window.loadRecords;if(typeof oldLoad==='function'&&!oldLoad.__gcWorkingCapitalWrapped){const wrapped=async function(...args){const result=await oldLoad.apply(this,args);try{await loadWorkingCapitalSidecars();window.gcBuildWorkingCapitalMovements();renderDetails()}catch(e){console.warn('Working-capital refresh issue:',e)}return result};wrapped.__gcWorkingCapitalWrapped=true;window.loadRecords=wrapped;}
+ const oldLoad=window.loadRecords;if(typeof oldLoad==='function'&&!oldLoad.__gcWorkingCapitalWrapped){const wrapped=async function(...args){const initial=!window.gcRecordsInitialLoadComplete;const result=await oldLoad.apply(this,args);const refresh=async()=>{try{await loadWorkingCapitalSidecars();window.gcBuildWorkingCapitalMovements();renderDetails()}catch(e){console.warn('Working-capital refresh issue:',e)}};if(initial)await refresh();else{const run=()=>{refresh().catch(e=>console.warn('Background working-capital refresh failed:',e))};if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(run,{timeout:1200});else setTimeout(run,40)}return result};wrapped.__gcWorkingCapitalWrapped=true;window.loadRecords=wrapped;}
  const oldRun=window.gcRunAccurateReportV98;if(typeof oldRun==='function'&&!oldRun.__gcWorkingCapitalWrapped){const wrapped=function(...args){const result=oldRun.apply(this,args);setTimeout(()=>{try{renderDetails()}catch(_){ }},0);return result};wrapped.__gcWorkingCapitalWrapped=true;window.gcRunAccurateReportV98=wrapped;window.runReport=wrapped;}
  window.addEventListener('gcCompanyMovementsUpdated',()=>{setTimeout(renderDetails,0)});
  window.addEventListener('gcWorkingCapitalSourcesUpdated',()=>{setTimeout(()=>{try{window.gcRefreshDashboardFinancials?.();renderDetails()}catch(_){ }},0)});
@@ -8854,17 +8854,30 @@ window.gcDownloadCsv=function(filename,rows){
    if(pageName==='liabilities'){
     if($('pageTitle'))$('pageTitle').textContent='LIABILITIES';
     render();
-    if(!window.gcLiabilitiesLoaded)await loadRows();
+    if(!window.gcLiabilitiesLoaded)scheduleLiabilityRefresh();
    }
    return result;
   };
   wrapped.__gcLiabilitiesWrapped=true;window.page=wrapped;
  }
+ let liabilityRefreshQueued=false,liabilityRefreshRunning=false;
+ const scheduleLiabilityRefresh=()=>{
+  if(liabilityRefreshQueued||liabilityRefreshRunning||typeof userRole==='undefined'||userRole!=='administrator')return;
+  liabilityRefreshQueued=true;
+  const run=()=>{
+   liabilityRefreshQueued=false;
+   const page=$('page-liabilities');
+   if(!page||page.classList.contains('hidden')||liabilityRefreshRunning)return;
+   liabilityRefreshRunning=true;
+   Promise.resolve(loadRows()).catch(error=>console.warn('Background liabilities refresh failed:',error)).finally(()=>{liabilityRefreshRunning=false});
+  };
+  if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(run,{timeout:700});else setTimeout(run,0);
+ };
  const previousLoad=window.loadRecords;
  if(typeof previousLoad==='function'&&!previousLoad.__gcLiabilitiesWrapped){
   const wrapped=async function(){
    const result=await previousLoad.apply(this,arguments);
-   if(typeof userRole!=='undefined'&&userRole==='administrator')await loadRows();
+   if(typeof userRole!=='undefined'&&userRole==='administrator')scheduleLiabilityRefresh();
    else{window.gcLiabilityRows=[];window.gcLiabilityPaymentRows=[];window.gcLiabilitiesLoaded=false}
    return result;
   };
