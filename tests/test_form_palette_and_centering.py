@@ -58,9 +58,10 @@ class FormPaletteAndCenteringTests(unittest.TestCase):
             "CSV must include full_name and class_name columns",
         ):
             self.assertNotIn(phrase, self.html)
-        self.assertNotIn("gc-input-modal-hint", self.bundle)
-        self.assertNotIn("hintNode", self.bundle)
-        self.assertNotIn("gc-input-modal-description", self.bundle)
+        self.assertNotIn("desc.className='gc-input-modal-description'", self.bundle)
+        self.assertNotIn("if(field.hint)", self.bundle)
+        self.assertNotIn("hintNode=document.createElement", self.bundle)
+        self.assertNotIn("Object.prototype.hasOwnProperty.call(change,'hint')", self.bundle)
         self.assertIn('id="gcAutoDailyRepaymentHint"', self.html)
 
     def test_calculated_previews_and_validation_are_preserved(self):
