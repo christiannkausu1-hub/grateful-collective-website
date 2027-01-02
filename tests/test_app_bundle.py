@@ -49,6 +49,13 @@ class AppBundleTests(unittest.TestCase):
         self.assertIn("let gcTransfers", self.bundle)
         self.assertIn("gcTradeReceivables", self.bundle)
 
+    def test_table_html_to_text_uses_inert_parser_and_single_pass_entity_decoding(self):
+        self.assertIn("new DOMParser().parseFromString", self.bundle)
+        self.assertIn("parsed.querySelectorAll('script,style,template')", self.bundle)
+        self.assertNotIn(".replace(/<[^>]*>/g,'')", self.bundle)
+        self.assertNotIn(".replace(/&amp;/gi,'&')", self.bundle)
+        self.assertIn("duration|no\\.?)$/.test(x)", self.bundle)
+
     def test_html_payload_is_reduced_and_bundle_is_present(self):
         html_bytes = (ROOT / "index.html").stat().st_size
         bundle_bytes = (ROOT / "gc-app-v1.js").stat().st_size
