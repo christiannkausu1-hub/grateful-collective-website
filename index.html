@@ -2825,7 +2825,7 @@ html[data-gc-device="laptop"] body #app .page:not(.hidden) .gc-term-table-scroll
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin=""/><link rel="preconnect" href="https://zoqcymmdodcwhxjnvpfp.supabase.co" crossorigin=""/>
 <link rel="preload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" as="script"/>
 <link rel="preload" href="gc-mobile-native.css?v=6" as="style"/>
-<link rel="preload" href="./search-bar-repair.js" as="script"/><link rel="preload" href="./gc-app-v1.js?v=1" as="script"/>
+<link rel="preload" href="./search-bar-repair.js" as="script"/><link rel="preload" href="./gc-app-v1.js?v=2" as="script"/>
 <link href="gc-mobile-compact.css?v=2" rel="stylesheet"/></head><body>
 <section id="auth"><div class="authbox"><div class="logo"><span class="gc-mark"><img alt="GC — real estate, commerce and community" src="gc-business-logo.png"/></span> THE GRATEFUL <span>COLLECTIVE</span></div><h2 id="authTitle">Sign in to your accounts</h2>
 <form id="authForm"><label for="email">Email address</label><input autocomplete="username" id="email" placeholder="you@example.com" required="" type="email"/><label for="password">Password</label><input autocomplete="current-password" id="password" minlength="8" placeholder="At least 8 characters" required="" type="password"/><label style="display:flex;align-items:center;gap:8px;margin:8px 0;min-height:32px"><input id="showLoginPassword" style="width:auto;min-height:0" type="checkbox"/> SHOW PASSWORD</label><button class="primary" id="authSubmit">Sign in</button></form>
@@ -8539,6 +8539,12 @@ html body #gcTeacherReturnForm :is(input,select,textarea){
  background:#fff!important;color:var(--gc-form-ink)!important;border:1px solid var(--gc-form-border)!important;
  border-radius:9px!important;color-scheme:light!important;accent-color:var(--gc-form-blue)!important;
 }
+
+/* Remove instructional sentences from fill-in forms; keep calculated previews and validation. */
+html body #app .page form :is(p.hint,small.hint,.form-help,.field-help,.help-text,.gc-form-description,.gc-liab-hint):not(#gcSalePreview):not(#repaymentPreview):not(#receivablePreview){display:none!important}
+html body #app .page form :is(p.small.muted,small.small.muted){display:none!important}
+html body #gcAutoDailyRepaymentHint{display:none!important}
+html body .gc-input-modal-description,html body .gc-input-modal-hint{display:none!important}
 html body #app .page form label,html body .gc-input-modal-field,html body .gc-rental-edit-dialog label,
 html body .gc-product-edit-grid label,html body #gcTeacherReturnForm label{color:var(--gc-form-navy)!important}
 /* Keep form labels and live calculation results; remove instructional copy from fill-in dialogs. */
@@ -8656,7 +8662,7 @@ html body .gc-form-modal-close{flex:0 0 38px!important;width:38px!important;heig
 }
 @media(prefers-reduced-motion:reduce){html body .gc-product-edit-panel{animation:none!important}}
 </style>
-<script src="./gc-app-v1.js?v=1"></script>
+<script src="./gc-app-v1.js?v=2"></script>
 <link href="gc-mobile-native.css?v=6" rel="stylesheet"/>
 
 
