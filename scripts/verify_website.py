@@ -13,6 +13,7 @@ from urllib.parse import unquote, urlsplit
 
 REQUIRED_FILES = [
     "index.html",
+    "gc-app-v1.js",
     "service-worker.js",
     "manifest.webmanifest",
     "gc-192.png",
@@ -167,6 +168,10 @@ LIABILITY_MODULE_PATTERN = re.compile(
     r'<script\b(?=[^>]*\bid=["\']gc-liabilities-module-v1["\'])[^>]*>(?P<body>[\s\S]*?)</script\s*>',
     re.IGNORECASE,
 )
+LIABILITY_BUNDLE_SCRIPT_PATTERN = re.compile(
+    r"/\*\s*GC bundle script \d+:\s*gc-liabilities-module-v1\s*\*/(?P<body>[\s\S]*?)(?=/\*\s*GC bundle script \d+:|$)",
+    re.IGNORECASE,
+)
 LIABILITY_FORM_TEXTAREA_IDS = (
     "gcLiabilityTerms", "gcLiabilityNotes", "gcLiabilityPaymentNotes",
 )
@@ -176,13 +181,18 @@ LIABILITY_LEGACY_NAV_RE_FOR_VERIFY = re.compile(
 )
 
 
-def liability_module_markup_issues(html: str) -> list[str]:
-    """Inspect the JS-embedded liabilities HTML template for form and nav integrity."""
-    modules = list(LIABILITY_MODULE_PATTERN.finditer(html))
+def liability_module_markup_issues(html: str, app_bundle: str = "") -> list[str]:
+    """Inspect the liabilities module in source HTML or its preserved app-bundle marker."""
+    modules = [match.group("body") for match in LIABILITY_MODULE_PATTERN.finditer(html)]
+    if not modules and app_bundle:
+        modules = [
+            match.group("body")
+            for match in LIABILITY_BUNDLE_SCRIPT_PATTERN.finditer(app_bundle)
+        ]
     if len(modules) != 1:
         return ["Liabilities module script is missing or duplicated."]
 
-    body = modules[0].group("body")
+    body = modules[0]
     issues: list[str] = []
     for ident in LIABILITY_FORM_TEXTAREA_IDS:
         field = re.search(
@@ -366,7 +376,9 @@ def main() -> int:
         for issue in login_password_toggle_markup_issues(html):
             errors.append(issue)
 
-        for issue in liability_module_markup_issues(html):
+        bundle_path = root / "gc-app-v1.js"
+        app_bundle = bundle_path.read_text(encoding="utf-8") if bundle_path.is_file() else ""
+        for issue in liability_module_markup_issues(html, app_bundle):
             errors.append(issue)
 
         for target in find_missing_navigation_targets(html):
