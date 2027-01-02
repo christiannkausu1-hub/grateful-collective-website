@@ -37,6 +37,12 @@ CHECK_LOGS = {
     "local-browser": "local-browser-smoke.txt",
     "local-browser-deep": "local-browser-deep-smoke.txt",
     "local-performance": "local-performance.json",
+    "commit-repairs": "commit-repairs.txt",
+    "live-smoke": "live-browser-smoke.txt",
+    "rollback": "rollback.txt",
+    "rollback-deploy": "rollback-deploy.txt",
+    "rollback-retest": "rollback-retest.txt",
+    "mark-last-known-good": "mark-last-known-good.txt",
 }
 
 
