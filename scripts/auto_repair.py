@@ -828,6 +828,22 @@ def _image_dimensions(path: Path, root: Path) -> tuple[int, int] | None:
         height = int.from_bytes(data[8:10], "little")
         return (width, height) if width and height else None
 
+    if len(data) >= 30 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        chunk = data[12:16]
+        if chunk == b"VP8X":
+            width = 1 + int.from_bytes(data[24:27], "little")
+            height = 1 + int.from_bytes(data[27:30], "little")
+            return (width, height) if width and height else None
+        if chunk == b"VP8 " and data[23:26] == b"\x9d\x01\x2a":
+            width = int.from_bytes(data[26:28], "little") & 0x3FFF
+            height = int.from_bytes(data[28:30], "little") & 0x3FFF
+            return (width, height) if width and height else None
+        if chunk == b"VP8L" and data[20:21] == b"\x2f" and len(data) >= 25:
+            b1, b2, b3, b4 = data[21:25]
+            width = 1 + (((b2 & 0x3F) << 8) | b1)
+            height = 1 + (((b4 & 0x0F) << 10) | (b3 << 2) | ((b2 & 0xC0) >> 6))
+            return (width, height) if width and height else None
+
     if len(data) >= 4 and data[:2] == b"\xff\xd8":
         index = 2
         while index + 4 <= len(data):
