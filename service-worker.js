@@ -1,5 +1,5 @@
 /* THE GRATEFUL COLLECTIVE: origin-isolated, network-first app worker. */
-const GC_CACHE = 'grateful-collective-v157-origin-isolated';
+const GC_CACHE = 'grateful-collective-v158-origin-isolated';
 // Keep these versioned CSS URLs in sync with index.html when either stylesheet changes.
 const GC_ASSETS = [
   './index.html',
@@ -7,11 +7,13 @@ const GC_ASSETS = [
   './gc-192.png',
   './gc-512.png',
   './gc-mobile-compact.css?v=2',
-  './gc-mobile-native.css?v=6'
+  './gc-mobile-native.css?v=6',
+  './gc-app-v1.js?v=1'
 ];
 const GC_CACHE_FIRST_PATHS = new Set([
   '/gc-mobile-compact.css',
-  '/gc-mobile-native.css'
+  '/gc-mobile-native.css',
+  '/gc-app-v1.js'
 ]);
 
 self.addEventListener('install', event => {
