@@ -23,6 +23,29 @@ def read_json(path: Path):
         return None
 
 
+CHECK_LOGS = {
+    "playwright-install": "playwright-install.txt",
+    "chromium-deps": "chromium-dependencies.txt",
+    "chromium-install": "chromium-install.txt",
+    "unit-tests": "unit-tests.txt",
+    "repair-preview": "repair-preview.log",
+    "repair-apply": "repair-apply.log",
+    "verify-source": "source-verification.txt",
+    "working-capital": "working-capital-tests.txt",
+    "receivables": "receivables-tests.txt",
+    "local-server": "local-server.txt",
+    "local-browser": "local-browser-smoke.txt",
+    "local-browser-deep": "local-browser-deep-smoke.txt",
+    "local-performance": "local-performance.json",
+    "commit-repairs": "commit-repairs.txt",
+    "live-smoke": "live-browser-smoke.txt",
+    "rollback": "rollback.txt",
+    "rollback-deploy": "rollback-deploy.txt",
+    "rollback-retest": "rollback-retest.txt",
+    "mark-last-known-good": "mark-last-known-good.txt",
+}
+
+
 def diagnose(reports_dir: Path, repair_report: Path | None = None) -> dict:
     findings: list[dict[str, str]] = []
     seen: set[tuple[str, str]] = set()
@@ -274,14 +297,47 @@ def diagnose(reports_dir: Path, repair_report: Path | None = None) -> dict:
                 continue
             name = str(check.get("name") or "unnamed-check")
             failed_checks.append({"name": name, "outcome": outcome})
+            log_name = CHECK_LOGS.get(name)
+            log_content = read_text(reports_dir / log_name) if log_name else ""
+            useful_lines = [line.strip() for line in log_content.splitlines() if line.strip()]
+            log_excerpt = "\n".join(useful_lines[-10:])[:900]
+            evidence = f"{name} ended with outcome: {outcome}"
+            if log_excerpt:
+                evidence += "\nStep evidence: " + log_excerpt
+
             severity = "critical" if name in ("repair-apply", "rollback", "rollback-deploy", "rollback-retest") else "high"
-            add(
-                severity,
-                "workflow-check-failed",
-                f"{name} ended with outcome: {outcome}",
-                "A required automatic-repair or verification stage did not complete successfully.",
-                "Open the linked workflow run, inspect this step's log and attached diagnostics, fix the underlying issue, and rerun the guarded repair cycle. Do not bypass failed verification.",
-            )
+            if name == "verify-source" and "Liabilities module script is missing or duplicated." in log_content:
+                add(
+                    severity,
+                    "liability-module-bundle-validation",
+                    evidence,
+                    "The verifier is looking for the liabilities module as an inline script in index.html, but application scripts are stored in gc-app-v1.js after the cached-bundle extraction. The module exists in the bundle; the validation path has not followed that source move.",
+                    "Read the preserved gc-liabilities-module-v1 bundle marker and validate that single module's form fields and navigation markup there. Keep the required form-field and icon checks; do not weaken or remove them.",
+                )
+            elif name == "receivables" and "Trade receivable payment must create its linked income transaction" in log_content:
+                add(
+                    severity,
+                    "receivables-test-source-location",
+                    evidence,
+                    "The regression test searches only index.html for payment logic, while the application code has been moved into the cached gc-app-v1.js bundle. The assertion can fail before it reaches the transaction-payload checks.",
+                    "Search the combined HTML and app-bundle source for the payment transaction and its linked receivable payload. Preserve the assertions for valid transaction area, category, and payment ordering.",
+                )
+            elif re.search(r"AssertionError|assertion failed|TEST FAILED", log_content, re.I):
+                add(
+                    severity,
+                    "automated-test-assertion",
+                    evidence,
+                    "A targeted regression test reached an assertion that the expected behavior or source contract was not present.",
+                    "Use the assertion text and stack location above to inspect the owning function and test contract; fix the underlying behavior or stale test source without deleting the assertion.",
+                )
+            else:
+                add(
+                    severity,
+                    "workflow-check-failed",
+                    evidence,
+                    "A required automatic-repair or verification stage did not complete successfully. The step output is included above when available.",
+                    "Open the linked workflow run, inspect the attached evidence and full step log, fix the underlying issue, and rerun the guarded repair cycle. Do not bypass failed verification.",
+                )
 
     preview = read_json(reports_dir / "repair-preview.json")
     repair = read_json(repair_report) if repair_report else None

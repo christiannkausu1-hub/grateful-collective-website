@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const start = html.indexOf("const transactionPayload={user_id:user.id,date,type:'Income'");
-assert.notEqual(start, -1, 'Trade receivable payment must create its linked income transaction');
-const end = html.indexOf("const paymentPayload={user_id:user.id,receivable_id:id", start);
+const bundle = fs.readFileSync(new URL('../gc-app-v1.js', import.meta.url), 'utf8');
+const appSource = html + '\n' + bundle;
+const start = appSource.indexOf("const transactionPayload={user_id:user.id,date,type:'Income'");
+assert.notEqual(start, -1, 'Trade receivable payment must create its linked income transaction in the HTML or app bundle');
+const end = appSource.indexOf("const paymentPayload={user_id:user.id,receivable_id:id", start);
 assert.ok(end > start, 'Receivable payment payload must follow the accounting transaction');
-const flow = html.slice(start, end);
+const flow = appSource.slice(start, end);
 
 assert.match(
   flow,

@@ -276,6 +276,50 @@ class WebsiteDiagnosticsTests(unittest.TestCase):
             finding = next(item for item in report["unresolved_findings"] if item["category"] == "workflow-check-failed")
             self.assertIn("unit-tests", finding["evidence"])
 
+    def test_failed_bundle_verification_includes_specific_log_evidence(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "workflow-status.json").write_text(
+                json.dumps({"checks": [{"name": "verify-source", "outcome": "failure"}]}),
+                encoding="utf-8",
+            )
+            (root / "source-verification.txt").write_text(
+                "WEBSITE VERIFICATION FAILED\nFAIL: Liabilities module script is missing or duplicated.\n",
+                encoding="utf-8",
+            )
+
+            report = diagnose(root)
+            finding = next(
+                item for item in report["unresolved_findings"]
+                if item["category"] == "liability-module-bundle-validation"
+            )
+
+            self.assertIn("gc-app-v1.js", finding["probable_cause"])
+            self.assertIn("Liabilities module script is missing or duplicated", finding["evidence"])
+            self.assertIn("preserved gc-liabilities-module-v1 bundle marker", finding["recommended_action"])
+
+    def test_failed_receivables_check_includes_assertion_and_bundle_cause(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "workflow-status.json").write_text(
+                json.dumps({"checks": [{"name": "receivables", "outcome": "failure"}]}),
+                encoding="utf-8",
+            )
+            (root / "receivables-tests.txt").write_text(
+                "AssertionError [ERR_ASSERTION]: Trade receivable payment must create its linked income transaction\n",
+                encoding="utf-8",
+            )
+
+            report = diagnose(root)
+            finding = next(
+                item for item in report["unresolved_findings"]
+                if item["category"] == "receivables-test-source-location"
+            )
+
+            self.assertIn("gc-app-v1.js", finding["probable_cause"])
+            self.assertIn("Trade receivable payment must create its linked income transaction", finding["evidence"])
+            self.assertIn("transaction area", finding["recommended_action"])
+
     def test_missing_preview_and_repair_reports_are_explicit(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
