@@ -529,6 +529,22 @@ class SafeMarkupAndImagePerformanceRepairTests(unittest.TestCase):
         )
         self.assertEqual(repair_safe_markup_and_image_performance(self.page, self.root), [])
 
+    def test_reads_webp_intrinsic_dimensions(self):
+        payload = (
+            b"RIFF" + (22).to_bytes(4, "little") + b"WEBP"
+            + b"VP8X" + (10).to_bytes(4, "little")
+            + b"\x00\x00\x00\x00"
+            + (319).to_bytes(3, "little")
+            + (179).to_bytes(3, "little")
+        )
+        (self.root / "hero.webp").write_bytes(payload)
+        self.page.write_text('<img src="hero.webp">', encoding="utf-8")
+
+        fixes = repair_safe_markup_and_image_performance(self.page, self.root)
+
+        self.assertEqual(len(fixes), 1)
+        self.assertIn('width="320" height="180"', self.page.read_text(encoding="utf-8"))
+
     def test_preserves_existing_rel_tokens_and_adds_only_missing_protection(self):
         self.page.write_text(
             '<a href="https://example.test" target="_blank" rel="external nofollow">Open</a>'
