@@ -37,6 +37,12 @@ class PwaCacheIsolationTests(unittest.TestCase):
                 section = self.headers.split(path + "\n", 1)[1].split("\n\n", 1)[0]
                 self.assertIn("Cache-Control: no-store, no-cache, must-revalidate", section)
 
+    def test_versioned_mobile_stylesheets_use_long_lived_immutable_http_cache(self):
+        for path in ("/gc-mobile-compact.css", "/gc-mobile-native.css"):
+            with self.subTest(path=path):
+                section = self.headers.split(path + "\\n", 1)[1].split("\\n\\n", 1)[0]
+                self.assertIn("Cache-Control: public, max-age=31536000, immutable", section)
+
     def test_clean_pages_package_includes_the_cache_headers_file(self):
         self.assertIn('      - "_headers"', self.package_workflow)
         self.assertIn("service-worker.js search-bar-repair.js _headers deploy/", self.package_workflow)
